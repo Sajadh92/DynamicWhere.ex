@@ -491,4 +491,526 @@ internal static class ResultTransformer
 
     /// <summary>One column of a summary row, and the chain that transforms it.</summary>
     private sealed record Column(string Name, string Path, ValueTransform Chain);
+
+    /// <summary>An unnamed audited member read during outbound walking, paired with its owning entity type.</summary>
+    internal readonly record struct JoinedUnnamedRead(Type EntityType, GraphWalker.UnnamedRead Read);
+
+    /// <summary>
+    /// Transforms the materialized dynamic rows of a joined filter query across the root entity
+    /// and every joined entity whose fields were projected.
+    /// </summary>
+    internal static IReadOnlyList<JoinedUnnamedRead> RowsJoinedDynamic(
+        List<dynamic>? rows,
+        Type rootType,
+        FilterSanitizer.SanitizedJoinPlan<Filter> plan,
+        DwPolicyContext context,
+        DwPolicyOptions options,
+        PolicyTrace trace,
+        bool attributes,
+        IReadOnlyDictionary<string, ValueTransform>? rootPast = null)
+    {
+        if (rows is null || rows.Count == 0)
+        {
+            return Array.Empty<JoinedUnnamedRead>();
+        }
+
+        HashSet<string> skipAliases = new(
+            plan.JoinedEntities.Select(j => j.Alias),
+            StringComparer.OrdinalIgnoreCase);
+
+        List<JoinedUnnamedRead>? allUnnamed = null;
+
+        if (plan.RootProjectedPaths is null || plan.RootProjectedPaths.Count > 0)
+        {
+            IReadOnlyList<GraphWalker.UnnamedRead> rootReads = GraphWalker.Apply(
+                rows,
+                rootType,
+                plan.RootPolicy,
+                plan.RootProjectedPaths,
+                context,
+                options,
+                trace,
+                attributes,
+                rootPast,
+                skipAliases);
+
+            if (rootReads.Count > 0)
+            {
+                allUnnamed ??= new List<JoinedUnnamedRead>(rootReads.Count);
+
+                foreach (GraphWalker.UnnamedRead r in rootReads)
+                {
+                    allUnnamed.Add(new JoinedUnnamedRead(rootType, r));
+                }
+            }
+        }
+
+        foreach (FilterSanitizer.SanitizedJoinedEntity joined in plan.JoinedEntities)
+        {
+            if (joined.ProjectedSubPaths is { Count: 0 })
+            {
+                continue;
+            }
+
+            List<object>? children = null;
+            Type? cachedRowType = null;
+            PropertyInfo? cachedAliasProp = null;
+
+            foreach (object? row in rows)
+            {
+                if (row is null)
+                {
+                    continue;
+                }
+
+                Type rowType = row.GetType();
+
+                if (!ReferenceEquals(rowType, cachedRowType))
+                {
+                    cachedRowType = rowType;
+                    cachedAliasProp = CacheReflection.FindProperty(rowType, joined.Alias);
+                }
+
+                if (cachedAliasProp is null)
+                {
+                    continue;
+                }
+
+                object? child = MutatorCache.Read(cachedAliasProp, row);
+
+                if (child is not null)
+                {
+                    (children ??= new List<object>(rows.Count)).Add(child);
+                }
+            }
+
+            if (children is null || children.Count == 0)
+            {
+                continue;
+            }
+
+            IReadOnlyList<GraphWalker.UnnamedRead> joinedReads = GraphWalker.Apply(
+                children,
+                joined.TargetType,
+                joined.TypePolicy,
+                joined.ProjectedSubPaths,
+                context,
+                options,
+                trace,
+                attributes,
+                joined.PastTransforms);
+
+            if (joinedReads.Count > 0)
+            {
+                allUnnamed ??= new List<JoinedUnnamedRead>(joinedReads.Count);
+
+                foreach (GraphWalker.UnnamedRead r in joinedReads)
+                {
+                    allUnnamed.Add(new JoinedUnnamedRead(joined.TargetType, r));
+                }
+            }
+        }
+
+        return allUnnamed ?? (IReadOnlyList<JoinedUnnamedRead>)Array.Empty<JoinedUnnamedRead>();
+    }
+
+    /// <summary>
+    /// Rewrites aliased root and nested joined columns on materialized dynamic rows into <see cref="ExpandoObject"/>s.
+    /// </summary>
+    internal static void RenameJoinedDynamic(
+        List<dynamic>? rows,
+        FilterSanitizer.SanitizedJoinPlan<Filter> plan,
+        PolicyTrace trace)
+    {
+        if (rows is null || rows.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<string, string> rootByColumn = BuildAliasMap(plan.RootPolicy);
+        Dictionary<string, (FilterSanitizer.SanitizedJoinedEntity Entity, Dictionary<string, string> ByColumn, List<string> Renamed)>? joinedMaps = null;
+
+        foreach (FilterSanitizer.SanitizedJoinedEntity joined in plan.JoinedEntities)
+        {
+            if (joined.ProjectedSubPaths is { Count: 0 } || joined.TypePolicy.Aliases.Count == 0)
+            {
+                continue;
+            }
+
+            Dictionary<string, string> map = BuildAliasMap(joined.TypePolicy);
+
+            if (map.Count > 0)
+            {
+                joinedMaps ??= new(StringComparer.OrdinalIgnoreCase);
+                joinedMaps[joined.Alias] = (joined, map, new List<string>());
+            }
+        }
+
+        if (rootByColumn.Count == 0 && joinedMaps is null)
+        {
+            return;
+        }
+
+        HashSet<string> joinAliases = new(
+            plan.JoinedEntities.Select(j => j.Alias),
+            StringComparer.OrdinalIgnoreCase);
+
+        List<string> rootRenamed = new();
+
+        for (int i = 0; i < rows.Count; i++)
+        {
+            object? row = rows[i];
+
+            if (row is null)
+            {
+                continue;
+            }
+
+            Dictionary<string, PropertyInfo> properties = CacheReflection.GetTypeProperties(row.GetType());
+            Dictionary<string, ExpandoObject>? rebuiltChildren = null;
+            bool rebuildOuter = false;
+
+            foreach (KeyValuePair<string, PropertyInfo> prop in properties)
+            {
+                if (prop.Value.GetIndexParameters().Length != 0)
+                {
+                    continue;
+                }
+
+                if (joinAliases.Contains(prop.Key))
+                {
+                    if (joinedMaps is not null
+                        && joinedMaps.TryGetValue(prop.Key, out var jEntry))
+                    {
+                        object? childObj = MutatorCache.Read(prop.Value, row);
+
+                        if (childObj is not null)
+                        {
+                            ExpandoObject? childRebuilt = Rebuild(childObj, jEntry.ByColumn, jEntry.Renamed, drop: null);
+
+                            if (childRebuilt is not null)
+                            {
+                                (rebuiltChildren ??= new(StringComparer.OrdinalIgnoreCase))[prop.Key] = childRebuilt;
+                                rebuildOuter = true;
+                            }
+                        }
+                    }
+                }
+                else if (rootByColumn.ContainsKey(prop.Key))
+                {
+                    rebuildOuter = true;
+                }
+            }
+
+            if (!rebuildOuter)
+            {
+                continue;
+            }
+
+            ExpandoObject outerRebuilt = new();
+            IDictionary<string, object?> outerColumns = outerRebuilt!;
+
+            foreach (KeyValuePair<string, PropertyInfo> prop in properties)
+            {
+                if (prop.Value.GetIndexParameters().Length != 0)
+                {
+                    continue;
+                }
+
+                if (joinAliases.Contains(prop.Key))
+                {
+                    outerColumns[prop.Key] = rebuiltChildren is not null
+                        && rebuiltChildren.TryGetValue(prop.Key, out ExpandoObject? rc)
+                            ? rc
+                            : MutatorCache.Read(prop.Value, row);
+                    continue;
+                }
+
+                string name = rootByColumn.TryGetValue(prop.Key, out string? alias)
+                              && (string.Equals(alias, prop.Key, StringComparison.OrdinalIgnoreCase)
+                                  || !properties.ContainsKey(alias))
+                    ? alias
+                    : prop.Key;
+
+                if (!ReferenceEquals(name, prop.Key) && !rootRenamed.Contains(prop.Key))
+                {
+                    rootRenamed.Add(prop.Key);
+                }
+
+                outerColumns[name] = MutatorCache.Read(prop.Value, row);
+            }
+
+            rows[i] = outerRebuilt;
+        }
+
+        foreach (string column in rootRenamed)
+        {
+            trace.Add(new PolicyDecision(
+                column, PolicyFeature.Select, PolicyAction.Allowed,
+                $"emitted as '{rootByColumn[column]}'"));
+        }
+
+        if (joinedMaps is not null)
+        {
+            foreach (var (_, jVal) in joinedMaps)
+            {
+                foreach (string column in jVal.Renamed)
+                {
+                    trace.Add(new PolicyDecision(
+                        $"{jVal.Entity.Alias}.{column}",
+                        PolicyFeature.Select,
+                        PolicyAction.Allowed,
+                        $"emitted as '{jVal.Entity.Alias}.{jVal.ByColumn[column]}'"));
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Transforms grouping keys and aggregates across the root entity and all joined entities of a summary,
+    /// then refuses any result whose full composite grouping keys collide after transformation.
+    /// </summary>
+    internal static void SummaryJoined(
+        SummaryResult result,
+        Summary summary,
+        Type rootType,
+        FilterSanitizer.SanitizedJoinPlan<Summary> plan,
+        DwPolicyContext context,
+        DwPolicyOptions options,
+        PolicyTrace trace)
+    {
+        if (result.Data.Count == 0)
+        {
+            return;
+        }
+
+        bool anyTransforms = plan.RootPolicy.Transforms.Count > 0;
+
+        if (!anyTransforms)
+        {
+            for (int i = 0; i < plan.JoinedEntities.Count; i++)
+            {
+                if (plan.JoinedEntities[i].TypePolicy.Transforms.Count > 0)
+                {
+                    anyTransforms = true;
+                    break;
+                }
+            }
+        }
+
+        if (!anyTransforms)
+        {
+            return;
+        }
+
+        List<Column> transformedKeys = new();
+        List<string> allKeyColumns = new();
+
+        if (summary.GroupBy?.Fields is not null)
+        {
+            foreach (string field in summary.GroupBy.Fields)
+            {
+                string colName = field.Replace(".", string.Empty);
+                allKeyColumns.Add(colName);
+
+                (Type ownerType, TypePolicy ownerPolicy, string relPath, string displayPath) =
+                    ResolveJoinedSummaryOwner(field, rootType, plan);
+
+                if (ownerPolicy.Transforms.TryGetValue(
+                        Resolution.AttributePolicyProvider.PolicyPath(ownerType, relPath),
+                        out ValueTransform? chain))
+                {
+                    transformedKeys.Add(new Column(colName, displayPath, chain));
+                }
+            }
+        }
+
+        List<Column> transformedAggregates = new();
+
+        if (summary.GroupBy?.AggregateBy is not null)
+        {
+            foreach (AggregateBy aggregate in summary.GroupBy.AggregateBy)
+            {
+                if (string.IsNullOrWhiteSpace(aggregate.Field) || string.IsNullOrWhiteSpace(aggregate.Alias))
+                {
+                    continue;
+                }
+
+                (Type ownerType, TypePolicy ownerPolicy, string relPath, string displayPath) =
+                    ResolveJoinedSummaryOwner(aggregate.Field!, rootType, plan);
+
+                if (ownerPolicy.Transforms.TryGetValue(
+                        Resolution.AttributePolicyProvider.PolicyPath(ownerType, relPath),
+                        out ValueTransform? chain))
+                {
+                    transformedAggregates.Add(new Column(aggregate.Alias!, displayPath, chain));
+                }
+            }
+        }
+
+        if (transformedKeys.Count == 0 && transformedAggregates.Count == 0)
+        {
+            return;
+        }
+
+        foreach (Column column in transformedKeys.Concat(transformedAggregates))
+        {
+            Apply(result.Data, column, context, options, trace);
+        }
+
+        if (transformedKeys.Count > 0)
+        {
+            RefuseJoinedCollisions(result.Data, allKeyColumns, transformedKeys, context, options);
+        }
+    }
+
+    /// <summary>
+    /// Rewrites aliased grouping-key columns across root and joined entities in a summary result,
+    /// and optionally drops the internal group-floor column.
+    /// </summary>
+    internal static void RenameJoinedSummary(
+        List<dynamic>? rows,
+        FilterSanitizer.SanitizedJoinPlan<Summary> plan,
+        PolicyTrace trace,
+        string? drop = null)
+    {
+        if (rows is null || rows.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<string, string> byColumn = BuildAliasMap(plan.RootPolicy);
+
+        foreach (FilterSanitizer.SanitizedJoinedEntity joined in plan.JoinedEntities)
+        {
+            foreach (KeyValuePair<string, IReadOnlyList<string>> entry in joined.TypePolicy.Aliases)
+            {
+                if (entry.Value.Count != 1)
+                {
+                    continue;
+                }
+
+                string emittedCol = joined.Alias + entry.Value[0].Replace(".", string.Empty);
+                string publicCol = joined.Alias + entry.Key.Replace(".", string.Empty);
+                byColumn[emittedCol] = publicCol;
+            }
+        }
+
+        if (byColumn.Count == 0 && drop is null)
+        {
+            return;
+        }
+
+        List<string> renamed = new();
+
+        for (int i = 0; i < rows.Count; i++)
+        {
+            object? row = rows[i];
+
+            if (row is null)
+            {
+                continue;
+            }
+
+            ExpandoObject? rebuilt = Rebuild(row, byColumn, renamed, drop);
+
+            if (rebuilt is not null)
+            {
+                rows[i] = rebuilt;
+            }
+        }
+
+        foreach (string column in renamed)
+        {
+            trace.Add(new PolicyDecision(
+                column, PolicyFeature.Select, PolicyAction.Allowed,
+                $"emitted as '{byColumn[column]}'"));
+        }
+    }
+
+    private static Dictionary<string, string> BuildAliasMap(TypePolicy policy)
+    {
+        Dictionary<string, string> byColumn = new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (KeyValuePair<string, IReadOnlyList<string>> entry in policy.Aliases)
+        {
+            if (entry.Value.Count != 1)
+            {
+                continue;
+            }
+
+            byColumn[entry.Value[0].Replace(".", string.Empty)] = entry.Key;
+        }
+
+        return byColumn;
+    }
+
+    private static (Type OwnerType, TypePolicy OwnerPolicy, string RelativePath, string DisplayPath)
+        ResolveJoinedSummaryOwner(
+            string field,
+            Type rootType,
+            FilterSanitizer.SanitizedJoinPlan<Summary> plan)
+    {
+        int dot = field.IndexOf('.');
+
+        if (dot > 0)
+        {
+            string prefix = field[..dot];
+
+            for (int i = 0; i < plan.JoinedEntities.Count; i++)
+            {
+                FilterSanitizer.SanitizedJoinedEntity joined = plan.JoinedEntities[i];
+
+                if (string.Equals(joined.Alias, prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    string rel = field[(dot + 1)..];
+                    return (joined.TargetType, joined.TypePolicy, rel, $"{joined.Alias}.{rel}");
+                }
+            }
+        }
+
+        return (rootType, plan.RootPolicy, field, field);
+    }
+
+    private static void RefuseJoinedCollisions(
+        List<dynamic> rows,
+        List<string> allKeyColumnNames,
+        List<Column> transformedKeys,
+        DwPolicyContext context,
+        DwPolicyOptions options)
+    {
+        HashSet<string> seen = new(StringComparer.Ordinal);
+
+        foreach (object row in rows)
+        {
+            List<string> parts = new(allKeyColumnNames.Count);
+
+            foreach (string colName in allKeyColumnNames)
+            {
+                PropertyInfo property = CacheReflection.FindProperty(row.GetType(), colName)!;
+                parts.Add(MutatorCache.Read(property, row)?.ToString() ?? "\0");
+            }
+
+            string composite = string.Join('\u001f', parts);
+
+            if (!seen.Add(composite))
+            {
+                bool hides = options.Tier == DwTier.Strict && !options.DryRun && !context.DryRun;
+                string reportedPaths = string.Join(", ", transformedKeys.Select(k => k.Path));
+
+                throw new PolicyException(
+                    PolicyErrorCode.AmbiguousGroupKey,
+                    hides ? "*" : reportedPaths,
+                    PolicyFeature.Group,
+                    options.Tier)
+                {
+                    AuditPath = reportedPaths,
+                    SourceOrigin = hides
+                        ? null
+                        : "two groups share a key once transformed, so their aggregates can no longer " +
+                          "be told apart"
+                };
+            }
+        }
+    }
 }

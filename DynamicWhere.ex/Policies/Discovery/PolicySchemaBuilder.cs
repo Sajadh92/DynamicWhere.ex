@@ -36,7 +36,8 @@ public static class PolicySchemaBuilder
         PolicyFeature.Order,
         PolicyFeature.Group,
         PolicyFeature.Aggregate,
-        PolicyFeature.Segment
+        PolicyFeature.Segment,
+        PolicyFeature.Join
     };
 
     /// <summary>

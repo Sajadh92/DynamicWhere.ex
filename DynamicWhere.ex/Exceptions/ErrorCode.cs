@@ -226,4 +226,78 @@ internal static class ErrorCode
     /// A formatted error message naming the list.
     /// </returns>
     public static string NullEntry(string list) => $"ListOf[{list}]MustNotHasNullEntry";
+
+    /// <summary>
+    /// Indicates that a list of joins must have unique sort values.
+    /// </summary>
+    public static string JoinsUniqueSort => "ListOfJoinsMustHasUniqueSortValue";
+
+    /// <summary>
+    /// Indicates that a join must declare a valid, non-reserved C# identifier as its alias.
+    /// </summary>
+    public static string InvalidJoinAlias => "JoinMustHasValidAlias";
+
+    /// <summary>
+    /// Indicates that join aliases must be unique within a request.
+    /// </summary>
+    public static string DuplicateJoinAlias(string alias) => $"JoinAlias[{alias}]MustBeUnique";
+
+    /// <summary>
+    /// Indicates that a join alias collides with an existing property or alias on the root entity type.
+    /// </summary>
+    public static string JoinAliasCollidesWithRootMember(string alias) => $"JoinAlias[{alias}]CollidesWithRootMember";
+
+    /// <summary>
+    /// Indicates that a join must specify a non-empty target source name.
+    /// </summary>
+    public static string InvalidJoinTarget => "JoinMustHasValidTarget";
+
+    /// <summary>
+    /// Indicates that a join target could not be found in the supplied join sources dictionary.
+    /// </summary>
+    public static string JoinTargetNotFound(string target) => $"JoinTarget[{target}]NotFound";
+
+    /// <summary>
+    /// Indicates that a join was requested without providing any join sources dictionary.
+    /// </summary>
+    public static string JoinSourcesRequired => "JoinSourcesRequiredWhenJoinsAreSpecified";
+
+    /// <summary>
+    /// Indicates that a join must contain at least one ON key-equality condition.
+    /// </summary>
+    public static string JoinMustHaveConditions => "JoinMustHasAtLeastOneOnCondition";
+
+    /// <summary>
+    /// Indicates that a join condition field path cannot traverse a collection navigation.
+    /// </summary>
+    public static string JoinFieldCannotBeCollection => "JoinConditionFieldCannotCrossCollection";
+
+    /// <summary>
+    /// Indicates that a join condition field must resolve to a comparable scalar or value type.
+    /// </summary>
+    public static string JoinFieldMustBeComparable => "JoinConditionFieldMustBeComparableType";
+
+    /// <summary>
+    /// Indicates that the left and right key types of a join condition cannot be unified for equality comparison.
+    /// </summary>
+    public static string IncompatibleJoinKeyTypes(string leftField, string leftType, string rightField, string rightType) =>
+        $"JoinKeyTypes[{leftField}:{leftType}]And[{rightField}:{rightType}]AreIncompatible";
+
+    /// <summary>
+    /// Indicates that a strongly-typed <c>Select&lt;T&gt;</c> / <c>ToList&lt;T&gt;</c> projection cannot project fields from a joined alias.
+    /// </summary>
+    public static string TypedSelectCannotProjectJoinedField(string field) =>
+        $"TypedSelectField[{field}]CannotReferenceJoinedAlias";
+
+    /// <summary>
+    /// Indicates that a join source's element type must be a reference type (class).
+    /// </summary>
+    public static string JoinSourceMustBeClassType(string target) =>
+        $"JoinSource[{target}]ElementTypeMustBeReferenceType";
+
+    /// <summary>
+    /// Indicates that a join source uses an incompatible query provider relative to the root query.
+    /// </summary>
+    public static string JoinProviderMismatch(string target) =>
+        $"JoinSource[{target}]QueryProviderMismatch";
 }

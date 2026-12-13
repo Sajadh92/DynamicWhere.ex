@@ -32,7 +32,7 @@ namespace DynamicWhere.ex.Policies.Source;
 /// canonical form, produced by one function.
 /// </para>
 /// </remarks>
-internal static class FilterSanitizer
+internal static partial class FilterSanitizer
 {
     /// <summary>
     /// The field path reported when a refusal concerns a whole clause rather than one field.
@@ -133,6 +133,7 @@ internal static class FilterSanitizer
         // Before any name is resolved. Counting needs no name, and resolving every name of an
         // oversized request is exactly the work the caps exist to refuse.
         EnforceCaps(working, gate);
+        JoinQueryEngine.RefuseUnexpectedJoins(working.Joins);
 
         Canonicalize<T>(working, gate);
 
@@ -254,6 +255,7 @@ internal static class FilterSanitizer
         Gate gate = new(typeof(T), resolver, context, options, trace) { Rows = rows ?? RowShape.Unknown };
 
         EnforceCaps(working, gate);
+        JoinQueryEngine.RefuseUnexpectedJoins(working.Joins);
 
         if (working.ConditionGroup is not null)
         {
@@ -2485,7 +2487,10 @@ internal static class FilterSanitizer
     /// that keeps the query plan simple. A path through a navigation can always be null, because the
     /// navigation can be absent.
     /// </remarks>
-    private static bool Widens<T>(ForcedPredicate predicate, string path) where T : class
+    private static bool Widens<T>(ForcedPredicate predicate, string path) where T : class =>
+        WidensForType(typeof(T), predicate, path);
+
+    private static bool WidensForType(Type entityType, ForcedPredicate predicate, string path)
     {
         // A null check compares against nothing, and widening one would test the field for null and for
         // not null at once: no filter at all. Refused where the predicate is built; never widened here.
@@ -2499,7 +2504,7 @@ internal static class FilterSanitizer
             return true;
         }
 
-        Type? type = CacheReflection.FindProperty(typeof(T), path)?.PropertyType;
+        Type? type = CacheReflection.FindProperty(entityType, path)?.PropertyType;
 
         return type is null || !type.IsValueType || Nullable.GetUnderlyingType(type) is not null;
     }
@@ -4071,6 +4076,15 @@ internal static class FilterSanitizer
             };
         }
 
+        /// <summary>Refuses a query composing more dynamic joins than the budget allows.</summary>
+        internal void CheckJoinCount(int count)
+        {
+            if (count > _options.Caps.MaxJoins)
+            {
+                Raise(Cap("MaxJoins", _options.Caps.MaxJoins, count, WholeClause));
+            }
+        }
+
         /// <summary>Refuses a filter holding more conditions than the budget allows.</summary>
         internal void CheckConditionCount(int count)
         {
@@ -4246,11 +4260,14 @@ internal static class FilterSanitizer
         /// Thrown when the predicate names a field that does not exist on <typeparamref name="T"/>.
         /// That is a misconfiguration rather than a policy decision, and it fails loudly.
         /// </exception>
-        internal Condition? Materialize<T>(ForcedPredicate predicate, int sort) where T : class
+        internal Condition? Materialize<T>(ForcedPredicate predicate, int sort) where T : class =>
+            MaterializeForType(typeof(T), predicate, sort);
+
+        internal Condition? MaterializeForType(Type entityType, ForcedPredicate predicate, int sort)
         {
-            // Validated against T because a predicate from a runtime rule carries whatever field
+            // Validated against entityType because a predicate from a runtime rule carries whatever field
             // path the rule was written with, and the pipeline only accepts canonical ones.
-            string path = predicate.FieldPath.Validate<T>();
+            string path = CacheReflection.ValidatePropertyPath(entityType, predicate.FieldPath);
 
             List<object> values = new();
 
@@ -4294,7 +4311,7 @@ internal static class FilterSanitizer
                 values.Add(predicate.Value!);
             }
 
-            RecordInjected(path, predicate.Operator, Widens<T>(predicate, path));
+            RecordInjected(path, predicate.Operator, WidensForType(entityType, predicate, path));
 
             if (IsDryRun)
             {
@@ -4558,6 +4575,7 @@ internal static class FilterSanitizer
             PolicyFeature.Group => PolicyErrorCode.FieldDeniedForGroup,
             PolicyFeature.Aggregate => PolicyErrorCode.FieldDeniedForAggregate,
             PolicyFeature.Segment => PolicyErrorCode.FieldDeniedForSegment,
+            PolicyFeature.Join => PolicyErrorCode.FieldDeniedForJoin,
             _ => PolicyErrorCode.FieldDeniedForWhere
         };
 
@@ -4687,7 +4705,8 @@ internal static class FilterSanitizer
                 or PolicyErrorCode.FieldDeniedForOrder
                 or PolicyErrorCode.FieldDeniedForGroup
                 or PolicyErrorCode.FieldDeniedForAggregate
-                or PolicyErrorCode.FieldDeniedForSegment;
+                or PolicyErrorCode.FieldDeniedForSegment
+                or PolicyErrorCode.FieldDeniedForJoin;
 
         /// <summary>Every feature denied, which is how an unknown name is gated under the strict tier.</summary>
         private static readonly IReadOnlyDictionary<PolicyFeature, PolicyEffect> DeniedEverything =
@@ -4698,7 +4717,8 @@ internal static class FilterSanitizer
                 [PolicyFeature.Order] = PolicyEffect.Deny,
                 [PolicyFeature.Group] = PolicyEffect.Deny,
                 [PolicyFeature.Aggregate] = PolicyEffect.Deny,
-                [PolicyFeature.Segment] = PolicyEffect.Deny
+                [PolicyFeature.Segment] = PolicyEffect.Deny,
+                [PolicyFeature.Join] = PolicyEffect.Deny
             };
 
         /// <summary>Names every source that contributed, for the trace.</summary>

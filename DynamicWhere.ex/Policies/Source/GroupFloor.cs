@@ -76,6 +76,77 @@ internal static class GroupFloor
     }
 
     /// <summary>
+    /// Computes the effective group-size floor across the root entity and every joined entity
+    /// referenced by the summary's aggregates.
+    /// </summary>
+    internal static int ForJoined(
+        Summary summary,
+        Type rootType,
+        FilterSanitizer.SanitizedJoinPlan<Summary> plan,
+        DwPolicyOptions options)
+    {
+        int floor = options.Caps.MinGroupSize;
+
+        if (summary.GroupBy?.AggregateBy is not { } aggregates)
+        {
+            return floor;
+        }
+
+        foreach (AggregateBy aggregate in aggregates)
+        {
+            if (string.IsNullOrWhiteSpace(aggregate.Field))
+            {
+                continue;
+            }
+
+            string field = aggregate.Field!;
+            int dot = field.IndexOf('.');
+            FilterSanitizer.SanitizedJoinedEntity? matchedJoin = null;
+
+            if (dot > 0)
+            {
+                string prefix = field[..dot];
+
+                for (int i = 0; i < plan.JoinedEntities.Count; i++)
+                {
+                    if (string.Equals(plan.JoinedEntities[i].Alias, prefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        matchedJoin = plan.JoinedEntities[i];
+                        break;
+                    }
+                }
+            }
+
+            Type ownerType;
+            TypePolicy ownerPolicy;
+            string relativePath;
+
+            if (matchedJoin is not null)
+            {
+                ownerType = matchedJoin.TargetType;
+                ownerPolicy = matchedJoin.TypePolicy;
+                relativePath = field[(dot + 1)..];
+            }
+            else
+            {
+                ownerType = rootType;
+                ownerPolicy = plan.RootPolicy;
+                relativePath = field;
+            }
+
+            if (ownerPolicy.Transforms.TryGetValue(
+                    Resolution.AttributePolicyProvider.PolicyPath(ownerType, relativePath),
+                    out ValueTransform? transform)
+                && transform.MinGroupSize > floor)
+            {
+                floor = transform.MinGroupSize;
+            }
+        }
+
+        return floor;
+    }
+
+    /// <summary>
     /// Adds the count the floor reads, or returns the summary untouched when no floor applies.
     /// </summary>
     /// <param name="summary">The sanitized summary, modified in place.</param>

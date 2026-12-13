@@ -195,5 +195,15 @@ public enum PolicyErrorCode
     /// raise it, because returning the whole row instead would answer a request the caller did not make.
     /// A null or empty projection is never refused with it.
     /// </remarks>
-    SelectsRefused = 23
+    SelectsRefused = 23,
+
+    /// <summary>
+    /// Using the requested field as a join key in <c>JoinBy.On</c> is refused.
+    /// </summary>
+    FieldDeniedForJoin = 24,
+
+    /// <summary>
+    /// Joining against the requested target source name is refused.
+    /// </summary>
+    JoinTargetDenied = 25
 }

@@ -43,3 +43,10 @@ public sealed class DwNoAggregateAttribute : DwDenyAttribute
     /// <summary>Initializes the attribute.</summary>
     public DwNoAggregateAttribute() : base(PolicyFeature.Aggregate) { }
 }
+
+/// <summary>Refuses using the decorated member as a join key in dynamic <c>JOIN</c> conditions.</summary>
+public sealed class DwNoJoinAttribute : DwDenyAttribute
+{
+    /// <summary>Initializes the attribute.</summary>
+    public DwNoJoinAttribute() : base(PolicyFeature.Join) { }
+}

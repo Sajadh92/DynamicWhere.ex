@@ -319,6 +319,9 @@ public sealed class PolicySchemaField
     /// <summary>True when the caller may use this field in a set operation.</summary>
     public bool CanSegment => Can(Enums.PolicyFeature.Segment);
 
+    /// <summary>True when the caller may use this field as a key in a dynamic join.</summary>
+    public bool CanJoin => Can(Enums.PolicyFeature.Join);
+
     /// <summary>
     /// True when the value is transformed on its way out.
     /// </summary>

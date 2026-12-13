@@ -384,11 +384,11 @@ public static class Extension
     }
 
     /// <summary>
-    /// Applies a <see cref="Filter"/> to an <see cref="IQueryable{T}"/> data source based on the provided filter criteria.
+    /// Applies a <see cref="Classes.Complex.Filter"/> to an <see cref="IQueryable{T}"/> data source based on the provided filter criteria.
     /// </summary>
     /// <typeparam name="T">The type of elements in the data source.</typeparam>
     /// <param name="query">The <see cref="IQueryable{T}"/> data source to filter.</param>
-    /// <param name="filter">The <see cref="Filter"/> criteria containing a condition group, order-by criteria, and pagination settings.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> criteria containing a condition group, order-by criteria, and pagination settings.</param>
     /// <returns>An <see cref="IQueryable{T}"/> data source with the filter applied.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="query"/> or <paramref name="filter"/> is null.</exception>
     /// <exception cref="LogicException">Thrown when <paramref name="filter"/> contains invalid data.</exception>
@@ -406,6 +406,8 @@ public static class Extension
         {
             throw new ArgumentNullException(nameof(filter));
         }
+
+        JoinQueryEngine.RefuseUnexpectedJoins(filter.Joins);
 
         // Apply the filter criteria to the query.
         if (filter.ConditionGroup != null)
@@ -436,13 +438,13 @@ public static class Extension
     }
 
     /// <summary>
-    /// Applies a <see cref="Filter"/> to an <see cref="IQueryable{T}"/> data source and returns a dynamic <see cref="IQueryable"/>
+    /// Applies a <see cref="Classes.Complex.Filter"/> to an <see cref="IQueryable{T}"/> data source and returns a dynamic <see cref="IQueryable"/>
     /// using <see cref="SelectDynamic{T}"/> for the field projection.
     /// Ordering and pagination are applied on the typed query before the dynamic projection.
     /// </summary>
     /// <typeparam name="T">The type of elements in the data source.</typeparam>
     /// <param name="query">The <see cref="IQueryable{T}"/> data source to filter.</param>
-    /// <param name="filter">The <see cref="Filter"/> criteria containing a condition group, order-by criteria, and pagination settings.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> criteria containing a condition group, order-by criteria, and pagination settings.</param>
     /// <returns>An <see cref="IQueryable"/> containing dynamic objects with the filter applied.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="query"/> or <paramref name="filter"/> is null.</exception>
     /// <exception cref="LogicException">Thrown when <paramref name="filter"/> contains invalid data.</exception>
@@ -460,6 +462,8 @@ public static class Extension
         {
             throw new ArgumentNullException(nameof(filter));
         }
+
+        JoinQueryEngine.RefuseUnexpectedJoins(filter.Joins);
 
         // Apply the filter criteria to the query.
         if (filter.ConditionGroup != null)
@@ -490,13 +494,13 @@ public static class Extension
     }
 
     /// <summary>
-    /// Retrieves a list of entities from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Filter"/>.
+    /// Retrieves a list of entities from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Classes.Complex.Filter"/>.
     /// </summary>
     /// <typeparam name="T">The entity type.</typeparam>
     /// <param name="query">The <see cref="IQueryable{T}"/> to retrieve entities from.</param>
-    /// <param name="filter">The <see cref="Filter"/> containing filter conditions and optional pagination settings.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> containing filter conditions and optional pagination settings.</param>
     /// <param name="getQueryString">If true, includes the generated query string in the result.</param>
-    /// <returns>A <see cref="FilterResult{T}"/> containing entities that match the filter conditions in the <see cref="Filter"/> with pagination information.</returns>
+    /// <returns>A <see cref="FilterResult{T}"/> containing entities that match the filter conditions in the <see cref="Classes.Complex.Filter"/> with pagination information.</returns>
     /// <exception cref="ArgumentNullException">Thrown if either <paramref name="query"/> or <paramref name="filter"/> is null.</exception>
     /// <exception cref="LogicException">Thrown when <paramref name="filter"/> contains invalid data.</exception>
     public static FilterResult<T> ToList<T>(this IQueryable<T> query, Filter filter, bool getQueryString = false) where T : class
@@ -513,6 +517,8 @@ public static class Extension
         {
             throw new ArgumentNullException(nameof(filter));
         }
+
+        JoinQueryEngine.RefuseUnexpectedJoins(filter.Joins);
 
         // Apply the filter criteria to the query.
         if (filter.ConditionGroup != null)
@@ -572,12 +578,12 @@ public static class Extension
     }
 
     /// <summary>
-    /// Retrieves a list of dynamic objects from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Filter"/>,
+    /// Retrieves a list of dynamic objects from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Classes.Complex.Filter"/>,
     /// using <see cref="SelectDynamic{T}"/> for the field projection.
     /// </summary>
     /// <typeparam name="T">The entity type.</typeparam>
     /// <param name="query">The <see cref="IQueryable{T}"/> to retrieve entities from.</param>
-    /// <param name="filter">The <see cref="Filter"/> containing filter conditions and optional pagination settings.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> containing filter conditions and optional pagination settings.</param>
     /// <param name="getQueryString">If true, includes the generated query string in the result.</param>
     /// <returns>A <see cref="FilterResult{T}"/> of <c>dynamic</c> containing dynamic objects that match the filter conditions with pagination information.</returns>
     /// <exception cref="ArgumentNullException">Thrown if either <paramref name="query"/> or <paramref name="filter"/> is null.</exception>
@@ -596,6 +602,8 @@ public static class Extension
         {
             throw new ArgumentNullException(nameof(filter));
         }
+
+        JoinQueryEngine.RefuseUnexpectedJoins(filter.Joins);
 
         // Apply the filter criteria to the query.
         if (filter.ConditionGroup != null)
@@ -654,13 +662,13 @@ public static class Extension
     }
 
     /// <summary>
-    /// Retrieves a list of entities from an in-memory <see cref="IEnumerable{T}"/> with optional filtering based on a <see cref="Filter"/>.
+    /// Retrieves a list of entities from an in-memory <see cref="IEnumerable{T}"/> with optional filtering based on a <see cref="Classes.Complex.Filter"/>.
     /// </summary>
     /// <typeparam name="T">The entity type.</typeparam>
     /// <param name="query">The <see cref="IEnumerable{T}"/> to retrieve entities from.</param>
-    /// <param name="filter">The <see cref="Filter"/> containing filter conditions and optional pagination settings.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> containing filter conditions and optional pagination settings.</param>
     /// <param name="getQueryString">If true, includes the generated query string in the result.</param>
-    /// <returns>A <see cref="FilterResult{T}"/> containing entities that match the filter conditions in the <see cref="Filter"/> with pagination information.</returns>
+    /// <returns>A <see cref="FilterResult{T}"/> containing entities that match the filter conditions in the <see cref="Classes.Complex.Filter"/> with pagination information.</returns>
     /// <exception cref="ArgumentNullException">Thrown if either <paramref name="query"/> or <paramref name="filter"/> is null.</exception>
     /// <exception cref="LogicException">Thrown when <paramref name="filter"/> contains invalid data.</exception>
     public static FilterResult<T> ToList<T>(this IEnumerable<T> query, Filter filter, bool getQueryString = false) where T : class
@@ -671,12 +679,12 @@ public static class Extension
     }
 
     /// <summary>
-    /// Retrieves a list of dynamic objects from an in-memory <see cref="IEnumerable{T}"/> with optional filtering based on a <see cref="Filter"/>,
+    /// Retrieves a list of dynamic objects from an in-memory <see cref="IEnumerable{T}"/> with optional filtering based on a <see cref="Classes.Complex.Filter"/>,
     /// using <see cref="SelectDynamic{T}"/> for the field projection.
     /// </summary>
     /// <typeparam name="T">The entity type.</typeparam>
     /// <param name="query">The <see cref="IEnumerable{T}"/> to retrieve entities from.</param>
-    /// <param name="filter">The <see cref="Filter"/> containing filter conditions and optional pagination settings.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> containing filter conditions and optional pagination settings.</param>
     /// <param name="getQueryString">If true, includes the generated query string in the result.</param>
     /// <returns>A <see cref="FilterResult{T}"/> of <c>dynamic</c> containing dynamic objects that match the filter conditions with pagination information.</returns>
     /// <exception cref="ArgumentNullException">Thrown if either <paramref name="query"/> or <paramref name="filter"/> is null.</exception>
@@ -689,26 +697,26 @@ public static class Extension
     }
 
     /// <summary>
-    /// Asynchronously retrieves a list of entities from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Filter"/>.
+    /// Asynchronously retrieves a list of entities from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Classes.Complex.Filter"/>.
     /// </summary>
     /// <typeparam name="T">The entity type.</typeparam>
     /// <param name="query">The <see cref="IQueryable{T}"/> to retrieve entities from.</param>
-    /// <param name="filter">The <see cref="Filter"/> containing filter conditions and optional pagination settings.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> containing filter conditions and optional pagination settings.</param>
     /// <param name="getQueryString">If true, includes the generated query string in the result.</param>
-    /// <returns>A <see cref="FilterResult{T}"/> containing entities that match the filter conditions in the <see cref="Filter"/> with pagination information.</returns>
+    /// <returns>A <see cref="FilterResult{T}"/> containing entities that match the filter conditions in the <see cref="Classes.Complex.Filter"/> with pagination information.</returns>
     /// <exception cref="ArgumentNullException">Thrown if either <paramref name="query"/> or <paramref name="filter"/> is null.</exception>
     /// <exception cref="LogicException">Thrown when <paramref name="filter"/> contains invalid data.</exception>
     public static Task<FilterResult<T>> ToListAsync<T>(this IQueryable<T> query, Filter filter, bool getQueryString = false) where T : class =>
         query.ToListAsync(filter, getQueryString, CancellationToken.None);
 
     /// <summary>
-    /// Asynchronously retrieves a list of entities from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Filter"/>.
+    /// Asynchronously retrieves a list of entities from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Classes.Complex.Filter"/>.
     /// </summary>
     /// <typeparam name="T">The entity type.</typeparam>
     /// <param name="query">The <see cref="IQueryable{T}"/> to retrieve entities from.</param>
-    /// <param name="filter">The <see cref="Filter"/> containing filter conditions and optional pagination settings.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> containing filter conditions and optional pagination settings.</param>
     /// <param name="cancellationToken">Cancels the count and the read.</param>
-    /// <returns>A <see cref="FilterResult{T}"/> containing entities that match the filter conditions in the <see cref="Filter"/> with pagination information.</returns>
+    /// <returns>A <see cref="FilterResult{T}"/> containing entities that match the filter conditions in the <see cref="Classes.Complex.Filter"/> with pagination information.</returns>
     /// <exception cref="ArgumentNullException">Thrown if either <paramref name="query"/> or <paramref name="filter"/> is null.</exception>
     /// <exception cref="LogicException">Thrown when <paramref name="filter"/> contains invalid data.</exception>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled.</exception>
@@ -716,14 +724,14 @@ public static class Extension
         query.ToListAsync(filter, false, cancellationToken);
 
     /// <summary>
-    /// Asynchronously retrieves a list of entities from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Filter"/>.
+    /// Asynchronously retrieves a list of entities from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Classes.Complex.Filter"/>.
     /// </summary>
     /// <typeparam name="T">The entity type.</typeparam>
     /// <param name="query">The <see cref="IQueryable{T}"/> to retrieve entities from.</param>
-    /// <param name="filter">The <see cref="Filter"/> containing filter conditions and optional pagination settings.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> containing filter conditions and optional pagination settings.</param>
     /// <param name="getQueryString">If true, includes the generated query string in the result.</param>
     /// <param name="cancellationToken">Cancels the count and the read.</param>
-    /// <returns>A <see cref="FilterResult{T}"/> containing entities that match the filter conditions in the <see cref="Filter"/> with pagination information.</returns>
+    /// <returns>A <see cref="FilterResult{T}"/> containing entities that match the filter conditions in the <see cref="Classes.Complex.Filter"/> with pagination information.</returns>
     /// <exception cref="ArgumentNullException">Thrown if either <paramref name="query"/> or <paramref name="filter"/> is null.</exception>
     /// <exception cref="LogicException">Thrown when <paramref name="filter"/> contains invalid data.</exception>
     /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled.</exception>
@@ -741,6 +749,8 @@ public static class Extension
         {
             throw new ArgumentNullException(nameof(filter));
         }
+
+        JoinQueryEngine.RefuseUnexpectedJoins(filter.Joins);
 
         // Apply the filter criteria to the query.
         if (filter.ConditionGroup != null)
@@ -800,12 +810,12 @@ public static class Extension
     }
 
     /// <summary>
-    /// Asynchronously retrieves a list of dynamic objects from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Filter"/>,
+    /// Asynchronously retrieves a list of dynamic objects from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Classes.Complex.Filter"/>,
     /// using <see cref="SelectDynamic{T}"/> for the field projection.
     /// </summary>
     /// <typeparam name="T">The entity type.</typeparam>
     /// <param name="query">The <see cref="IQueryable{T}"/> to retrieve entities from.</param>
-    /// <param name="filter">The <see cref="Filter"/> containing filter conditions and optional pagination settings.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> containing filter conditions and optional pagination settings.</param>
     /// <param name="getQueryString">If true, includes the generated query string in the result.</param>
     /// <returns>A <see cref="FilterResult{T}"/> of <c>dynamic</c> containing dynamic objects that match the filter conditions with pagination information.</returns>
     /// <exception cref="ArgumentNullException">Thrown if either <paramref name="query"/> or <paramref name="filter"/> is null.</exception>
@@ -814,12 +824,12 @@ public static class Extension
         query.ToListAsyncDynamic(filter, getQueryString, CancellationToken.None);
 
     /// <summary>
-    /// Asynchronously retrieves a list of dynamic objects from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Filter"/>,
+    /// Asynchronously retrieves a list of dynamic objects from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Classes.Complex.Filter"/>,
     /// using <see cref="SelectDynamic{T}"/> for the field projection.
     /// </summary>
     /// <typeparam name="T">The entity type.</typeparam>
     /// <param name="query">The <see cref="IQueryable{T}"/> to retrieve entities from.</param>
-    /// <param name="filter">The <see cref="Filter"/> containing filter conditions and optional pagination settings.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> containing filter conditions and optional pagination settings.</param>
     /// <param name="cancellationToken">Cancels the count and the read.</param>
     /// <returns>A <see cref="FilterResult{T}"/> of <c>dynamic</c> containing dynamic objects that match the filter conditions with pagination information.</returns>
     /// <exception cref="ArgumentNullException">Thrown if either <paramref name="query"/> or <paramref name="filter"/> is null.</exception>
@@ -829,12 +839,12 @@ public static class Extension
         query.ToListAsyncDynamic(filter, false, cancellationToken);
 
     /// <summary>
-    /// Asynchronously retrieves a list of dynamic objects from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Filter"/>,
+    /// Asynchronously retrieves a list of dynamic objects from the <see cref="IQueryable{T}"/> with optional filtering based on a <see cref="Classes.Complex.Filter"/>,
     /// using <see cref="SelectDynamic{T}"/> for the field projection.
     /// </summary>
     /// <typeparam name="T">The entity type.</typeparam>
     /// <param name="query">The <see cref="IQueryable{T}"/> to retrieve entities from.</param>
-    /// <param name="filter">The <see cref="Filter"/> containing filter conditions and optional pagination settings.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> containing filter conditions and optional pagination settings.</param>
     /// <param name="getQueryString">If true, includes the generated query string in the result.</param>
     /// <param name="cancellationToken">Cancels the count and the read.</param>
     /// <returns>A <see cref="FilterResult{T}"/> of <c>dynamic</c> containing dynamic objects that match the filter conditions with pagination information.</returns>
@@ -855,6 +865,8 @@ public static class Extension
         {
             throw new ArgumentNullException(nameof(filter));
         }
+
+        JoinQueryEngine.RefuseUnexpectedJoins(filter.Joins);
 
         // Apply the filter criteria to the query.
         if (filter.ConditionGroup != null)
@@ -938,6 +950,7 @@ public static class Extension
 
         // A null entry in a list is a malformed request, refused as one before anything reads the list.
         RequestShape.Refuse(summary);
+        JoinQueryEngine.RefuseUnexpectedJoins(summary.Joins);
 
         // Validate the Summary (including order fields against grouped fields).
         summary.Validate<T>();
@@ -1015,6 +1028,7 @@ public static class Extension
 
         // A null entry in a list is a malformed request, refused as one before anything reads the list.
         RequestShape.Refuse(summary);
+        JoinQueryEngine.RefuseUnexpectedJoins(summary.Joins);
 
         // Validate the Summary (including order fields against grouped fields).
         summary.Validate<T>();
@@ -1167,6 +1181,7 @@ public static class Extension
 
         // A null entry in a list is a malformed request, refused as one before anything reads the list.
         RequestShape.Refuse(summary);
+        JoinQueryEngine.RefuseUnexpectedJoins(summary.Joins);
 
         // Validate the Summary (including order fields against grouped fields).
         summary.Validate<T>();
@@ -1259,7 +1274,7 @@ public static class Extension
     /// The condition sets become one query, which the database answers: Union and Intersect combine the
     /// sets' conditions, Except excludes the rows of its set by primary key, and a type with no primary
     /// key is combined with the database's UNION, INTERSECT and EXCEPT. Ordering, paging, projection and
-    /// the total count then run exactly as they do for a <see cref="Filter"/>, so only the requested page
+    /// the total count then run exactly as they do for a <see cref="Classes.Complex.Filter"/>, so only the requested page
     /// is read.
     /// </remarks>
     public static Task<SegmentResult<T>> ToListAsync<T>(this IQueryable<T> query, Segment segment) where T : class =>
@@ -1337,4 +1352,221 @@ public static class Extension
     /// </remarks>
     private static int Offset(PageBy page) =>
         (int)Math.Min((long)(page.PageNumber - 1) * page.PageSize, int.MaxValue);
+
+    // =========================================================================
+    // Dynamic JOIN Overloads (Filter & Summary over IReadOnlyDictionary<string, IQueryable>)
+    // =========================================================================
+
+    /// <summary>
+    /// Applies a <see cref="Classes.Complex.Filter"/> with dynamic <see cref="JoinBy"/> clauses to an <see cref="IQueryable{T}"/>
+    /// and projects the root entity type <typeparamref name="T"/> back out.
+    /// Joined aliases may be referenced in <see cref="Filter.ConditionGroup"/> and <see cref="Filter.Orders"/>.
+    /// </summary>
+    public static IQueryable<T> Filter<T>(
+        this IQueryable<T> query,
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources)
+        where T : class =>
+        JoinQueryEngine.FilterTyped(query, filter, joinSources);
+
+    /// <summary>
+    /// Applies a <see cref="Classes.Complex.Filter"/> with dynamic <see cref="JoinBy"/> clauses to an <see cref="IQueryable{T}"/>
+    /// and returns a dynamic <see cref="IQueryable"/> supporting fields across both the root entity and joined aliases.
+    /// </summary>
+    public static IQueryable FilterDynamic<T>(
+        this IQueryable<T> query,
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources)
+        where T : class =>
+        JoinQueryEngine.FilterDynamic(query, filter, joinSources);
+
+    /// <summary>
+    /// Retrieves a paginated list of <typeparamref name="T"/> entities from <paramref name="query"/> after composing dynamic joins.
+    /// </summary>
+    public static FilterResult<T> ToList<T>(
+        this IQueryable<T> query,
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString = false)
+        where T : class =>
+        JoinQueryEngine.ToListTyped(query, filter, joinSources, getQueryString);
+
+    /// <summary>
+    /// Retrieves a paginated list of <typeparamref name="T"/> entities from an in-memory <see cref="IEnumerable{T}"/> after composing dynamic joins.
+    /// </summary>
+    public static FilterResult<T> ToList<T>(
+        this IEnumerable<T> query,
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString = false)
+        where T : class
+    {
+        PolicyScope.Require<T>();
+        if (query == null) throw new ArgumentNullException(nameof(query));
+        return JoinQueryEngine.ToListTyped(query.AsQueryable(), filter, joinSources, getQueryString);
+    }
+
+    /// <summary>
+    /// Asynchronously retrieves a paginated list of <typeparamref name="T"/> entities after composing dynamic joins.
+    /// </summary>
+    public static Task<FilterResult<T>> ToListAsync<T>(
+        this IQueryable<T> query,
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString = false)
+        where T : class =>
+        JoinQueryEngine.ToListTypedAsync(query, filter, joinSources, getQueryString, CancellationToken.None);
+
+    /// <summary>
+    /// Asynchronously retrieves a paginated list of <typeparamref name="T"/> entities after composing dynamic joins.
+    /// </summary>
+    public static Task<FilterResult<T>> ToListAsync<T>(
+        this IQueryable<T> query,
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        CancellationToken cancellationToken)
+        where T : class =>
+        JoinQueryEngine.ToListTypedAsync(query, filter, joinSources, false, cancellationToken);
+
+    /// <summary>
+    /// Asynchronously retrieves a paginated list of <typeparamref name="T"/> entities after composing dynamic joins.
+    /// </summary>
+    public static Task<FilterResult<T>> ToListAsync<T>(
+        this IQueryable<T> query,
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString,
+        CancellationToken cancellationToken)
+        where T : class =>
+        JoinQueryEngine.ToListTypedAsync(query, filter, joinSources, getQueryString, cancellationToken);
+
+    /// <summary>
+    /// Retrieves a paginated list of dynamic objects projecting fields across <typeparamref name="T"/> and any joined sources.
+    /// </summary>
+    public static FilterResult<dynamic> ToListDynamic<T>(
+        this IQueryable<T> query,
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString = false)
+        where T : class =>
+        JoinQueryEngine.ToListDynamic(query, filter, joinSources, getQueryString);
+
+    /// <summary>
+    /// Retrieves a paginated list of dynamic objects from an in-memory <see cref="IEnumerable{T}"/> and any joined sources.
+    /// </summary>
+    public static FilterResult<dynamic> ToListDynamic<T>(
+        this IEnumerable<T> query,
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString = false)
+        where T : class
+    {
+        PolicyScope.Require<T>();
+        if (query == null) throw new ArgumentNullException(nameof(query));
+        return JoinQueryEngine.ToListDynamic(query.AsQueryable(), filter, joinSources, getQueryString);
+    }
+
+    /// <summary>
+    /// Asynchronously retrieves a paginated list of dynamic objects projecting fields across <typeparamref name="T"/> and any joined sources.
+    /// </summary>
+    public static Task<FilterResult<dynamic>> ToListAsyncDynamic<T>(
+        this IQueryable<T> query,
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString = false)
+        where T : class =>
+        JoinQueryEngine.ToListDynamicAsync(query, filter, joinSources, getQueryString, CancellationToken.None);
+
+    /// <summary>
+    /// Asynchronously retrieves a paginated list of dynamic objects projecting fields across <typeparamref name="T"/> and any joined sources.
+    /// </summary>
+    public static Task<FilterResult<dynamic>> ToListAsyncDynamic<T>(
+        this IQueryable<T> query,
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        CancellationToken cancellationToken)
+        where T : class =>
+        JoinQueryEngine.ToListDynamicAsync(query, filter, joinSources, false, cancellationToken);
+
+    /// <summary>
+    /// Asynchronously retrieves a paginated list of dynamic objects projecting fields across <typeparamref name="T"/> and any joined sources.
+    /// </summary>
+    public static Task<FilterResult<dynamic>> ToListAsyncDynamic<T>(
+        this IQueryable<T> query,
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString,
+        CancellationToken cancellationToken)
+        where T : class =>
+        JoinQueryEngine.ToListDynamicAsync(query, filter, joinSources, getQueryString, cancellationToken);
+
+    /// <summary>
+    /// Applies a <see cref="Classes.Complex.Summary"/> with dynamic <see cref="JoinBy"/> clauses and returns the grouped dynamic <see cref="IQueryable"/>.
+    /// </summary>
+    public static IQueryable Summary<T>(
+        this IQueryable<T> query,
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources)
+        where T : class =>
+        JoinQueryEngine.SummaryQuery(query, summary, joinSources);
+
+    /// <summary>
+    /// Retrieves a paginated grouped <see cref="SummaryResult"/> across <typeparamref name="T"/> and any joined sources.
+    /// </summary>
+    public static SummaryResult ToList<T>(
+        this IQueryable<T> query,
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString = false)
+        where T : class =>
+        JoinQueryEngine.ToListSummary(query, summary, joinSources, getQueryString);
+
+    /// <summary>
+    /// Retrieves a paginated grouped <see cref="SummaryResult"/> across an in-memory <see cref="IEnumerable{T}"/> and any joined sources.
+    /// </summary>
+    public static SummaryResult ToList<T>(
+        this IEnumerable<T> query,
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString = false)
+        where T : class
+    {
+        PolicyScope.Require<T>();
+        if (query == null) throw new ArgumentNullException(nameof(query));
+        return JoinQueryEngine.ToListSummary(query.AsQueryable(), summary, joinSources, getQueryString);
+    }
+
+    /// <summary>
+    /// Asynchronously retrieves a paginated grouped <see cref="SummaryResult"/> across <typeparamref name="T"/> and any joined sources.
+    /// </summary>
+    public static Task<SummaryResult> ToListAsync<T>(
+        this IQueryable<T> query,
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString = false)
+        where T : class =>
+        JoinQueryEngine.ToListSummaryAsync(query, summary, joinSources, getQueryString, CancellationToken.None);
+
+    /// <summary>
+    /// Asynchronously retrieves a paginated grouped <see cref="SummaryResult"/> across <typeparamref name="T"/> and any joined sources.
+    /// </summary>
+    public static Task<SummaryResult> ToListAsync<T>(
+        this IQueryable<T> query,
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        CancellationToken cancellationToken)
+        where T : class =>
+        JoinQueryEngine.ToListSummaryAsync(query, summary, joinSources, false, cancellationToken);
+
+    /// <summary>
+    /// Asynchronously retrieves a paginated grouped <see cref="SummaryResult"/> across <typeparamref name="T"/> and any joined sources.
+    /// </summary>
+    public static Task<SummaryResult> ToListAsync<T>(
+        this IQueryable<T> query,
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString,
+        CancellationToken cancellationToken)
+        where T : class =>
+        JoinQueryEngine.ToListSummaryAsync(query, summary, joinSources, getQueryString, cancellationToken);
 }

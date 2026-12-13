@@ -15,6 +15,7 @@ public sealed class DwCaps
     private int _maxPageSize = 1000;
     private int _defaultPageSize;
     private int _maxConditions = 50;
+    private int _maxJoins = 5;
     private int _maxConditionDepth = 10;
     private int _maxConditionSets = 10;
     private int _maxConditionValues = 1000;
@@ -125,6 +126,13 @@ public sealed class DwCaps
 
     private DwPageCaps? PageCapsFor(string? purpose) =>
         purpose is not null && Purposes.TryGetValue(purpose, out DwPageCaps? caps) ? caps : null;
+
+    /// <summary>The most dynamic joins one query may compose. Five by default.</summary>
+    public int MaxJoins
+    {
+        get => _maxJoins;
+        set => _maxJoins = Set(value);
+    }
 
     /// <summary>The most conditions one filter may contain, counted across every nested group.</summary>
     public int MaxConditions

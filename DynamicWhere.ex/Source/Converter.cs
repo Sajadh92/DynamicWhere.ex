@@ -267,12 +267,19 @@ internal static class Converter
     /// through reference properties from the root.</param>
     /// <param name="lambdaDepth">Depth counter used to generate unique lambda parameter names (<c>v0</c>, <c>v1</c>, …)
     /// for nested collection traversals.</param>
-    private static string BuildDynamicSelectStringCore(
+    /// <param name="nullPropagateReferences">When true, wraps nested reference-type leaf properties in <c>np(...)</c> for in-memory null safety.</param>
+    /// <param name="useCastForNullableValues">
+    /// When true, lifts non-nullable value-type leaves to <see cref="Nullable{T}"/> via <c>cast(expr, ...)</c> instead of <c>np(expr)</c>
+    /// so EF Core does not materialize intermediate keyless/projected DTO objects to evaluate <c>dto != null</c>.
+    /// </param>
+    internal static string BuildDynamicSelectStringCore(
         List<(string fullPath, string remaining)> fields,
         Type currentType,
         bool isRoot,
         string? lambdaPrefix,
-        int lambdaDepth)
+        int lambdaDepth,
+        bool nullPropagateReferences = false,
+        bool useCastForNullableValues = false)
     {
         var terminals = new List<(string fullPath, string remaining)>();
         var groups = new Dictionary<string, List<(string fullPath, string remaining)>>(StringComparer.Ordinal);
@@ -317,16 +324,24 @@ internal static class Converter
             // navigation that may be null via a LEFT JOIN must be wrapped with np() so Dynamic LINQ
             // produces the nullable variant (Guid?, int?, …) instead of the non-nullable struct.
             // Without this, EF Core throws "Nullable object must have a value" when materialising
-            // a NULL SQL column.  Reference types (string, objects) are left as-is and naturally
-            // materialise as null when the parent navigation is absent.
+            // a NULL SQL column.  Reference types (string, objects) are left as-is on EF Core and naturally
+            // materialise as null when the parent navigation is absent; in memory over nullable joins,
+            // nullPropagateReferences wraps them as well to prevent NullReferenceException.
             if (!isRoot && lambdaPrefix == null)
             {
                 var prop = CacheReflection.FindProperty(currentType, remaining);
-                if (prop != null
-                    && prop.PropertyType.IsValueType
-                    && Nullable.GetUnderlyingType(prop.PropertyType) == null)
+                if (prop != null)
                 {
-                    expr = $"np({expr})";
+                    bool nonNullableVal = prop.PropertyType.IsValueType && Nullable.GetUnderlyingType(prop.PropertyType) == null;
+
+                    if (nonNullableVal && useCastForNullableValues)
+                    {
+                        expr = $"(true ? {expr} : null)";
+                    }
+                    else if (nonNullableVal || nullPropagateReferences)
+                    {
+                        expr = $"np({expr})";
+                    }
                 }
             }
 
@@ -357,7 +372,7 @@ internal static class Converter
                     .ToList();
 
                 string innerBody = BuildDynamicSelectStringCore(
-                    elementSubFields, elementType, isRoot: false, lambdaPrefix: lambdaParam, lambdaDepth: lambdaDepth + 1);
+                    elementSubFields, elementType, isRoot: false, lambdaPrefix: lambdaParam, lambdaDepth: lambdaDepth + 1, nullPropagateReferences: false);
 
                 parts.Add($"{collectionExpr}.Select({lambdaParam} => new({innerBody})) as {segment}");
             }
@@ -368,7 +383,7 @@ internal static class Converter
                 string? nestedPrefix = lambdaPrefix != null ? $"{lambdaPrefix}.{segment}" : null;
 
                 string nested = BuildDynamicSelectStringCore(
-                    subFields, segmentType, isRoot: false, lambdaPrefix: nestedPrefix, lambdaDepth: lambdaDepth);
+                    subFields, segmentType, isRoot: false, lambdaPrefix: nestedPrefix, lambdaDepth: lambdaDepth, nullPropagateReferences: nullPropagateReferences);
 
                 parts.Add($"new({nested}) as {segment}");
             }
@@ -627,7 +642,7 @@ internal static class Converter
     /// <exception cref="LogicException">
     /// Thrown when the path ends on a collection whose elements are not simple values, leaving nothing to sort by.
     /// </exception>
-    private static string BuildOrderPath(Type rootType, string field, Direction direction)
+    internal static string BuildOrderPath(Type rootType, string field, Direction direction)
     {
         string[] props = field.Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 

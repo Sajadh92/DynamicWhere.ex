@@ -799,7 +799,13 @@ internal sealed class RowShape
     /// either, every navigation counts as loaded. With neither, only an automatic include or a lazy
     /// loader fills one, which the model says.
     /// </remarks>
-    internal static RowShape Of<T>(IQueryable<T> source) where T : class
+    internal static RowShape Of<T>(IQueryable<T> source) where T : class =>
+        OfUntyped(source, typeof(T));
+
+    internal static RowShape OfUntyped(IQueryable source) =>
+        OfUntyped(source, source.ElementType);
+
+    private static RowShape OfUntyped(IQueryable source, Type elementType)
     {
         if (source.Provider is EnumerableQuery)
         {
@@ -811,7 +817,7 @@ internal sealed class RowShape
             return Projected(source);
         }
 
-        if (QueryRoot.EntityType(source.Expression, typeof(T)) is not { } entity)
+        if (QueryRoot.EntityType(source.Expression, elementType) is not { } entity)
         {
             return Unknown;
         }
@@ -827,7 +833,7 @@ internal sealed class RowShape
     /// A projection that builds its rows: which members its outermost initializer assigns, and which of
     /// those the core can narrow.
     /// </summary>
-    private static RowShape Projected<T>(IQueryable<T> source) where T : class
+    private static RowShape Projected(IQueryable source)
     {
         MethodCallExpression select = DefaultOrder.RowSelect(source.Expression)!;
         LambdaExpression selector = (LambdaExpression)DefaultOrder.StripQuotes(select.Arguments[1]);

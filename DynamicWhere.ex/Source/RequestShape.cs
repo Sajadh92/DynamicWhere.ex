@@ -38,6 +38,7 @@ internal static class RequestShape
             return;
         }
 
+        Refuse(filter.Joins);
         Refuse(filter.ConditionGroup);
         Names(filter.Selects);
         Refuse(filter.Orders);
@@ -93,6 +94,7 @@ internal static class RequestShape
             throw new LogicException(ErrorCode.GroupByMustHaveFields);
         }
 
+        Refuse(summary.Joins);
         Refuse(summary.ConditionGroup);
         Refuse(summary.GroupBy);
         Refuse(summary.Having);
@@ -195,6 +197,36 @@ internal static class RequestShape
             if (string.IsNullOrWhiteSpace(name))
             {
                 throw new LogicException(ErrorCode.InvalidField);
+            }
+        }
+    }
+
+    /// <summary>Refuses a join list holding a null join or a join whose <c>On</c> list holds a null entry.</summary>
+    /// <param name="joins">The joins list, which may be null.</param>
+    /// <exception cref="LogicException">Thrown when the list or any <c>On</c> list holds a null entry.</exception>
+    internal static void Refuse(List<JoinBy>? joins)
+    {
+        if (joins is null)
+        {
+            return;
+        }
+
+        foreach (JoinBy? join in joins)
+        {
+            if (join is null)
+            {
+                throw new LogicException(ErrorCode.NullEntry(nameof(Filter.Joins)));
+            }
+
+            if (join.On is not null)
+            {
+                foreach (JoinCondition? condition in join.On)
+                {
+                    if (condition is null)
+                    {
+                        throw new LogicException(ErrorCode.NullEntry(nameof(JoinBy.On)));
+                    }
+                }
             }
         }
     }

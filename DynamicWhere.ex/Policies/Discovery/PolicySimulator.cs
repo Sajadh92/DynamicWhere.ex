@@ -43,7 +43,47 @@ public static class PolicySimulator
         where T : class =>
         Run<Filter>(
             context, options,
-            (probe, trace) => FilterSanitizer.Sanitize<T>(filter, resolver, probe, options, trace));
+            (probe, trace) => filter is { Joins.Count: > 0 }
+                ? FilterSanitizer.SanitizeWithJoins<T>(
+                    filter, joinSources: null, resolver, probe, options, trace, isTypedRootProjection: false).Clause
+                : FilterSanitizer.Sanitize<T>(filter, resolver, probe, options, trace));
+
+    /// <summary>
+    /// Simulates a filter carrying dynamic joins against an explicit map of allowed join target types.
+    /// </summary>
+    /// <typeparam name="T">The root entity type the filter is written against.</typeparam>
+    /// <param name="filter">The caller's filter. Never modified.</param>
+    /// <param name="joinTargets">Allowed join target names mapped to their CLR entity types.</param>
+    /// <param name="context">The caller. Never has audit events recorded against it.</param>
+    /// <param name="options">The posture to simulate under.</param>
+    /// <param name="resolver">Resolves the policy for one field.</param>
+    /// <returns>What would happen, refusal included.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when any argument is null.</exception>
+    public static PolicySimulation<Filter> Simulate<T>(
+        Filter filter,
+        IReadOnlyDictionary<string, Type> joinTargets,
+        DwPolicyContext context,
+        DwPolicyOptions options,
+        PolicyResolver resolver)
+        where T : class
+    {
+        if (joinTargets is null)
+        {
+            throw new ArgumentNullException(nameof(joinTargets));
+        }
+
+        return Run<Filter>(
+            context, options,
+            (probe, trace) => FilterSanitizer.SanitizeWithJoins<T>(
+                filter,
+                joinSources: null,
+                resolver,
+                probe,
+                options,
+                trace,
+                isTypedRootProjection: false,
+                simulationJoinTargets: joinTargets).Clause);
+    }
 
     /// <summary>
     /// Simulates a summary.
@@ -60,7 +100,46 @@ public static class PolicySimulator
         where T : class =>
         Run<Summary>(
             context, options,
-            (probe, trace) => FilterSanitizer.Sanitize<T>(summary, resolver, probe, options, trace));
+            (probe, trace) => summary is { Joins.Count: > 0 }
+                ? FilterSanitizer.SanitizeWithJoins<T>(
+                    summary, joinSources: null, resolver, probe, options, trace).Clause
+                : FilterSanitizer.Sanitize<T>(summary, resolver, probe, options, trace));
+
+    /// <summary>
+    /// Simulates a summary carrying dynamic joins against an explicit map of allowed join target types.
+    /// </summary>
+    /// <typeparam name="T">The root entity type the summary is written against.</typeparam>
+    /// <param name="summary">The caller's summary. Never modified.</param>
+    /// <param name="joinTargets">Allowed join target names mapped to their CLR entity types.</param>
+    /// <param name="context">The caller. Never has audit events recorded against it.</param>
+    /// <param name="options">The posture to simulate under.</param>
+    /// <param name="resolver">Resolves the policy for one field.</param>
+    /// <returns>What would happen, refusal included.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when any argument is null.</exception>
+    public static PolicySimulation<Summary> Simulate<T>(
+        Summary summary,
+        IReadOnlyDictionary<string, Type> joinTargets,
+        DwPolicyContext context,
+        DwPolicyOptions options,
+        PolicyResolver resolver)
+        where T : class
+    {
+        if (joinTargets is null)
+        {
+            throw new ArgumentNullException(nameof(joinTargets));
+        }
+
+        return Run<Summary>(
+            context, options,
+            (probe, trace) => FilterSanitizer.SanitizeWithJoins<T>(
+                summary,
+                joinSources: null,
+                resolver,
+                probe,
+                options,
+                trace,
+                simulationJoinTargets: joinTargets).Clause);
+    }
 
     /// <summary>
     /// Simulates a set operation.

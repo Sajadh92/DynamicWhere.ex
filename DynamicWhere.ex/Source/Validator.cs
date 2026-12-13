@@ -274,7 +274,7 @@ internal static class Validator
     /// </remarks>
     /// <param name="name">The name to check.</param>
     /// <returns><see langword="true"/> when every character is legal in an identifier.</returns>
-    private static bool IsIdentifier(string? name)
+    internal static bool IsIdentifier(string? name)
     {
         if (string.IsNullOrEmpty(name) || !(char.IsLetter(name[0]) || name[0] == '_'))
         {
@@ -290,7 +290,7 @@ internal static class Validator
     /// <param name="aggregator">The aggregator to validate.</param>
     /// <param name="fieldType">The field type to validate against.</param>
     /// <exception cref="LogicException">Thrown when the aggregator is not supported for the field type.</exception>
-    private static void ValidateAggregatorForType(Aggregator aggregator, Type? fieldType)
+    internal static void ValidateAggregatorForType(Aggregator aggregator, Type? fieldType)
     {
         // Unwrap nullable types to get the underlying type
         Type? underlyingType = fieldType == null ? null :

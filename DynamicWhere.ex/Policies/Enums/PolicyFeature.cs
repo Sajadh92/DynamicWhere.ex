@@ -48,6 +48,12 @@ public enum PolicyFeature
     /// </summary>
     Segment = 32,
 
+    /// <summary>
+    /// Participation as a key in a dynamic <c>JOIN</c> (<c>JoinCondition.LeftField</c> or <c>RightField</c>).
+    /// Held separately so a key column may be denied for cross-source joining even when readable or filterable.
+    /// </summary>
+    Join = 64,
+
     /// <summary>Every feature.</summary>
-    All = Where | Select | Order | Group | Aggregate | Segment
+    All = Where | Select | Order | Group | Aggregate | Segment | Join
 }

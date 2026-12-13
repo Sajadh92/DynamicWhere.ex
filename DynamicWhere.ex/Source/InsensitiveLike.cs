@@ -87,6 +87,34 @@ internal static class InsensitiveLike
     }
 
     /// <summary>
+    /// Non-generic counterpart of <see cref="Apply{T}"/> for runtime-typed carrier queries produced by dynamic joins.
+    /// </summary>
+    internal static IQueryable ApplyNonGeneric(IQueryable filtered)
+    {
+        MethodInfo? iLike = DwText.Current.ILike;
+
+        if (iLike is null || !EfCoreOwns(filtered.Provider))
+        {
+            return filtered;
+        }
+
+        if (filtered.Expression is not MethodCallExpression call
+            || call.Method.DeclaringType != typeof(Queryable)
+            || call.Method.Name != nameof(Queryable.Where)
+            || call.Arguments.Count != 2
+            || call.Arguments[1] is not UnaryExpression { NodeType: ExpressionType.Quote, Operand: LambdaExpression predicate })
+        {
+            return filtered;
+        }
+
+        Expression rewritten = new Rewriter(iLike).Visit(predicate);
+
+        return ReferenceEquals(rewritten, predicate)
+            ? filtered
+            : filtered.Provider.CreateQuery(call.Update(call.Object, new[] { call.Arguments[0], Expression.Quote(rewritten) }));
+    }
+
+    /// <summary>
     /// A value written into a pattern so it matches only itself: the escape character, <c>%</c> and <c>_</c>
     /// each escaped.
     /// </summary>

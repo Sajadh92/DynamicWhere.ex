@@ -23,7 +23,8 @@ public class PolicyResolutionTests
         Assert.True(all.HasFlag(PolicyFeature.Group));
         Assert.True(all.HasFlag(PolicyFeature.Aggregate));
         Assert.True(all.HasFlag(PolicyFeature.Segment));
-        Assert.Equal(63, (int)all);
+        Assert.True(all.HasFlag(PolicyFeature.Join));
+        Assert.Equal(127, (int)all);
     }
 
     [Fact]
@@ -32,7 +33,8 @@ public class PolicyResolutionTests
         int[] singles =
         {
             (int)PolicyFeature.Where, (int)PolicyFeature.Select, (int)PolicyFeature.Order,
-            (int)PolicyFeature.Group, (int)PolicyFeature.Aggregate, (int)PolicyFeature.Segment
+            (int)PolicyFeature.Group, (int)PolicyFeature.Aggregate, (int)PolicyFeature.Segment,
+            (int)PolicyFeature.Join
         };
 
         Assert.Equal(singles.Length, singles.Distinct().Count());

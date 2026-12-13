@@ -257,14 +257,20 @@ static async Task ConfigureDynamicWherePoliciesAsync(EfPolicyStore store, ILogge
     // refusesSelects for the card, and /simulate shows the queue's tiebreak after a caller's orders.
     options.Entities
         .Expose<EmployeeCardRow>("EmployeeCard")
-        .Expose<EmployeeQueueRow>("EmployeeQueue");
+        .Expose<EmployeeQueueRow>("EmployeeQueue")
+        .Expose<EmployeeDirectoryRow>("EmployeeDirectory");
 
     // Contradictions in the model, reported rather than thrown, so every one shows up in a single
     // run instead of one per restart. The Email/[DwNoOrder] pairing on Employee exists because this
     // check names it: a masked field that can still be sorted on ranks the real values.
     // Passed the options as well as the types: one check needs both halves. A [DwMask] that hashes
     // is only as good as the salt this deployment supplies, and no attribute can carry a salt.
-    PolicyModelReport report = DwPolicy.ValidateModel(options, typeof(Employee), typeof(EmployeeCardRow), typeof(EmployeeQueueRow));
+    PolicyModelReport report = DwPolicy.ValidateModel(
+        options,
+        typeof(Employee),
+        typeof(EmployeeCardRow),
+        typeof(EmployeeQueueRow),
+        typeof(EmployeeDirectoryRow));
 
     foreach (string warning in report.Warnings)
     {

@@ -49,3 +49,40 @@ public class EmployeeQueueRow
 
     public string Position { get; set; } = string.Empty;
 }
+
+/// <summary>
+/// An employee directory projection demonstrating guarded dynamic self-joins across foreign-key IDs:
+/// forced active-only scoping on the joined manager source, masked + aliased email, generalized salary
+/// with a k-anonymity group floor, a join-restricted sync key, and a non-selectable internal note.
+/// </summary>
+[DwEntity(RequirePolicy = true)]
+public class EmployeeDirectoryRow
+{
+    public Guid Id { get; set; }
+
+    public string FirstName { get; set; } = string.Empty;
+
+    public string LastName { get; set; } = string.Empty;
+
+    [DwAlias("staff_email")]
+    [DwMask(DynamicWhere.ex.Policies.Enums.MaskStrategy.Email)]
+    [DwNoOrder]
+    public string Email { get; set; } = string.Empty;
+
+    public string Department { get; set; } = string.Empty;
+
+    [DwForceWhere(DynamicWhere.ex.Enums.Operator.Equal, Value = "true")]
+    public bool IsActive { get; set; }
+
+    [DwGeneralize(DynamicWhere.ex.Policies.Enums.GeneralizeMode.Round, Step = 5000, AllowAggregate = true, MinGroupSize = 2)]
+    [DwNoOrder]
+    public decimal Salary { get; set; }
+
+    public Guid? ManagerId { get; set; }
+
+    [DwNoJoin]
+    public Guid? RestrictedSyncKey { get; set; }
+
+    [DwNoSelect]
+    public string InternalNote { get; set; } = string.Empty;
+}

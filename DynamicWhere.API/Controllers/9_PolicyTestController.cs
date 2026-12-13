@@ -1031,6 +1031,22 @@ public class PolicyTestController : ControllerBase
             Position = e.Position
         });
 
+    /// <summary>All employees projected as directory rows (including inactive ones, so [DwForceWhere] scopes both root and joined manager sources).</summary>
+    private IQueryable<EmployeeDirectoryRow> Directory() => _context.Employees
+        .Select(e => new EmployeeDirectoryRow
+        {
+            Id = e.Id,
+            FirstName = e.FirstName,
+            LastName = e.LastName,
+            Email = e.Email,
+            Department = e.Department,
+            IsActive = e.IsActive,
+            Salary = e.Salary,
+            ManagerId = e.ManagerId,
+            RestrictedSyncKey = e.ManagerId,
+            InternalNote = "confidential"
+        });
+
     /// <summary>
     /// A caller who narrows a row type declared RefuseSelects is refused.
     /// </summary>
@@ -1248,6 +1264,165 @@ public class PolicyTestController : ControllerBase
 
                 return new { Total = total, PageSize = pageSize, Read = read.Count, OrderBy = orderBy };
             });
+    }
+
+    #endregion
+
+    #region Dynamic Joins under Policy
+
+    /// <summary>
+    /// Guarded Left Self-Join on EmployeeDirectoryRow: scopes joined managers with [DwForceWhere],
+    /// masks and renames mgr.staff_email, and withholds [DwNoSelect] InternalNote when Selects is null.
+    /// </summary>
+    [HttpGet("joins/self-join-masked-and-scoped")]
+    public async Task<ActionResult<PerformanceResult>> TestGuardedJoinMaskedAndScoped()
+    {
+        DwPolicyContext caller = await CallerAsync();
+        var joinSources = new Dictionary<string, IQueryable> { ["Managers"] = Directory() };
+
+        return await Allows(
+            "Guarded Join - Left self-join with inner scope, masking, alias, and synthesized projection",
+            "Joining EmployeeDirectoryRow with Managers applies [DwForceWhere] to the joined manager source "
+            + "without turning Left Join into Inner Join, masks mgr.staff_email, and withholds InternalNote.",
+            async () =>
+            {
+                FilterResult<dynamic> result = await Directory()
+                    .ApplyPolicy(caller)
+                    .ToListAsyncDynamic(
+                        new Filter
+                        {
+                            Joins =
+                            [
+                                new JoinBy
+                                {
+                                    Sort = 1,
+                                    Type = JoinType.Left,
+                                    Target = "Managers",
+                                    Alias = "mgr",
+                                    On = [new JoinCondition { LeftField = "ManagerId", RightField = "Id" }]
+                                }
+                            ],
+                            Orders = [new OrderBy { Sort = 1, Field = "LastName", Direction = Direction.Ascending }],
+                            Page = new PageBy { PageNumber = 1, PageSize = 10 }
+                        },
+                        joinSources);
+
+                if (result.Data.Count == 0)
+                {
+                    throw new InvalidOperationException("Expected active directory rows, and none came back.");
+                }
+
+                int matchedManagers = 0;
+                int unmatchedManagers = 0;
+
+                foreach (object rowObj in result.Data)
+                {
+                    IDictionary<string, object?> row = (IDictionary<string, object?>)rowObj;
+
+                    if (row.ContainsKey("InternalNote"))
+                    {
+                        throw new InvalidOperationException("FAILED OPEN. InternalNote is [DwNoSelect] and appeared on root row.");
+                    }
+
+                    string rootEmail = (string)row["staff_email"]!;
+                    if (!rootEmail.Contains('*', StringComparison.Ordinal))
+                    {
+                        throw new InvalidOperationException("FAILED OPEN. Root staff_email was not masked.");
+                    }
+
+                    if (row["mgr"] is IDictionary<string, object?> mgr)
+                    {
+                        if (mgr.ContainsKey("InternalNote"))
+                        {
+                            throw new InvalidOperationException("FAILED OPEN. Joined mgr.InternalNote is [DwNoSelect] and was projected.");
+                        }
+
+                        if (mgr["staff_email"] is string mgrEmail)
+                        {
+                            matchedManagers++;
+                            if (!mgrEmail.Contains('*', StringComparison.Ordinal))
+                            {
+                                throw new InvalidOperationException("FAILED OPEN. Joined mgr.staff_email was not masked.");
+                            }
+                        }
+                        else
+                        {
+                            unmatchedManagers++;
+                        }
+                    }
+                    else
+                    {
+                        unmatchedManagers++;
+                    }
+                }
+
+                if (matchedManagers == 0)
+                {
+                    throw new InvalidOperationException("Expected at least one matched active manager row.");
+                }
+
+                return new { MatchedManagers = matchedManagers, UnmatchedManagers = unmatchedManagers, Sample = result.Data.Take(3) };
+            });
+    }
+
+    /// <summary>
+    /// Attempting to join using a [DwNoJoin] key is refused with FieldDeniedForJoin.
+    /// </summary>
+    [HttpGet("joins/restricted-join-key-refused")]
+    public async Task<ActionResult<PerformanceResult>> TestRestrictedJoinKeyRefused()
+    {
+        DwPolicyContext caller = await CallerAsync();
+        var joinSources = new Dictionary<string, IQueryable> { ["Managers"] = Directory() };
+
+        return await Refuses(
+            "Guarded Join - [DwNoJoin] refuses joining on RestrictedSyncKey",
+            PolicyErrorCode.FieldDeniedForJoin,
+            "RestrictedSyncKey carries [DwNoJoin], so using it in On is refused with FieldDeniedForJoin.",
+            async () => await Directory().ApplyPolicy(caller).ToListAsyncDynamic(
+                new Filter
+                {
+                    Joins =
+                    [
+                        new JoinBy
+                        {
+                            Sort = 1,
+                            Target = "Managers",
+                            Alias = "mgr",
+                            On = [new JoinCondition { LeftField = "RestrictedSyncKey", RightField = "Id" }]
+                        }
+                    ],
+                    Selects = ["FirstName", "mgr.FirstName"]
+                },
+                joinSources));
+    }
+
+    /// <summary>
+    /// Exceeding DwCaps.MaxJoins (default 5) is refused upfront with CapExceeded.
+    /// </summary>
+    [HttpGet("joins/max-joins-cap-exceeded")]
+    public async Task<ActionResult<PerformanceResult>> TestMaxJoinsCapExceeded()
+    {
+        DwPolicyContext caller = await CallerAsync();
+        var joinSources = new Dictionary<string, IQueryable> { ["Managers"] = Directory() };
+
+        List<JoinBy> sixJoins = Enumerable.Range(1, 6)
+            .Select(i => new JoinBy
+            {
+                Sort = i,
+                Type = JoinType.Left,
+                Target = "Managers",
+                Alias = $"m{i}",
+                On = [new JoinCondition { LeftField = "ManagerId", RightField = "Id" }]
+            })
+            .ToList();
+
+        return await Refuses(
+            "Guarded Join - exceeding DwCaps.MaxJoins",
+            PolicyErrorCode.CapExceeded,
+            "Six joins exceed the default MaxJoins cap of 5 and are refused before any field path is resolved.",
+            async () => await Directory().ApplyPolicy(caller).ToListAsyncDynamic(
+                new Filter { Joins = sixJoins, Selects = ["FirstName"] },
+                joinSources));
     }
 
     #endregion

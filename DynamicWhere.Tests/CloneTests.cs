@@ -17,6 +17,20 @@ namespace DynamicWhere.Tests
     {
         private static Filter Filled() => new()
         {
+            Joins = new List<JoinBy>
+            {
+                new()
+                {
+                    Sort = 1,
+                    Type = JoinType.Left,
+                    Target = "Uploads",
+                    Alias = "upload",
+                    On = new List<JoinCondition>
+                    {
+                        new() { LeftField = "UploadId", RightField = "Id" }
+                    }
+                }
+            },
             ConditionGroup = new ConditionGroup
             {
                 Conditions =
@@ -53,6 +67,10 @@ namespace DynamicWhere.Tests
             Assert.NotSame(original.Orders, copy.Orders);
             Assert.NotSame(original.Orders![0], copy.Orders![0]);
             Assert.NotSame(original.Page, copy.Page);
+            Assert.NotSame(original.Joins, copy.Joins);
+            Assert.NotSame(original.Joins![0], copy.Joins![0]);
+            Assert.NotSame(original.Joins![0].On, copy.Joins![0].On);
+            Assert.NotSame(original.Joins![0].On[0], copy.Joins![0].On[0]);
         }
 
         [Fact]
@@ -65,11 +83,15 @@ namespace DynamicWhere.Tests
             copy.Orders![0].Direction = Direction.Descending;
             copy.Selects!.Add("Age");
             copy.ConditionGroup!.Conditions[0].Values[0] = "b";
+            copy.Joins![0].Alias = "changed";
+            copy.Joins![0].On[0].LeftField = "OtherId";
 
             Assert.Equal(1, original.Page!.PageNumber);
             Assert.Equal(Direction.Ascending, original.Orders![0].Direction);
             Assert.Equal(2, original.Selects!.Count);
             Assert.Equal("a", original.ConditionGroup!.Conditions[0].Values[0]);
+            Assert.Equal("upload", original.Joins![0].Alias);
+            Assert.Equal("UploadId", original.Joins![0].On[0].LeftField);
         }
 
         [Fact]
@@ -93,6 +115,7 @@ namespace DynamicWhere.Tests
             Assert.Null(copy.Selects);
             Assert.Null(copy.Orders);
             Assert.Null(copy.Page);
+            Assert.Null(copy.Joins);
         }
 
         [Fact]
@@ -133,6 +156,17 @@ namespace DynamicWhere.Tests
         {
             Summary original = new()
             {
+                Joins = new List<JoinBy>
+                {
+                    new()
+                    {
+                        Sort = 1,
+                        Type = JoinType.Inner,
+                        Target = "Uploads",
+                        Alias = "u",
+                        On = new List<JoinCondition> { new() { LeftField = "UploadId", RightField = "Id" } }
+                    }
+                },
                 ConditionGroup = new ConditionGroup
                 {
                     Conditions =
@@ -159,11 +193,15 @@ namespace DynamicWhere.Tests
 
             copy.Having!.Conditions[0].Values[0] = "9";
             copy.GroupBy!.Fields[0] = "Age";
+            copy.Joins![0].On[0].RightField = "Key";
 
             Assert.NotSame(original.Having, copy.Having);
             Assert.NotSame(original.GroupBy, copy.GroupBy);
+            Assert.NotSame(original.Joins, copy.Joins);
+            Assert.NotSame(original.Joins![0].On[0], copy.Joins![0].On[0]);
             Assert.Equal("1", original.Having!.Conditions[0].Values[0]);
             Assert.Equal("Name", original.GroupBy!.Fields[0]);
+            Assert.Equal("Id", original.Joins![0].On[0].RightField);
         }
 
         [Fact]

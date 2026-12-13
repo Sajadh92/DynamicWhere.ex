@@ -115,6 +115,15 @@ public sealed class DemoApi350Tests : IClassFixture<DemoApiFixture>
     [InlineData("/api/PolicyTest/summary/no-groupby-is-malformed")]
     [InlineData("/api/PolicyTest/tiebreak/pages-are-total")]
     [InlineData("/api/SummaryTest/summary/no-groupby-is-malformed")]
+    [InlineData("/api/PolicyTest/joins/self-join-masked-and-scoped")]
+    [InlineData("/api/PolicyTest/joins/restricted-join-key-refused")]
+    [InlineData("/api/PolicyTest/joins/max-joins-cap-exceeded")]
+    [InlineData("/api/JoinTest/inner-join")]
+    [InlineData("/api/JoinTest/left-join-multi-hop")]
+    [InlineData("/api/JoinTest/self-join")]
+    [InlineData("/api/JoinTest/typed-root-filter")]
+    [InlineData("/api/JoinTest/summary-across-join")]
+    [InlineData("/api/JoinTest/validation-refusal")]
     public async Task Every_350_scenario_reports_success(string path)
     {
         HttpResponseMessage response = await _demo.Host.GetTestClient().GetAsync(path);

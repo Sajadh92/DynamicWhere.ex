@@ -40,7 +40,7 @@ public class PolicyExplainTests
     {
         PolicyExplanation explanation = Explain(new FakePolicyProvider());
 
-        Assert.Equal(6, explanation.Features.Count);
+        Assert.Equal(7, explanation.Features.Count);
         Assert.All(explanation.Features, f => Assert.Null(f.DecidedBy));
         Assert.All(explanation.Features, f => Assert.Equal(PolicyEffect.Allow, f.Effect));
     }

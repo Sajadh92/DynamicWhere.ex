@@ -65,6 +65,7 @@ namespace DynamicWhere.Tests.Policies
             copy.Caps.MaxConditionValues = inForce.Caps.MaxConditionValues;
             copy.Caps.MaxAggregates = inForce.Caps.MaxAggregates;
             copy.Caps.MaxOrderFields = inForce.Caps.MaxOrderFields;
+            copy.Caps.MaxJoins = inForce.Caps.MaxJoins;
             copy.Caps.MaxNavigationDepth = inForce.Caps.MaxNavigationDepth;
             copy.Caps.MaxQueryCost = inForce.Caps.MaxQueryCost;
             copy.Caps.DefaultFieldCost = inForce.Caps.DefaultFieldCost;

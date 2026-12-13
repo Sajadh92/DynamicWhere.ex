@@ -35,7 +35,8 @@ Stop concatenating LINQ predicates by hand. Your front-end sends one JSON shape;
 
 - **JSON in → `IQueryable<T>` out.** No string LINQ. No manual expression trees.
 - **Three composable shapes** — `Filter`, `Segment`, `Summary` — cover where, set operations, and group-by reporting.
-- **Twenty-eight extension methods** on `IQueryable<T>` and `IEnumerable<T>`, every async one with overloads that take a `CancellationToken`.
+- **Dynamic `JOIN` without EF navigation properties** — compose `Inner` and `Left` joins (single-hop, multi-hop, self-joins, composite `On` keys, nullable/numeric-widened keys) across any allowlisted `IReadOnlyDictionary<string, IQueryable>` in both `Filter` and `Summary`.
+- **Extension methods** on `IQueryable<T>` and `IEnumerable<T>`, every async one with overloads that take a `CancellationToken` and `joinSources`.
 - **Nested navigation** through references and collections, with auto-wrapped `.Any()` lambdas where needed.
 - **Heterogeneous `Condition.Values`** — pass raw numbers, booleans, strings; normalized per `DataType`.
 - **Thread-safe reflection cache** with FIFO / LRU / LFU eviction and five tuned presets.
@@ -202,6 +203,52 @@ OrderItems.Min(Product.Name) asc
 
 Rows with an empty collection sort as `null` (or the type default for non-nullable value types). A path may not *end* on a collection of entities — sort by a scalar inside it (`Tags` ✗ → `Tags.Value` ✓).
 
+### Dynamic joins (no navigation properties required)
+
+In DDD aggregates, read models, or separate projections where entities carry foreign-key IDs without EF Core navigation properties, pass an explicit allowlist of joinable `IQueryable` sources to `Filter` or `Summary`:
+
+```json
+{
+  "joins": [
+    {
+      "sort": 1,
+      "type": "Left",
+      "target": "PaymentUploads",
+      "alias": "upload",
+      "on": [{ "leftField": "PaymentUploadId", "rightField": "Id" }]
+    },
+    {
+      "sort": 2,
+      "type": "Left",
+      "target": "FundingAccounts",
+      "alias": "fa",
+      "on": [{ "leftField": "upload.FundingAccountId", "rightField": "Id" }]
+    }
+  ],
+  "selects": ["ReferenceNumber", "NetAmount", "upload.FileName", "fa.AccountNumber"],
+  "conditionGroup": {
+    "connector": "And",
+    "conditions": [
+      { "sort": 1, "field": "upload.TotalRecords", "dataType": "Number", "operator": "GreaterThan", "values": [50] }
+    ]
+  },
+  "orders": [{ "sort": 1, "field": "upload.FileName", "direction": "Ascending" }],
+  "page": { "pageNumber": 1, "pageSize": 25 }
+}
+```
+
+```csharp
+var joinSources = new Dictionary<string, IQueryable>
+{
+    ["PaymentUploads"]  = db.PaymentUploads.AsNoTracking(),
+    ["FundingAccounts"] = db.FundingAccounts.AsNoTracking()
+};
+
+FilterResult<dynamic> result = await db.Payments.ToListAsyncDynamic(filter, joinSources, ct);
+```
+
+Supports `Inner` and `Left` joins, nullable/non-nullable key coercion (`long?` ↔ `long`), integral numeric widening (`int` ↔ `long`), composite `On` keys (with SQL `NULL != NULL` semantics), self-joins, strongly-typed root filtering (`ToListAsync<T>(filter, joinSources)`), `Summary` (`GroupBy` + `AggregateBy` across joined tables), in-memory `IEnumerable<T>`, and full multi-entity `ApplyPolicy` enforcement.
+
 ---
 
 ## Field-level policies
@@ -245,11 +292,11 @@ public class Employee
 }
 ```
 
-**Six features, per field:** `Where` · `Select` · `Order` · `Group` · `Aggregate` · `Segment`.
+**Seven features, per field:** `Where` · `Select` · `Order` · `Group` · `Aggregate` · `Segment` · `Join`.
 
 | Attribute | What it does |
 |---|---|
-| `[DwDeny]`, `[DwDenied]`, `[DwNoWhere]`, `[DwNoSelect]`, `[DwNoOrder]`, `[DwNoGroup]`, `[DwNoAggregate]` | Refuse features for a field |
+| `[DwDeny]`, `[DwDenied]`, `[DwNoWhere]`, `[DwNoSelect]`, `[DwNoOrder]`, `[DwNoGroup]`, `[DwNoAggregate]`, `[DwNoJoin]` | Refuse features for a field |
 | `[DwOperators]` | Restrict which operators may target it |
 | `[DwAlias]` | Give it a public name, renamed back on the way out |
 | `[DwForceWhere]` | Add a predicate to every guarded query — tenant scope, soft delete, ownership |
@@ -364,11 +411,11 @@ The complete reference — every enum, class, extension method, validation rule,
 | Section | What's there |
 |---------|--------------|
 | [Getting Started](https://doc.dynamicwhere.com/docs)              | Introduction, installation, quick start |
-| [Enums](https://doc.dynamicwhere.com/docs/enums)                  | Every DataType, Operator, Connector, Direction, Intersection, Aggregator, Cache enum |
-| [Classes](https://doc.dynamicwhere.com/docs/classes)              | Condition, ConditionGroup, ConditionSet, OrderBy, GroupBy, AggregateBy, PageBy, Filter, Segment, Summary, Result types |
-| [Extension Methods](https://doc.dynamicwhere.com/docs/extensions) | All 28 methods with signatures, validations, examples |
+| [Enums](https://doc.dynamicwhere.com/docs/enums)                  | Every DataType, Operator, Connector, Direction, Intersection, Aggregator, JoinType, Cache enum |
+| [Classes](https://doc.dynamicwhere.com/docs/classes)              | Condition, ConditionGroup, ConditionSet, OrderBy, GroupBy, AggregateBy, PageBy, JoinBy, JoinCondition, Filter, Segment, Summary, Result types |
+| [Extension Methods](https://doc.dynamicwhere.com/docs/extensions) | All extension methods (including `joinSources` overloads) with signatures, validations, examples |
 | [Validation Rules](https://doc.dynamicwhere.com/docs/validation)  | What's checked and what throws |
-| [JSON Cookbook](https://doc.dynamicwhere.com/docs/examples)       | 12 copy-pasteable end-to-end examples |
+| [JSON Cookbook](https://doc.dynamicwhere.com/docs/examples)       | 13 copy-pasteable end-to-end examples |
 | [Field-Level Policies](https://doc.dynamicwhere.com/docs/policies) | Attributes, precedence, masking, dynamic rules, admin API, k-anonymity |
 | [Cache & Optimization](https://doc.dynamicwhere.com/docs/cache)   | Architecture, stores, options, presets, monitoring |
 | [Error Codes](https://doc.dynamicwhere.com/docs/errors)           | Every `LogicException` message |

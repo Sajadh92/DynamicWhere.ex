@@ -195,22 +195,31 @@ PageBy          PageNumber          int                   0           1-based; m
                 PageSize            int                   0           must be >= 1
 GroupBy         Fields              List<string>          []          >= 1 paths, unique (case-insensitive), each ending on a simple type
                 AggregateBy         List<AggregateBy>     []          optional
-AggregateBy     Field               string?               null        member path on T; may be omitted only for Count
+AggregateBy     Field               string?               null        member path on T (or <alias>.<Path> with Joins); may be omitted only for Count
                 Alias               string?               null        required identifier; names the result column
                 Aggregator          Aggregator            Count
+JoinBy          Sort                int                   0           order in Joins; unique among Joins
+                Type                JoinType              Inner       Inner=0 or Left=1
+                Target              string?               null        key in joinSources dictionary (case-insensitive when unambiguous)
+                Alias               string?               null        valid non-reserved C# identifier; unique and not a root member/alias
+                On                  List<JoinCondition>   []          >= 1 equality key pairs combined with AND
+JoinCondition   LeftField           string?               null        scalar path on TRoot or an earlier join alias (<alias>.<Path>)
+                RightField          string?               null        scalar path on target entity (never prefixed with target's own alias)
 ```
 
 ```
 Complex — DynamicWhere.ex.Classes.Complex
-Filter          ConditionGroup      ConditionGroup?       null        null = no where
-                Selects             List<string>?         null        null = whole entities; [] throws MustHasFields
+Filter          Joins               List<JoinBy>?         null        null/[] = single-entity fast path; requires joinSources overload when non-empty
+                ConditionGroup      ConditionGroup?       null        null = no where
+                Selects             List<string>?         null        null = whole entities; [] throws MustHasFields; typed Filter<T>/ToList<T> allows root fields only
                 Orders              List<OrderBy>?        null        [] = no ordering; guarded: T's DefaultOrder (section 13)
                 Page                PageBy?               null        null = every row
 Segment         ConditionSets       List<ConditionSet>    []          [] = runs as ToListAsync(new Filter { Selects, Orders, Page })
                 Selects             List<string>?         null        projected last, after ordering and paging
                 Orders              List<OrderBy>?        []          applied in SQL to the combined rows; [] as for Filter
                 Page                PageBy?               null        applied in SQL after ordering
-Summary         ConditionGroup      ConditionGroup?       null        where, before grouping
+Summary         Joins               List<JoinBy>?         null        optional dynamic joins executed before ConditionGroup, GroupBy and AggregateBy
+                ConditionGroup      ConditionGroup?       null        where, before grouping
                 GroupBy             GroupBy?              null        required; null is refused (3.5.0) as
                                                                       GroupByMustHasAtLeastOneField; it was
                                                                       ArgumentNullException
@@ -279,6 +288,7 @@ Connector      And=0 Or=1
 Direction      Ascending=0 Descending=1
 Intersection   Union=0 Intersect=1 Except=2
 Aggregator     Count=0 CountDistinct=1 Sumation=2 Average=3 Minimum=4 Maximum=5 FirstOrDefault=6 LastOrDefault=7
+JoinType       Inner=0 Left=1
 TextMatching   Lower=0 ILike=1                                          (3.5.0; process configuration, never sent)
 ```
 
@@ -1068,6 +1078,30 @@ then exactly as ToListAsync(Filter): Order(Orders) -> Page(Page) -> Select(Selec
   ordering by a reference navigation throws; `getQueryString` returns the "does not support generation of query
   strings" text.
 
+### Dynamic JOIN overloads (`joinSources`)
+
+Every `Filter` and `Summary` composable and terminal on `IQueryable<T>` (and its mirror on `PolicyQueryable<T>`) plus
+the three `IEnumerable<T>` terminals has overloads taking `IReadOnlyDictionary<string, IQueryable> joinSources`:
+- `Filter<T>(Filter, joinSources)` -> `IQueryable<T>`
+- `FilterDynamic<T>(Filter, joinSources)` -> `IQueryable`
+- `ToList<T>(Filter, joinSources, bool getQueryString = false)` -> `FilterResult<T>` (+ `IEnumerable<T>`)
+- `ToListAsync<T>(Filter, joinSources, bool getQueryString = false)` / `(Filter, joinSources, CancellationToken)` / `(Filter, joinSources, bool, CancellationToken)` -> `Task<FilterResult<T>>`
+- `ToListDynamic<T>(Filter, joinSources, bool getQueryString = false)` -> `FilterResult<dynamic>` (+ `IEnumerable<T>`)
+- `ToListAsyncDynamic<T>(Filter, joinSources, bool getQueryString = false)` / `(Filter, joinSources, CancellationToken)` / `(Filter, joinSources, bool, CancellationToken)` -> `Task<FilterResult<dynamic>>`
+- `Summary<T>(Summary, joinSources)` -> `IQueryable`
+- `ToList<T>(Summary, joinSources, bool getQueryString = false)` -> `SummaryResult` (+ `IEnumerable<T>`)
+- `ToListAsync<T>(Summary, joinSources, bool getQueryString = false)` / `(Summary, joinSources, CancellationToken)` / `(Summary, joinSources, bool, CancellationToken)` -> `Task<SummaryResult>`
+
+Rules & translation:
+- When `Joins` is `null` or empty, the query takes the zero-overhead single-entity fast path.
+- Calling a non-`joinSources` overload with non-empty `Joins` throws `JoinSourcesRequiredWhenJoinsAreSpecified`.
+- `Inner` compiles to `Queryable.Join`; `Left` compiles to `Queryable.GroupJoin` + `SelectMany(g => g.DefaultIfEmpty())`.
+- Keys automatically lift `T` <-> `Nullable<T>` and widen integral numeric types (`byte`/`short`/`int`/`long`).
+- Composite `On` keys (`On.Count > 1`) exclude null nullable right-hand inner keys before joining so SQL `NULL != NULL` holds on both `Inner` and `Left` joins.
+- On dynamic `FilterResult<dynamic>`, joined selections (`"upload.FileName"`, whole `"upload"`, or `Selects == null`) materialize under nested `"upload": { ... }`, or `"upload": null` on unmatched `Left` rows.
+- On `SummaryResult`, dotted joined group keys strip dots (`"upload.Status"` -> `"uploadStatus"`), avoiding leaf collisions with root `"Status"`.
+- Under `ApplyPolicy`, each joined `IQueryable` is enforced against its own `TargetType`: `[DwEntity(RequirePolicy = true)]`, `AsNoTracking()`, `[DwForceWhere]` on `innerQuery` (preserving `Left` outer rows!), `[DwRequireWhere]` (`IsNull` in outer `WHERE` never satisfies `Left` join requirements), `[DwNoJoin]`, `[DwAlias]`, `[DwMask]`, `[DwAudit]`, `[DwCost]`, `MinGroupSize`, and `DwCaps.MaxJoins`.
+
 ---
 
 ## 7. Grouping and aggregation — Group<T>, Summary<T>, ToList(Summary)
@@ -1216,6 +1250,20 @@ SelectTypeMustHaveParameterlessConstructor                             Select<T>
                                                                        guarded query where a member carries [DwNoSelect],
                                                                        because deny-select projects. Subject = T.Name.
                                                                        3.1.0; before it, an English sentence
+ListOfJoinsMustHasUniqueSortValue                                      duplicate Sort in Joins
+JoinMustHasValidAlias                                                  Alias empty, non-identifier, or reserved word
+JoinAlias[<alias>]MustBeUnique                                         duplicate JoinBy.Alias (case-insensitive)
+JoinAlias[<alias>]CollidesWithRootMember                               Alias matches a root property or [DwAlias]
+JoinMustHasValidTarget                                                 Target null or whitespace
+JoinTarget[<target>]NotFound                                           Target missing from joinSources (or ambiguous case match)
+JoinSourcesRequiredWhenJoinsAreSpecified                               non-empty Joins passed to overload without joinSources
+JoinMustHasAtLeastOneOnCondition                                       JoinBy.On null or empty
+JoinConditionFieldCannotCrossCollection                                On key path traverses a collection
+JoinConditionFieldMustBeComparableType                                 On key path ends on a non-scalar/complex type
+JoinKeyTypes[<l>:<lt>]And[<r>:<rt>]AreIncompatible                     LeftField and RightField types cannot be unified
+TypedSelectField[<field>]CannotReferenceJoinedAlias                    typed Filter<T>/ToList<T>/ToListAsync<T> selects joined alias
+JoinSource[<target>]ElementTypeMustBeReferenceType                     joinSources entry element type is a value type
+JoinSource[<target>]QueryProviderMismatch                              mixes EnumerableQuery and EF Core database IQueryable
 Unsupported combination of DataType '<DataType>' and Operator '<Operator>'.     a pair outside the section 4 table
 ```
 
@@ -1932,6 +1980,7 @@ DwCaps     sealed class; DwPolicyOptions.Caps. Setters: frozen → InvalidOperat
                                      composable Group and Summary. The group floor's own count is not
                                      counted                                                            CapExceeded (9)
   MaxOrderFields       10       1    Orders.Count                                                       CapExceeded (9)
+  MaxJoins             5        1    Joins.Count on Filter or Summary                                   CapExceeded (9)
   MaxNavigationDepth   4        1    dot segments of any path ("A.B.C.D" passes, 5 segments refused) in
                                      conditions, Selects, Orders, GroupBy.Fields, AggregateBy.Field     CapExceeded (9)
                                      4 is also the depth the attribute walk reads to. Raised above it, a request
@@ -2411,7 +2460,7 @@ attributes plus the abstract base `DwPolicyAttribute`.
 AttributeUsage (every attribute: Inherited = true)
   DwEntity                                                 Class           AllowMultiple = false
   DwDeny DwDenied DwNoWhere DwNoSelect DwNoOrder DwNoGroup
-  DwNoAggregate DwOperators DwForceWhere                   Property|Field  AllowMultiple = true
+  DwNoAggregate DwNoJoin DwOperators DwForceWhere          Property|Field  AllowMultiple = true
   every other attribute                                    Property|Field  AllowMultiple = false
 ```
 
@@ -2447,6 +2496,7 @@ Access control
   [DwNoOrder]                                    DwDeny(PolicyFeature.Order)
   [DwNoGroup]                                    DwDeny(PolicyFeature.Group)
   [DwNoAggregate]                                DwDeny(PolicyFeature.Aggregate)
+  [DwNoJoin]                                     DwDeny(PolicyFeature.Join)
   [DwOperators]                                  Allow:Operator[]? = null  Deny:Operator[]? = null
                                                  Resolve() -> IReadOnlyList<Operator>
 Injection
@@ -2798,7 +2848,7 @@ Namespace `DynamicWhere.ex.Policies.Enums`, except `TransformKind`, which is in
 `DynamicWhere.ex.Policies.DTOs`. Stored rules name enum members by name, never by number.
 
 ```
-PolicyFeature     [Flags] None=0 Where=1 Select=2 Order=4 Group=8 Aggregate=16 Segment=32 All=63
+PolicyFeature     [Flags] None=0 Where=1 Select=2 Order=4 Group=8 Aggregate=16 Segment=32 Join=64 All=127
 PolicyLevel       SealedAttribute=1 DynamicUser=2 DynamicRole=3 DynamicTenant=4 DynamicGlobal=5
                   OverridableAttribute=6
 PolicyEffect      Allow=0 Mask=1 Deny=2
@@ -2810,7 +2860,7 @@ GeneralizeMode    Round=0 Bucket=1 DatePart=2 Truncate=3
 DatePart          Year=0 Quarter=1 Month=2 Day=3
 TransformKind     Mutate=0 Generalize=1 Format=2 Mask=3 Truncate=4 Default=5
 StoreFailureMode  LastKnownGood=0 FailClosed=1 StaticOnly=2
-PolicyErrorCode   FieldDeniedForWhere=1 … MissingTokenVault=22 SelectsRefused=23 (3.5.0); every member, numbered,
+PolicyErrorCode   FieldDeniedForWhere=1 … SelectsRefused=23 (3.5.0) FieldDeniedForJoin=24 JoinTargetDenied=25; every member, numbered,
                   with when it is raised: section 30. Members are only appended, so a number never changes
 ```
 
@@ -4103,7 +4153,7 @@ PolicySchemaField                                   sealed class
   Name              : string                        alias, else Path; what a caller-facing UI shows
   Parent            : string?                       navigation path it hangs under; null for the entity's own fields
   DataType          : DataType
-  CanWhere  CanSelect  CanOrder  CanGroup  CanAggregate  CanSegment : bool
+  CanWhere  CanSelect  CanOrder  CanGroup  CanAggregate  CanSegment  CanJoin : bool
   Can(PolicyFeature feature) -> bool
   IsMasked          : bool                          Select effect is Mask: the value is transformed on output
   AllowedOperators  : IReadOnlyList<Operator>?      null = unrestricted
@@ -5081,6 +5131,10 @@ through `PolicySimulator` or in dry run to see the decisions).
                                       unknown name is refused first as code 2 (6 in a segment); under either
                                       tier a list whose every name was dropped is code 7. Null or empty
                                       Selects, and a synthesized projection, never raise it
+24  FieldDeniedForJoin                a LeftField or RightField in JoinBy.On is denied for PolicyFeature.Join    recorded
+                                      ([DwNoJoin], [DwDenied], rules), or under Strict names nothing (FieldPath "*")
+25  JoinTargetDenied                  Strict tier: JoinBy.Target is absent from joinSources / DwEntityCatalog    recorded
+                                      (FieldPath "*", anti-oracle parity with unexposed vs non-existent targets)
 ```
 
 "recorded" means dry run writes a `Denied` decision to the trace and runs the query anyway.

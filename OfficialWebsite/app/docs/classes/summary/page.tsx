@@ -33,6 +33,18 @@ export default function Page() {
         <tbody>
           <tr>
             <td>
+              <code>Joins</code>
+            </td>
+            <td>
+              <code>List&lt;<Link href="/docs/classes/join-by">JoinBy</Link>&gt;?</code>
+            </td>
+            <td>
+              Optional dynamic <code>Inner</code> / <code>Left</code> joins executed before{" "}
+              <code>ConditionGroup</code>, <code>GroupBy</code>, and <code>AggregateBy</code>.
+            </td>
+          </tr>
+          <tr>
+            <td>
               <code>ConditionGroup</code>
             </td>
             <td>
@@ -174,7 +186,7 @@ SummaryResult result = await dbContext.Orders.ToListAsync(summary);`}</Code>
       <h2 id="clone">Clone</h2>
       <p>
         <code>Summary.Clone()</code> is public since <strong>3.3.0</strong>. It
-        returns a deep copy — the condition group, the group-by with its aggregates, the having clause, each order and the page — so nothing either request is given afterwards reaches the other.
+        returns a deep copy — the <code>Joins</code> list and its <code>On</code> conditions, the condition group, the group-by with its aggregates, the having clause, each order and the page — so nothing either request is given afterwards reaches the other.
       </p>
       <p>
         Every node is new. The values a condition carries stay the caller&apos;s

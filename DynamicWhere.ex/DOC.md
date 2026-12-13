@@ -267,6 +267,17 @@ Aggregation function applied inside a `GroupBy`.
 
 ---
 
+### `JoinType`
+
+Relational join strategy applied between the root query (or an active joined scope) and a target `IQueryable` registered in `joinSources`.
+
+| Value | Description | Generated as |
+|-------|-------------|--------------|
+| `Inner` | Keeps only rows with matching join keys (`0`, default) | `Queryable.Join` (`INNER JOIN`) |
+| `Left` | Preserves all outer rows and pads unmatched joined entities with `null` (`1`) | `Queryable.GroupJoin` + `SelectMany` + `DefaultIfEmpty` (`LEFT JOIN`) |
+
+---
+
 ### `CacheEvictionStrategy`
 
 Cache eviction strategy for the internal reflection cache.
@@ -429,10 +440,25 @@ Combines filtering, selecting, ordering, and pagination in a single object.
 
 | Property | Type | Description |
 |----------|------|-------------|
+| `Joins` | `List<JoinBy>?` | Optional dynamic joins against an explicit `joinSources` allow-list |
 | `ConditionGroup` | `ConditionGroup?` | Optional where-clause |
 | `Selects` | `List<string>?` | Optional field projection (like SQL `SELECT col1, col2`) |
 | `Orders` | `List<OrderBy>?` | Optional sort criteria |
 | `Page` | `PageBy?` | Optional pagination |
+
+#### `JoinBy` & `JoinCondition`
+
+Describes one dynamic relational join step inside `Filter.Joins` or `Summary.Joins`.
+
+| Type | Property | CLR Type | Description |
+|------|----------|----------|-------------|
+| `JoinBy` | `Sort` | `int` | Evaluation order among sibling joins (must be unique; multi-hop joins reference aliases from lower `Sort` entries) |
+| `JoinBy` | `Type` | `JoinType` | `Inner` (default) or `Left` |
+| `JoinBy` | `Target` | `string?` | Logical source name looked up case-insensitively in `joinSources` (or `DwEntityCatalog` during simulation) |
+| `JoinBy` | `Alias` | `string?` | Valid non-reserved C# identifier used as `<alias>.<FieldPath>` across `Selects`, `ConditionGroup`, `Orders`, `GroupBy`, and subsequent `On` conditions |
+| `JoinBy` | `On` | `List<JoinCondition>` | One or more `LeftField = RightField` key-equality conditions (composite keys supported; nullable/widening/struct key coercion handled automatically) |
+| `JoinCondition` | `LeftField` | `string?` | Field path on the root entity (e.g. `"PaymentUploadId"`) or an earlier join alias (e.g. `"upload.FundingAccountId"`) |
+| `JoinCondition` | `RightField` | `string?` | Field path on the target entity (e.g. `"Id"`) |
 
 **`Clone()`** *(public since 3.3.0)* returns a deep copy — the condition tree with its groups and conditions, the projection list, each order and the page — every node new, though the values a condition carries stay the caller's own objects in a new list — so reading the same request again with one part changed, the next page or another order, never edits what the caller handed in. Rebuilding a request around the caller's own clauses leaves both holding one condition tree, and a rewrite of either reaches both. A null entry inside a list is copied as a null entry rather than failing on it (3.3.0), so the refusal belongs to the method that runs the request and reads the same for a copy; it used to throw `NullReferenceException`.
 
@@ -459,6 +485,7 @@ Combines filtering → grouping → having → ordering → pagination for aggre
 
 | Property | Type | Description |
 |----------|------|-------------|
+| `Joins` | `List<JoinBy>?` | Optional dynamic joins against an explicit `joinSources` allow-list |
 | `ConditionGroup` | `ConditionGroup?` | Optional where-clause (pre-grouping) |
 | `GroupBy` | `GroupBy?` | **Required.** Grouping and aggregation config. A summary without one is refused with `GroupByMustHasAtLeastOneField`, as an empty one is (3.5.0) |
 | `Having` | `ConditionGroup?` | Optional post-group filter. Each condition's `Field` must reference an `AggregateBy.Alias` |
@@ -802,6 +829,75 @@ app.MapPost("/customers/search", async (Filter filter, AppDbContext db, Cancella
     return Results.Ok(result);
 });
 ```
+
+---
+
+### Dynamic Joins (`joinSources` Overloads)
+
+When entities have no EF Core navigation properties between them (such as DDD aggregates linked only by foreign-key IDs, self-joins, or separate read projections), pass an explicit `IReadOnlyDictionary<string, IQueryable> joinSources` allow-list to any of the joined overloads on `IQueryable<T>` or `PolicyQueryable<T>`:
+
+- **Dynamic Filter projection (projects fields across root and joined aliases as nested objects):**
+  - `ToListDynamic<T>(Filter, IReadOnlyDictionary<string, IQueryable>, bool getQueryString = false)`
+  - `ToListAsyncDynamic<T>(Filter, IReadOnlyDictionary<string, IQueryable>, bool getQueryString = false)`
+  - `ToListAsyncDynamic<T>(Filter, IReadOnlyDictionary<string, IQueryable>, CancellationToken)`
+  - `ToListAsyncDynamic<T>(Filter, IReadOnlyDictionary<string, IQueryable>, bool, CancellationToken)`
+  - `FilterDynamic<T>(Filter, IReadOnlyDictionary<string, IQueryable>)`
+- **Strongly-typed root Filter (filters and orders across joined tables, returning `TRoot`):**
+  - `ToList<T>(Filter, IReadOnlyDictionary<string, IQueryable>, bool getQueryString = false)`
+  - `ToListAsync<T>(Filter, IReadOnlyDictionary<string, IQueryable>, bool getQueryString = false)`
+  - `ToListAsync<T>(Filter, IReadOnlyDictionary<string, IQueryable>, CancellationToken)`
+  - `ToListAsync<T>(Filter, IReadOnlyDictionary<string, IQueryable>, bool, CancellationToken)`
+  - `Filter<T>(Filter, IReadOnlyDictionary<string, IQueryable>)`
+- **Summary (groups and aggregates across root and joined tables):**
+  - `ToList<T>(Summary, IReadOnlyDictionary<string, IQueryable>, bool getQueryString = false)`
+  - `ToListAsync<T>(Summary, IReadOnlyDictionary<string, IQueryable>, bool getQueryString = false)`
+  - `ToListAsync<T>(Summary, IReadOnlyDictionary<string, IQueryable>, CancellationToken)`
+  - `ToListAsync<T>(Summary, IReadOnlyDictionary<string, IQueryable>, bool, CancellationToken)`
+  - `Summary<T>(Summary, IReadOnlyDictionary<string, IQueryable>)`
+
+```csharp
+var joinSources = new Dictionary<string, IQueryable>
+{
+    ["PaymentUploads"] = db.PaymentUploads,
+    ["FundingAccounts"] = db.FundingAccounts
+};
+
+FilterResult<dynamic> page = await db.Payments
+    .ApplyPolicy(policyContext)
+    .ToListAsyncDynamic(filter, joinSources, cancellationToken);
+```
+
+```json
+{
+  "joins": [
+    {
+      "sort": 1,
+      "type": "Left",
+      "target": "PaymentUploads",
+      "alias": "upload",
+      "on": [{ "leftField": "PaymentUploadId", "rightField": "Id" }]
+    },
+    {
+      "sort": 2,
+      "type": "Left",
+      "target": "FundingAccounts",
+      "alias": "fa",
+      "on": [{ "leftField": "upload.FundingAccountId", "rightField": "Id" }]
+    }
+  ],
+  "selects": ["ReferenceNumber", "NetAmount", "upload.FileName", "fa.AccountNumber"],
+  "conditionGroup": {
+    "connector": "And",
+    "conditions": [
+      { "sort": 1, "field": "upload.TotalRecords", "dataType": "Number", "operator": "GreaterThan", "values": [50] }
+    ]
+  },
+  "orders": [{ "sort": 1, "field": "upload.FileName", "direction": "Ascending" }],
+  "page": { "pageNumber": 1, "pageSize": 25 }
+}
+```
+
+Under `ApplyPolicy`, `DwCaps.MaxJoins` (default `5`) bounds the number of joins per request, `[DwEntity(RequirePolicy = true)]`, `AsNoTracking()`, `[DwForceWhere]` (applied directly to each joined `IQueryable` prior to joining so `Left Join` never leaks cross-tenant row existence), `[DwRequireWhere]`, `[DwNoJoin]` (`PolicyFeature.Join`), `[DwMask]` / `[DwGeneralize]`, `[DwAlias]`, `[DwAudit]`, and `MinGroupSize` apply independently to every joined entity according to its CLR type.
 
 ---
 
@@ -1625,9 +1721,9 @@ var result = await db.Employees.ApplyPolicy(caller).ToListAsync(filter, cancella
 | `[DwEntity(DefaultOrder = "CreatedAt desc, Id")]` | class | The order a guarded query takes when its caller sends none. Unguarded calls ignore it. See [Default order](#default-order) |
 | `[DwEntity(DefaultOrderAsTiebreak = true)]` | class | A guarded caller's orders end with every `DefaultOrder` field they did not name, so ties keep one order from page to page (3.5.0). See [The default as a tiebreak](#the-default-as-a-tiebreak) |
 | `[DwEntity(RefuseSelects = true)]` | class | A guarded query that sends a non-empty `Selects` is refused with `SelectsRefused` (3.5.0). Unguarded calls ignore it, so pair it with `RequirePolicy`. See [A row type that refuses Selects](#a-row-type-that-refuses-selects) |
-| `[DwDeny(features)]` | member | Refuse any of `Where`, `Select`, `Order`, `Group`, `Aggregate`, `Segment` |
-| `[DwDenied]` | member | Refuse all six |
-| `[DwNoWhere]` `[DwNoSelect]` `[DwNoOrder]` `[DwNoGroup]` `[DwNoAggregate]` | member | Refuse one feature each |
+| `[DwDeny(features)]` | member | Refuse any of `Where`, `Select`, `Order`, `Group`, `Aggregate`, `Segment`, `Join` |
+| `[DwDenied]` | member | Refuse all seven |
+| `[DwNoWhere]` `[DwNoSelect]` `[DwNoOrder]` `[DwNoGroup]` `[DwNoAggregate]` `[DwNoJoin]` | member | Refuse one feature each |
 | `[DwOperators(Allow =, Deny =)]` | member | Restrict which operators may target the member |
 | `[DwAlias("name")]` | member | A public name, accepted anywhere a field path is, renamed back on output. A name spelled like another member of the same type is reported by `ValidateModel` (3.3.0): a generated row cannot carry one name twice, so the rename is not applied there and both columns keep their own names |
 | `[DwForceWhere(op, Value =, ContextValue =, AllowNull =)]` | member | A predicate ANDed into every guarded query. `AllowNull = true` lets rows whose member is null through as well — see [A forced predicate that lets null through](#a-forced-predicate-that-lets-null-through) |
@@ -2153,6 +2249,7 @@ The floor appends its own `Count` aggregate under the reserved alias `__dwGroupS
 | `MaxConditionValues` | 1000 | Values in any one condition. An `In` or `NotIn` is one comparison per value, so one condition could build a predicate of any size while spending one condition and one field. The condition carrying the most values is compared: a filter's conditions, a summary's conditions and its `Having`, every set of a segment. New in 3.1.0; see breaking point 19 |
 | `MaxAggregates` | 50 | `AggregateBy` entries in one summary, through the summary terminals and the composable `Group` and `Summary`. The count the group-size floor adds for itself is not counted. New in 3.1.0; see breaking point 19 |
 | `MaxOrderFields` | 10 | Order fields in one query |
+| `MaxJoins` | 5 | Dynamic `JoinBy` entries in one `Filter` or `Summary` |
 | `MaxNavigationDepth` | 4 | How deep a field path may reach. Also the depth the attribute walk reads to: raised above 4, a request can name a path no fragment of that walk reached, and the member at the end of it is read for its own attributes (3.3.0) |
 | `MaxQueryCost` | 1000 | Budget consumed by `[DwCost]` weights |
 | `DefaultFieldCost` | 1 | Charged for an unweighted field, and since 3.1.0 for an aggregate with no field, such as a `Count` |
@@ -2162,7 +2259,7 @@ The floor appends its own `Count` aggregate under the reserved alias `__dwGroupS
 | `MaxSchemaFields` | 2000 | Fields one schema response may carry before it truncates |
 | `MinGroupSize` | 5 | k-anonymity group floor. Set 1 to switch it off |
 
-An unguarded call is held to none of these caps. The structural caps — `MaxPageSize`, `MaxConditions`, `MaxConditionDepth`, `MaxConditionSets`, `MaxConditionValues`, `MaxAggregates`, `MaxOrderFields` and `MaxNavigationDepth` — refuse in both tiers with `CapExceeded`, and `SourceOrigin` names the cap and what the request had: `"MaxConditionDepth cap (10), request had 11"`. Under `Strict` the refusal's `FieldPath` is `"*"` for all of them. All but `MaxNavigationDepth` only count, and are checked before any field name is resolved, so an oversized request is refused before its names are looked at, a name that does not exist included; `MaxNavigationDepth` needs a resolved path and runs after them.
+An unguarded call is held to none of these caps. The structural caps — `MaxPageSize`, `MaxConditions`, `MaxConditionDepth`, `MaxConditionSets`, `MaxConditionValues`, `MaxAggregates`, `MaxOrderFields`, `MaxJoins` and `MaxNavigationDepth` — refuse in both tiers with `CapExceeded`, and `SourceOrigin` names the cap and what the request had: `"MaxConditionDepth cap (10), request had 11"`. Under `Strict` the refusal's `FieldPath` is `"*"` for all of them. All but `MaxNavigationDepth` only count, and are checked before any field name is resolved, so an oversized request is refused before its names are looked at, a name that does not exist included; `MaxNavigationDepth` needs a resolved path and runs after them.
 
 Options are frozen at startup. Every cap refuses a value below one, except two that accept zero: `DefaultFieldCost`, which is the posture for a model weighing only its few expensive fields and leaving the rest free, and `DefaultPageSize`, where zero means no page is supplied. `DefaultPageSize` is the only one that refuses nothing — it fills a page in rather than rejecting a request that carried none, and is bounded by `MaxPageSize`.
 
@@ -2403,7 +2500,7 @@ dotnet run -c Release --project DynamicWhere.Benchmarks -- --filter "*PolicyBenc
 
 ### Error codes
 
-`PolicyException.ErrorCode`, values 1–23: `FieldDeniedForWhere` `FieldDeniedForSelect` `FieldDeniedForOrder` `FieldDeniedForGroup` `FieldDeniedForAggregate` `FieldDeniedForSegment` `AllSelectsDenied` `OperatorNotAllowed` `CapExceeded` `PolicyRequired` `RequiredFilterMissing` `MissingContextValue` `AmbiguousFieldName` `QueryStringDenied` `AmbiguousGroupKey` `TransformRequiresMaterialization` `StoreUnavailable` `PolicyContextNotPrepared` `QueryCostExceeded` `GroupTooSmall` `MissingHashSalt` `MissingTokenVault` `SelectsRefused`.
+`PolicyException.ErrorCode`, values 1–25: `FieldDeniedForWhere` `FieldDeniedForSelect` `FieldDeniedForOrder` `FieldDeniedForGroup` `FieldDeniedForAggregate` `FieldDeniedForSegment` `AllSelectsDenied` `OperatorNotAllowed` `CapExceeded` `PolicyRequired` `RequiredFilterMissing` `MissingContextValue` `AmbiguousFieldName` `QueryStringDenied` `AmbiguousGroupKey` `TransformRequiresMaterialization` `StoreUnavailable` `PolicyContextNotPrepared` `QueryCostExceeded` `GroupTooSmall` `MissingHashSalt` `MissingTokenVault` `SelectsRefused` `FieldDeniedForJoin` `JoinTargetDenied`.
 
 Under `Strict` the six `FieldDeniedFor…` refusals carry `FieldPath` `"*"` and no `RuleId` or `SourceOrigin`, outside a dry run a name that matches nothing receives them too, inside a segment every one of them is `FieldDeniedForSegment`, and `MissingContextValue` carries `FieldPath` `"*"` and no `SourceOrigin` — see [Blocked-action semantics](#blocked-action-semantics). `SelectsRefused` (3.5.0) carries `FieldPath` `"*"` and the `SourceOrigin` `DwEntityAttribute(RefuseSelects = true)` in both tiers — see [A row type that refuses Selects](#a-row-type-that-refuses-selects).
 
@@ -2563,6 +2660,20 @@ All validation errors throw `LogicException` (inherits `Exception`) with one of 
 | `SummaryOrderFieldMustExistInGroupByOrAggregate(f)` | `SummaryOrderField[{f}]MustExistInGroupByFieldsOrAggregateByAliases` | Order on non-grouped field |
 | `HavingFieldMustExistInAggregateByAlias(f)` | `HavingField[{f}]MustExistInAggregateByAliases` | Having references unknown alias |
 | `OrderFieldCannotEndOnComplexCollection(f)` | `OrderField[{f}]CannotEndOnCollectionOfComplexElements` | Order path ends on a collection of entities |
+| `JoinsUniqueSort` | `ListOfJoinsMustHasUniqueSortValue` | Duplicate `Sort` in `Joins` |
+| `InvalidJoinAlias` | `JoinMustHasValidAlias` | Missing, non-identifier, or reserved-keyword join `Alias` |
+| `DuplicateJoinAlias(alias)` | `JoinAlias[{alias}]MustBeUnique` | Duplicate join `Alias` within a request |
+| `JoinAliasCollidesWithRootMember(alias)` | `JoinAlias[{alias}]CollidesWithRootMember` | Join `Alias` matches an existing property or `[DwAlias]` on the root entity |
+| `InvalidJoinTarget` | `JoinMustHasValidTarget` | Missing or whitespace join `Target` |
+| `JoinTargetNotFound(target)` | `JoinTarget[{target}]NotFound` | Join `Target` not present in `joinSources` (under `DwTier.Strict`, refused as `PolicyErrorCode.JoinTargetDenied` instead) |
+| `JoinSourcesRequired` | `JoinSourcesRequiredWhenJoinsAreSpecified` | Non-empty `Joins` sent to a single-source overload without `joinSources` |
+| `JoinMustHaveConditions` | `JoinMustHasAtLeastOneOnCondition` | Join with empty `On` list |
+| `JoinFieldCannotBeCollection` | `JoinConditionFieldCannotCrossCollection` | Join `On` path traverses a collection navigation |
+| `JoinFieldMustBeComparable` | `JoinConditionFieldMustBeComparableType` | Join `On` path resolves to a non-comparable complex class |
+| `IncompatibleJoinKeyTypes(l, lt, r, rt)` | `JoinKeyTypes[{l}:{lt}]And[{r}:{rt}]AreIncompatible` | Left and right join key types cannot be unified |
+| `TypedSelectCannotProjectJoinedField(f)` | `TypedSelectField[{f}]CannotReferenceJoinedAlias` | Typed `ToList<T>` / `Filter<T>` `Selects` names a joined alias path |
+| `JoinSourceMustBeClassType(target)` | `JoinTarget[{target}]MustBeReferenceEntityType` | `joinSources[target]` element type is a primitive, value type, or `string` |
+| `JoinProviderMismatch(target)` | `JoinTarget[{target}]QueryProviderDoesNotMatchRootQuery` | Mixing an EF Core root query with an in-memory `EnumerableQuery` join source (or vice versa) |
 | — | `Unsupported combination of DataType '{type}' and Operator '{op}'.` | A `DataType` and `Operator` pair the predicate builder does not support, such as `Guid` with `GreaterThan`. Raised when the predicate is built, after the value checks have passed |
 
 ---

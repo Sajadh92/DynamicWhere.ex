@@ -97,6 +97,17 @@ export default function Page() {
             </td>
             <td>Pagination — page number and page size.</td>
           </tr>
+          <tr>
+            <td>
+              <Link href="/docs/classes/join-by">
+                <code>JoinBy</code> / <code>JoinCondition</code>
+              </Link>
+            </td>
+            <td>
+              Dynamic <code>Inner</code> or <code>Left</code> relational join step and equality key
+              pairs across separate <code>IQueryable</code> sources.
+            </td>
+          </tr>
         </tbody>
       </table>
 
@@ -116,7 +127,7 @@ export default function Page() {
                 <code>Filter</code>
               </Link>
             </td>
-            <td>Where + select + order + page in one object.</td>
+            <td>Optional joins + where + select + order + page in one object.</td>
           </tr>
           <tr>
             <td>
@@ -132,7 +143,7 @@ export default function Page() {
                 <code>Summary</code>
               </Link>
             </td>
-            <td>Where → group → having → order → page for aggregate reporting.</td>
+            <td>Optional joins → where → group → having → order → page for aggregate reporting.</td>
           </tr>
         </tbody>
       </table>

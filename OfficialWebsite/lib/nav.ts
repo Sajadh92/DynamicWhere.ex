@@ -5,9 +5,9 @@ export const SITE = {
   name: "DynamicWhere.ex",
   tagline: "JSON-driven dynamic LINQ for Entity Framework Core",
   description:
-    "DynamicWhere.ex is a free .NET library for building dynamic, JSON-driven LINQ queries on Entity Framework Core — filter, sort, paginate, project, group, aggregate, and run UNION / INTERSECT / EXCEPT set operations from your front-end. Works with ASP.NET Core on .NET 6, 7, 8, 9, and 10.",
+    "DynamicWhere.ex is a free .NET library for building dynamic, JSON-driven LINQ queries on Entity Framework Core — filter, join, sort, paginate, project, group, aggregate, and run UNION / INTERSECT / EXCEPT set operations from your front-end. Works with ASP.NET Core on .NET 6, 7, 8, 9, and 10.",
   shortDescription:
-    "Dynamic JSON filter, sort, paginate, group, aggregate, and set operations for EF Core. .NET 6/7/8/9/10.",
+    "Dynamic JSON filter, join, sort, paginate, group, aggregate, and set operations for EF Core. .NET 6/7/8/9/10.",
   version: "3.5.0",
   domain: "doc.dynamicwhere.com",
   repo: "https://github.com/Sajadh92/DynamicWhere.ex",
@@ -43,6 +43,7 @@ export const SITE = {
     "union intersect except EF Core",
     "pagination EF Core",
     "projection select EF Core",
+    "EF Core dynamic join",
   ],
 };
 
@@ -66,6 +67,7 @@ export const NAV: NavGroup[] = [
       { title: "Direction", href: "/docs/enums/direction" },
       { title: "Intersection", href: "/docs/enums/intersection" },
       { title: "Aggregator", href: "/docs/enums/aggregator" },
+      { title: "JoinType", href: "/docs/enums/join-type" },
       { title: "CacheEvictionStrategy", href: "/docs/enums/cache-eviction-strategy" },
       { title: "CacheMemoryType", href: "/docs/enums/cache-memory-type" },
     ],
@@ -81,6 +83,7 @@ export const NAV: NavGroup[] = [
       { title: "GroupBy", href: "/docs/classes/group-by" },
       { title: "AggregateBy", href: "/docs/classes/aggregate-by" },
       { title: "PageBy", href: "/docs/classes/page-by" },
+      { title: "JoinBy & JoinCondition", href: "/docs/classes/join-by" },
     ],
   },
   {
@@ -149,6 +152,7 @@ export const NAV: NavGroup[] = [
       { title: "10. SelectDynamic", href: "/docs/examples/select-dynamic" },
       { title: "11. FilterDynamic", href: "/docs/examples/filter-dynamic" },
       { title: "12. Nested Collections", href: "/docs/examples/nested-collection" },
+      { title: "13. Dynamic Joins", href: "/docs/examples/joins" },
     ],
   },
   {

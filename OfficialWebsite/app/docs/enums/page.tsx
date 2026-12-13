@@ -6,7 +6,7 @@ import Callout from "@/components/Callout";
 export const metadata: Metadata = {
   title: "Enums",
   description:
-    "The eight enum types that drive DynamicWhere.ex — data types, operators, connectors, directions, intersections, aggregators, and cache tuning.",
+    "The nine enum types that drive DynamicWhere.ex — data types, operators, connectors, directions, intersections, aggregators, join types, and cache tuning.",
   alternates: { canonical: "https://doc.dynamicwhere.com/docs/enums/" },
 };
 
@@ -15,7 +15,7 @@ export default function Page() {
     <DocPage pathname="/docs/enums">
       <h1>Enums</h1>
       <p>
-        DynamicWhere.ex is configured almost entirely through eight enums. They
+        DynamicWhere.ex is configured almost entirely through nine enums. They
         describe <em>what</em> a value is, <em>how</em> to compare it,{" "}
         <em>how</em> to combine conditions, and <em>how</em> to tune the
         internal reflection cache. Every JSON shape you send from the front-end
@@ -24,7 +24,7 @@ export default function Page() {
 
       <h2 id="overview">Overview</h2>
       <p>
-        The eight enums fall into three families: <strong>query</strong>{" "}
+        The nine enums fall into three families: <strong>query</strong>{" "}
         (describes the filter expression), <strong>shape</strong> (describes
         the result shape), and <strong>cache</strong> (tunes the reflection
         cache).
@@ -99,6 +99,17 @@ export default function Page() {
               Aggregation function (<code>Count</code>, <code>Sumation</code>,{" "}
               <code>Average</code>, <code>Minimum</code>, <code>Maximum</code>,
               and friends) used inside a <code>GroupBy</code>.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <Link href="/docs/enums/join-type"><code>JoinType</code></Link>
+            </td>
+            <td>Shape</td>
+            <td>
+              Relational join mode (<code>Inner</code> / <code>Left</code>) for a{" "}
+              <code>JoinBy</code> step in <code>Filter</code> or{" "}
+              <code>Summary</code>.
             </td>
           </tr>
           <tr>

@@ -394,13 +394,14 @@ await rows.ApplyPolicy(caller).ToListAsync(new Filter());`}</Code>
       <table>
         <thead><tr><th>Attribute</th><th>Effect</th></tr></thead>
         <tbody>
-          <tr><td><code>[DwDeny(features)]</code></td><td>The composable primitive. Refuse any combination of the six features.</td></tr>
-          <tr><td><code>[DwDenied]</code></td><td>Refuse all six.</td></tr>
+          <tr><td><code>[DwDeny(features)]</code></td><td>The composable primitive. Refuse any combination of the seven features (<code>Where</code>, <code>Select</code>, <code>Order</code>, <code>Group</code>, <code>Aggregate</code>, <code>Segment</code>, <code>Join</code>).</td></tr>
+          <tr><td><code>[DwDenied]</code></td><td>Refuse all seven.</td></tr>
           <tr><td><code>[DwNoWhere]</code></td><td>Refuse filtering.</td></tr>
           <tr><td><code>[DwNoSelect]</code></td><td>Refuse projection. The field stays filterable and countable.</td></tr>
           <tr><td><code>[DwNoOrder]</code></td><td>Refuse sorting. The fix startup validation names for a masked field.</td></tr>
           <tr><td><code>[DwNoGroup]</code></td><td>Refuse grouping.</td></tr>
           <tr><td><code>[DwNoAggregate]</code></td><td>Refuse aggregation.</td></tr>
+          <tr><td><code>[DwNoJoin]</code></td><td>Refuse using the field as a <code>LeftField</code> or <code>RightField</code> join key in <code>JoinBy.On</code> (raises <code>FieldDeniedForJoin</code>).</td></tr>
           <tr><td><code>[DwOperators(Allow = ..., Deny = ...)]</code></td><td>Restrict which operators may target the field. Restrictions from several sources intersect.</td></tr>
         </tbody>
       </table>

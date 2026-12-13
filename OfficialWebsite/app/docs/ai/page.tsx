@@ -73,7 +73,8 @@ DynamicWhere.ex code. It is the complete API surface.`}</Code>
           <strong>Shapes and results.</strong> Every property of{" "}
           <code>Condition</code>, <code>ConditionGroup</code>,{" "}
           <code>ConditionSet</code>, <code>OrderBy</code>, <code>GroupBy</code>,{" "}
-          <code>AggregateBy</code>, <code>PageBy</code>, <code>Filter</code>,{" "}
+          <code>AggregateBy</code>, <code>PageBy</code>, <code>JoinBy</code>,{" "}
+          <code>JoinCondition</code>, <code>Filter</code>,{" "}
           <code>Segment</code> and <code>Summary</code> with its type and default,
           and what each member of the three result types holds.
         </li>
@@ -84,7 +85,7 @@ DynamicWhere.ex code. It is the complete API surface.`}</Code>
           <code>m</code> spelling of <code>Sumation</code>.
         </li>
         <li>
-          <strong>All twenty-eight extension methods</strong> with their real
+          <strong>All extension methods (including <code>joinSources</code> overloads)</strong> with their real
           signatures, what each one validates, and which have no synchronous or
           in-memory form. Plus the generated predicate for every operator, value
           coercion per <code>DataType</code>, and how field paths resolve.
@@ -96,15 +97,15 @@ DynamicWhere.ex code. It is the complete API surface.`}</Code>
         </li>
         <li>
           <strong>Validation and errors.</strong> Every rule in the order it is
-          checked, all thirty-one error strings with what raises them, and the
+          checked, all forty-five error strings with what raises them, and the
           other exception types a caller can receive.
         </li>
         <li>
-          <strong>The policy layer.</strong> All twenty-two attributes with their
+          <strong>The policy layer.</strong> All twenty-three attributes with their
           parameters, the six precedence levels, enforcement tier by tier, the
           transform chain with the exact output of every mask and generalize mode,
           the group floor, dynamic rules and stores, the admin API, and all
-          twenty-three policy error codes.
+          twenty-five policy error codes.
         </li>
         <li>
           <strong>The reflection cache.</strong> Every <code>CacheExpose</code>{" "}

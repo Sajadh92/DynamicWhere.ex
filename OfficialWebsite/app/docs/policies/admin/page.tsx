@@ -153,8 +153,13 @@ export default function Page() {
   }
 ]`}</Code>
       <p>
-        <code>features</code> holds all six, so a feature nothing spoke about
-        comes back as <code>Allow</code> with a null <code>decidedBy</code>.{" "}
+        <code>features</code> holds all seven (<code>Where</code>,{" "}
+        <code>Select</code>, <code>Order</code>, <code>Group</code>,{" "}
+        <code>Aggregate</code>, <code>Segment</code>, <code>Join</code>), so a feature nothing spoke about
+        comes back as <code>Allow</code> with a null <code>decidedBy</code>. Each field in{" "}
+        <code>POST /schema</code> likewise carries <code>canJoin</code> alongside{" "}
+        <code>canWhere</code>, <code>canSelect</code>, <code>canOrder</code>,{" "}
+        <code>canGroup</code>, and <code>canAggregate</code>.{" "}
         <code>isSealed</code> says an attribute decided at least one feature
         absolutely. A source renders as{" "}
         <code>Rule {"{id}"} [Kind:Key]</code>, or as the attribute&apos;s type
@@ -207,6 +212,16 @@ export default function Page() {
       </p>
       <Code lang="json">{`"refusal": { "code": "SelectsRefused", "field": "*", "feature": "Select",
              "reason": "DwEntityAttribute(RefuseSelects = true)" }`}</Code>
+      <p>
+        When the simulated <code>Filter</code> carries <code>joins</code>,{" "}
+        <code>POST /simulate</code> resolves each <code>JoinBy.Target</code>{" "}
+        against <code>DwPolicy.Options.Entities</code>, enforces{" "}
+        <code>DwCaps.MaxJoins</code> and <code>[DwNoJoin]</code>, canonicalizes{" "}
+        <code>&lt;alias&gt;.&lt;PublicAlias&gt;</code> paths across all clauses,
+        and drops denied joined fields — turning malformed join shapes into a{" "}
+        <code>400 Bad Request</code> and policy refusals into{" "}
+        <code>wouldRun: false</code>.
+      </p>
 
       <h2 id="claims">From a ClaimsPrincipal</h2>
       <Code lang="csharp">{`var caller = await httpContext.GetPolicyContextAsync(claimsOptions);

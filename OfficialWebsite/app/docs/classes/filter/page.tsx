@@ -34,6 +34,18 @@ export default function Page() {
         <tbody>
           <tr>
             <td>
+              <code>Joins</code>
+            </td>
+            <td>
+              <code>List&lt;<Link href="/docs/classes/join-by">JoinBy</Link>&gt;?</code>
+            </td>
+            <td>
+              Optional dynamic <code>Inner</code> / <code>Left</code> joins against an allowlist of{" "}
+              <code>joinSources</code> without EF Core navigation properties.
+            </td>
+          </tr>
+          <tr>
+            <td>
               <code>ConditionGroup</code>
             </td>
             <td>
@@ -124,7 +136,7 @@ FilterResult<Customer> result = await dbContext.Customers.ToListAsync(filter);`}
       <h2 id="clone">Clone</h2>
       <p>
         <code>Filter.Clone()</code> is public since <strong>3.3.0</strong>. It
-        returns a deep copy — the condition tree with its groups and conditions, the <code>Selects</code> list, each order and the page — so nothing either request is given afterwards reaches the other.
+        returns a deep copy — the <code>Joins</code> list and its <code>On</code> conditions, the condition tree with its groups and conditions, the <code>Selects</code> list, each order and the page — so nothing either request is given afterwards reaches the other.
       </p>
       <p>
         Every node is new. The values a condition carries stay the caller&apos;s

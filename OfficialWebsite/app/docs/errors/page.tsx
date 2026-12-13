@@ -18,7 +18,7 @@ export default function Page() {
       <p>
         Every validation failure in DynamicWhere.ex throws a{" "}
         <code>LogicException</code> (which inherits from <code>Exception</code>).
-        The <code>Message</code> property carries one of the 31 stable error strings
+        The <code>Message</code> property carries one of the 45 stable error strings
         listed below, so you can pattern‑match them in middleware and surface
         meaningful problems to API callers.
       </p>
@@ -99,7 +99,7 @@ export default function Page() {
 });`}</Code>
       </Callout>
 
-      <h2 id="all-errors">All 31 error codes</h2>
+      <h2 id="all-errors">All 45 error codes</h2>
       <p>
         Codes wrapped in <code>(parens)</code> are parameterized — the bracketed
         token in the message is replaced at runtime with the offending operator,
@@ -386,13 +386,83 @@ export default function Page() {
             <td>
               A list of the request shape holds a <code>null</code> entry —{" "}
               <code>Conditions</code>, <code>SubConditionGroups</code>,{" "}
-              <code>ConditionSets</code>, <code>Orders</code> or{" "}
-              <code>AggregateBy</code>, spelled as the shape declares it. New in{" "}
+              <code>ConditionSets</code>, <code>Orders</code>,{" "}
+              <code>AggregateBy</code>, <code>Joins</code> or <code>On</code>, spelled as the shape declares it. New in{" "}
               <strong>3.3.0</strong>: such an entry used to surface as a{" "}
               <code>NullReferenceException</code> from wherever it was first
               touched. See{" "}
               <Link href="/docs/breaking-changes#null-entries">breaking point 45</Link>
             </td>
+          </tr>
+          <tr>
+            <td><code>JoinsUniqueSort</code></td>
+            <td><code>ListOfJoinsMustHasUniqueSortValue</code></td>
+            <td>Duplicate <code>Sort</code> values across <code>Joins</code></td>
+          </tr>
+          <tr>
+            <td><code>InvalidJoinAlias</code></td>
+            <td><code>JoinMustHasValidAlias</code></td>
+            <td><code>JoinBy.Alias</code> is empty, not a valid C# identifier, or matches a reserved Dynamic LINQ word</td>
+          </tr>
+          <tr>
+            <td><code>DuplicateJoinAlias(alias)</code></td>
+            <td><code>{`JoinAlias[{alias}]MustBeUnique`}</code></td>
+            <td>Two <code>JoinBy</code> steps declare the same <code>Alias</code> (case-insensitive)</td>
+          </tr>
+          <tr>
+            <td><code>JoinAliasCollidesWithRootMember(alias)</code></td>
+            <td><code>{`JoinAlias[{alias}]CollidesWithRootMember`}</code></td>
+            <td><code>JoinBy.Alias</code> matches an existing property (or <code>[DwAlias]</code>) on the root entity</td>
+          </tr>
+          <tr>
+            <td><code>InvalidJoinTarget</code></td>
+            <td><code>JoinMustHasValidTarget</code></td>
+            <td><code>JoinBy.Target</code> is null or whitespace</td>
+          </tr>
+          <tr>
+            <td><code>JoinTargetNotFound(target)</code></td>
+            <td><code>{`JoinTarget[{target}]NotFound`}</code></td>
+            <td><code>JoinBy.Target</code> is absent from <code>joinSources</code> (or matches multiple keys ambiguously by case)</td>
+          </tr>
+          <tr>
+            <td><code>JoinSourcesRequired</code></td>
+            <td><code>JoinSourcesRequiredWhenJoinsAreSpecified</code></td>
+            <td>Request specifies non-empty <code>Joins</code>, but the caller invoked an overload without <code>joinSources</code></td>
+          </tr>
+          <tr>
+            <td><code>JoinMustHaveConditions</code></td>
+            <td><code>JoinMustHasAtLeastOneOnCondition</code></td>
+            <td><code>JoinBy.On</code> is null or empty</td>
+          </tr>
+          <tr>
+            <td><code>JoinFieldCannotBeCollection</code></td>
+            <td><code>JoinConditionFieldCannotCrossCollection</code></td>
+            <td><code>LeftField</code> or <code>RightField</code> in <code>JoinBy.On</code> traverses a collection navigation</td>
+          </tr>
+          <tr>
+            <td><code>JoinFieldMustBeComparable</code></td>
+            <td><code>JoinConditionFieldMustBeComparableType</code></td>
+            <td><code>LeftField</code> or <code>RightField</code> ends on a complex entity/object rather than a comparable scalar</td>
+          </tr>
+          <tr>
+            <td><code>IncompatibleJoinKeyTypes(...)</code></td>
+            <td><code>{`JoinKeyTypes[{left}:{lType}]And[{right}:{rType}]AreIncompatible`}</code></td>
+            <td><code>LeftField</code> and <code>RightField</code> types cannot be unified via nullable lifting or integral numeric widening</td>
+          </tr>
+          <tr>
+            <td><code>TypedSelectCannotProjectJoinedField(f)</code></td>
+            <td><code>{`TypedSelectField[{f}]CannotReferenceJoinedAlias`}</code></td>
+            <td>Strongly-typed <code>Filter&lt;T&gt;</code> / <code>ToList&lt;T&gt;</code> / <code>ToListAsync&lt;T&gt;</code> names a joined alias in <code>Selects</code></td>
+          </tr>
+          <tr>
+            <td><code>JoinSourceMustBeClassType(target)</code></td>
+            <td><code>{`JoinSource[{target}]ElementTypeMustBeReferenceType`}</code></td>
+            <td>A target <code>IQueryable</code> in <code>joinSources</code> has a value-type element instead of a reference type</td>
+          </tr>
+          <tr>
+            <td><code>JoinProviderMismatch(target)</code></td>
+            <td><code>{`JoinSource[{target}]QueryProviderMismatch`}</code></td>
+            <td>Mixes an in-memory <code>EnumerableQuery</code> source with an EF Core database <code>IQueryable</code></td>
           </tr>
         </tbody>
       </table>

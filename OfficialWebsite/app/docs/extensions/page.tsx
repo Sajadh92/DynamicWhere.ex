@@ -302,19 +302,30 @@ export default function Page() {
         query, which the database orders and pages.
       </Callout>
 
-      <h2 id="in-memory">In-memory overloads</h2>
+      <h2 id="in-memory">In-memory &amp; dynamic join overloads</h2>
+      <p>
+        Every <code>Filter</code> and <code>Summary</code> composition and materialization method —{" "}
+        <code>Filter</code>, <code>FilterDynamic</code>, <code>ToList(Filter)</code>,{" "}
+        <code>ToListAsync(Filter)</code>, <code>ToListDynamic(Filter)</code>,{" "}
+        <code>ToListAsyncDynamic(Filter)</code>, <code>Summary</code>,{" "}
+        <code>ToList(Summary)</code>, and <code>ToListAsync(Summary)</code> — also ships{" "}
+        <code>joinSources</code> overloads accepting{" "}
+        <code>IReadOnlyDictionary&lt;string, IQueryable&gt;</code> (15 overloads on{" "}
+        <code>IQueryable&lt;T&gt;</code>, mirrored method-for-method on{" "}
+        <code>PolicyQueryable&lt;T&gt;</code>, plus 3 on <code>IEnumerable&lt;T&gt;</code>). When{" "}
+        <code>Joins</code> is <code>null</code> or empty, those overloads take the zero-overhead
+        single-entity fast path; calling a non-<code>joinSources</code> overload with non-empty{" "}
+        <code>Joins</code> throws <code>JoinSourcesRequiredWhenJoinsAreSpecified</code>.
+      </p>
       <p>
         Exactly three of the terminals also expose an{" "}
         <code>IEnumerable&lt;T&gt;</code> overload —{" "}
         <code>ToList(Filter)</code>, <code>ToListDynamic(Filter)</code> and{" "}
-        <code>ToList(Summary)</code>. These wrap the collection with{" "}
+        <code>ToList(Summary)</code> (each with and without <code>joinSources</code>). These wrap the collection with{" "}
         <code>AsQueryable()</code> and delegate to the typed overload — handy
         for unit tests and in-process pipelines. Nothing else has one: there is
         no <code>ToListDynamic(Summary)</code>, and no async or composable
-        method works on an <code>IEnumerable&lt;T&gt;</code> source. Counting
-        those three and the seven overloads that take a{" "}
-        <code>CancellationToken</code>, the library ships <strong>28</strong>{" "}
-        extension methods.
+        method works on an <code>IEnumerable&lt;T&gt;</code> source.
       </p>
 
       <Callout tone="note">

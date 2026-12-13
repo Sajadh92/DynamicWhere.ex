@@ -3,9 +3,9 @@ import Link from "next/link";
 import DocPage from "@/components/DocPage";
 
 export const metadata: Metadata = {
-  title: "JSON Cookbook — 12 copy-paste EF Core dynamic filter examples",
+  title: "JSON Cookbook — 13 copy-paste EF Core dynamic filter examples",
   description:
-    "Twelve copy-pasteable JSON examples for DynamicWhere.ex — select projection, single condition, condition groups, ordering, paging, group-by + aggregate, set operations, nested collections, dynamic shapes. Every extension method covered.",
+    "Thirteen copy-pasteable JSON examples for DynamicWhere.ex — select projection, single condition, condition groups, ordering, paging, group-by + aggregate, set operations, nested collections, dynamic shapes, and dynamic joins. Every extension method covered.",
   keywords: [
     "EF Core dynamic filter examples",
     "dynamic LINQ JSON examples",
@@ -94,6 +94,13 @@ const EXAMPLES: { href: string; n: number; title: string; blurb: string }[] = [
     title: "Nested Collection Navigation",
     blurb: "Field path through a collection — the library wraps it in .Any() lambdas.",
   },
+  {
+    href: "/docs/examples/joins",
+    n: 13,
+    title: "Dynamic Joins — Filter & Summary",
+    blurb:
+      "Single-hop, multi-hop Left Join, composite keys, self-joins, typed root filtering, joined Summary, and guarded ApplyPolicy joins.",
+  },
 ];
 
 export default function Page() {
@@ -101,8 +108,8 @@ export default function Page() {
     <DocPage pathname="/docs/examples">
       <h1>JSON Cookbook</h1>
       <p>
-        Twelve copy-pasteable examples covering every extension method, every
-        projection style, and every set / aggregation shape DynamicWhere.ex
+        Thirteen copy-pasteable examples covering every extension method, every
+        projection style, dynamic joins, and every set / aggregation shape DynamicWhere.ex
         supports. Each example is the exact JSON your front-end would send.
       </p>
 

@@ -69,8 +69,9 @@ export default function Page() {
               Valid C# identifier used as the prefix (<code>&lt;alias&gt;.&lt;FieldPath&gt;</code>)
               in subsequent <code>On</code>, <code>ConditionGroup</code>, <code>Selects</code>,{" "}
               <code>GroupBy</code>, <code>AggregateBy</code>, and <code>Orders</code> clauses. Must
-              not collide with a root property name, another join alias, or a reserved Dynamic LINQ
-              keyword.
+              not collide with a root property name, another join alias (whatever its letter case), or a{" "}
+              <Link href="/docs/errors">word the expression parser keeps</Link>, such as{" "}
+              <code>and</code>, <code>not</code> or <code>new</code>.
             </td>
           </tr>
           <tr>
@@ -199,6 +200,17 @@ export default function Page() {
           that repeats the root follows the root&apos;s default order, so a page stays total.
         </li>
       </ul>
+      <p>
+        <strong>To close a whole table to joins</strong>, store a rule denying{" "}
+        <code>PolicyFeature.Join</code> on the field path <code>&quot;*&quot;</code> for its type. Every
+        field is then refused as a key, whether the table is the root, the target or an alias joined
+        earlier, for the global, tenant, role or user subject the rule names, and the table stays
+        readable on its own. An <code>Allow</code> rule for <code>Join</code> on one field opens that key
+        again. To close it for every caller in code, declare{" "}
+        <Link href="/docs/policies/attributes#refuse-joins"><code>[DwEntity(RefuseJoins = true)]</code></Link>;{" "}
+        <code>[DwNoJoin]</code> withholds one key. No policy tells <code>Inner</code> from{" "}
+        <code>Left</code>.
+      </p>
       <Callout tone="info" title="What counts as a key">
         A primary key, an alternate key or a unique index in the EF Core model, named whole, and
         followed through a projection that copies it. A row type with no such key, and rows in memory,

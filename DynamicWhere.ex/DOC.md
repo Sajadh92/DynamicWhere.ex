@@ -455,7 +455,7 @@ Describes one dynamic relational join step inside `Filter.Joins` or `Summary.Joi
 | `JoinBy` | `Sort` | `int` | Evaluation order among sibling joins (must be unique; multi-hop joins reference aliases from lower `Sort` entries) |
 | `JoinBy` | `Type` | `JoinType` | `Inner` (default) or `Left` |
 | `JoinBy` | `Target` | `string?` | Logical source name looked up case-insensitively in `joinSources` (or `DwEntityCatalog` during simulation) |
-| `JoinBy` | `Alias` | `string?` | Valid non-reserved C# identifier used as `<alias>.<FieldPath>` across `Selects`, `ConditionGroup`, `Orders`, `GroupBy`, and subsequent `On` conditions |
+| `JoinBy` | `Alias` | `string?` | Valid non-reserved C# identifier used as `<alias>.<FieldPath>` across `Selects`, `ConditionGroup`, `Orders`, `GroupBy`, and subsequent `On` conditions. Unique among the joins whatever its letter case, and not the name of a root member |
 | `JoinBy` | `On` | `List<JoinCondition>` | One or more `LeftField = RightField` key-equality conditions (composite keys supported; nullable/widening/struct key coercion handled automatically) |
 | `JoinCondition` | `LeftField` | `string?` | Field path on the root entity (e.g. `"PaymentUploadId"`) or an earlier join alias (e.g. `"upload.FundingAccountId"`) |
 | `JoinCondition` | `RightField` | `string?` | Field path on the target entity (e.g. `"Id"`) |
@@ -900,6 +900,8 @@ FilterResult<dynamic> page = await db.Payments
 **What comes back, and how many rows**
 
 - **No `Selects`.** Each row carries the root's own columns and any navigation the query includes by name (or automatically), and each joined source under its alias. A navigation the query does not include is not loaded, as it is not without the join, and one it includes with a filter of its own (`Include(o => o.Lines.Where(...))`) is left out.
+- **A name with no alias is the root's.** Where both sides hold a `Name`, `"Name"` reads the root and `"upload.Name"` the joined source, in every clause, and each comes back in a place of its own: `{ "name": …, "upload": { "name": … } }`, or `name` and `uploadName` in a `Summary`. A name only the joined source holds is refused without its alias, never guessed at.
+- **`Inner` and `Left` are the only joins.** A right join is a `Left` join with the root and the target swapped. There is no full or cross join: every join names at least one pair of equal columns.
 - **A join matching several rows repeats the root.** Payments joined to their lines return a payment once per line: `TotalCount` counts joined rows, a typed `FilterResult<T>` holds the same entity several times, and in a `Summary` a `Sumation`, `Average` or `Count` over a root field counts it once per match. Aggregate the side that has many, or join the side that has one.
 - **Two to eight columns make a composite key.** More is refused with `JoinMustHasAtMost[8]OnConditions`. An empty key matches nothing. Where both columns may be empty, text, number, Guid, boolean and enum columns still compile to plain equality, which a database can hash; a date column compiles to EF Core's null-aware comparison, which it cannot, so give such a join another key column or make one side required.
 - **`IgnoreQueryFilters()` goes on every joined query or on none.** EF Core applies it to the whole statement, so one source asking for it would lift the tenant or soft-delete filter of all the others. A request joining a mix is refused with `JoinSource[<target>]QueryFiltersMismatch`.
@@ -913,6 +915,7 @@ Under `ApplyPolicy`, `DwCaps.MaxJoins` (default `5`) bounds the number of joins 
 - **A key has to tell one side apart.** Joining on a column with few values pairs every row with every other that shares it, and three such joins of a five-thousand-row table are more rows than a database can count. A join whose key repeats on both sides of the rows joined so far is refused with `CapExceeded`, unless `DwCaps.AllowManyToManyJoins` is on. One-to-many, many-to-one and one-to-many-to-many chains run; two separate one-to-many joins from the same root do not. A key is a primary key, an alternate key or a unique index in the EF Core model, followed through a projection that copies it. A row type with no such key, and rows in memory, declare one with `[Key]` or a member named `Id` or `<Type>Id`; rows built from a `GroupBy` or a `Join` need `[Key]`.
 - **`MinGroupSize` counts records, not rows.** A person joined to their twelve shifts is twelve rows and one person. The floor is measured over the distinct records of the root, and of every joined source one of whose fields is aggregated, each against its own floor. A composite key is counted column by column, which can only count fewer.
 - **`DefaultOrderAsTiebreak` covers the repeats.** Where a join repeats the root, the key of the source that repeats it follows the root's default order, so a page stays total.
+- **One rule closes a table to joins.** A stored rule denying `PolicyFeature.Join` on the field path `"*"` refuses every field of the type as a key, whether it is the root, the target or an alias joined earlier, for the global, tenant, role or user subject it names; the table stays readable on its own. An `Allow` rule for `Join` on one field opens that key again. `[DwEntity(RefuseJoins = true)]` closes the type in code, for every caller; `[DwNoJoin]` withholds one key; and a source left out of `joinSources` is not there to join. No policy tells `Inner` from `Left`.
 
 ---
 
@@ -948,12 +951,12 @@ Under `ApplyPolicy`, `DwCaps.MaxJoins` (default `5`) bounds the number of joins 
 | Rule | Error Code |
 |------|------------|
 | Must have at least one field | `GroupByMustHaveFields` |
-| Fields must be unique (case-insensitive) | `GroupByFieldsMustBeUnique` |
+| Fields must be unique (case-insensitive), and so must the columns they become without their dots: `CategoryName` and `Category.Name` are one (3.6.0) | `GroupByFieldsMustBeUnique` |
 | Fields cannot be complex/navigation types | `GroupByFieldCannotBeComplexType` |
 | Fields cannot be a collection **of collections** — the element type is what is checked, so an ordinary collection of entities reports `GroupByFieldCannotBeComplexType` instead | `GroupByFieldCannotBeCollectionType` |
-| Aggregation alias must be a plain identifier (letters, digits, underscores; not starting with a digit) | `InvalidAlias` |
+| Aggregation alias must be a plain identifier (letters, digits, underscores; not starting with a digit); not a word the expression parser reads as an operator (`and`, `andalso`, `or`, `orelse`, `not`, `mod`, `eq`, `equal`, `ne`, `neq`, `notequal`, `lt`, `lessthan`, `le`, `lessthanequal`, `gt`, `greaterthan`, `ge`, `greaterthanequal`, whatever the letter case); and where `Having` or `Orders` reads it, not one of the words `StartsWithReservedName` lists either (3.6.0) | `InvalidAlias` |
 | Aggregation aliases must be unique | `AggregationAliasesMustBeUnique` |
-| Aggregation alias cannot match a GroupBy field | `AggregationAliasCannotBeGroupByField({alias})` |
+| Aggregation alias cannot match a GroupBy field, with its dots or without them (3.6.0) | `AggregationAliasCannotBeGroupByField({alias})` |
 | Aggregation field must be a simple type | `AggregationFieldMustBeSimpleType` |
 | Aggregation field cannot be a collection **of collections** — the element type is what is checked, so a collection of entities reports `AggregationFieldMustBeSimpleType` instead, and a collection of simple values such as `List<string>` passes | `AggregationFieldCannotBeCollectionType` |
 | `Sumation` / `Average` only work on numeric fields | `UnsupportedAggregatorForType({agg},{type})` |
@@ -1735,6 +1738,7 @@ var result = await db.Employees.ApplyPolicy(caller).ToListAsync(filter, cancella
 | `[DwEntity(RequirePolicy = true)]` | class | An unguarded query on the type throws `PolicyRequired` |
 | `[DwEntity(DefaultOrder = "CreatedAt desc, Id")]` | class | The order a guarded query takes when its caller sends none. Unguarded calls ignore it. See [Default order](#default-order) |
 | `[DwEntity(DefaultOrderAsTiebreak = true)]` | class | A guarded caller's orders end with every `DefaultOrder` field they did not name, so ties keep one order from page to page (3.5.0). See [The default as a tiebreak](#the-default-as-a-tiebreak) |
+| `[DwEntity(RefuseJoins = true)]` | class | No guarded query joins the type, as the root (`JoinsRefused`) or as a target (`JoinTargetDenied`) (3.6.0). Unguarded calls ignore it, so pair it with `RequirePolicy`. See [A type that refuses joins](#a-type-that-refuses-joins) |
 | `[DwEntity(RefuseSelects = true)]` | class | A guarded query that sends a non-empty `Selects` is refused with `SelectsRefused` (3.5.0). Unguarded calls ignore it, so pair it with `RequirePolicy`. See [A row type that refuses Selects](#a-row-type-that-refuses-selects) |
 | `[DwDeny(features)]` | member | Refuse any of `Where`, `Select`, `Order`, `Group`, `Aggregate`, `Segment`, `Join` |
 | `[DwDenied]` | member | Refuse all seven |
@@ -1831,7 +1835,7 @@ Nothing is ordered that the type's own `[DwEntity]` did not declare, and a defau
 
 A field the default keeps is a use of that field. One audited for `Order`, by `[DwAudit]` or a rule, is recorded as a use, `Effect` `Allow`, each time a guarded query orders by it, as a caller's own order is. A field the default leaves out is not recorded: the query does not order by it, and the caller never named it. A dry run keeps the field, so it records it, with its `Order` effect (`Deny` for a field the caller may not order by) and `DryRun` true. See [Auditing](#auditing).
 
-`[DwEntity]` allows one attribute per type, and .NET attribute inheritance gives a derived type its own when it declares one: the base type's attribute is replaced, not merged. A subclass that declares `[DwEntity(DefaultOrder = "Id")]` loses its base type's `RequirePolicy`, `DefaultOrderAsTiebreak` and `RefuseSelects`, and one that declares `[DwEntity(RequirePolicy = true)]` loses the base type's `DefaultOrder`, `DefaultOrderAsTiebreak` and `RefuseSelects`. Repeat every setting on the derived type.
+`[DwEntity]` allows one attribute per type, and .NET attribute inheritance gives a derived type its own when it declares one: the base type's attribute is replaced, not merged. A subclass that declares `[DwEntity(DefaultOrder = "Id")]` loses its base type's `RequirePolicy`, `DefaultOrderAsTiebreak`, `RefuseSelects` and `RefuseJoins`, and one that declares `[DwEntity(RequirePolicy = true)]` loses the base type's `DefaultOrder`, `DefaultOrderAsTiebreak`, `RefuseSelects` and `RefuseJoins`. Repeat every setting on the derived type.
 
 #### The default as a tiebreak
 
@@ -1884,6 +1888,23 @@ A guarded query that sends a non-empty `Selects` for such a type is refused with
 - **The schema says it once.** `PolicySchema.RefusesSelects`, `refusesSelects` in `POST /schema`, is true for such an entity. A field's `CanSelect` keeps meaning whether its value comes back, which it does, in a row the caller cannot narrow, so a front end offers no column picker rather than hiding the columns.
 - A `[DwEntity]` on a derived type replaces its base type's, as above, so repeat `RefuseSelects` there; a derived type that declares none inherits it.
 
+### A type that refuses joins
+
+*New in 3.6.0.* `[DwEntity(RefuseJoins = true)]` is for a type no caller may combine with another, whatever its fields allow:
+
+```csharp
+[DwEntity(RequirePolicy = true, RefuseJoins = true)]
+public class Payslip { … }
+```
+
+- **On either side.** A guarded query on the type that sends `Joins` is refused with `PolicyException` `JoinsRefused` (26), `FieldPath` `"*"`, `Feature` `Join` and `SourceOrigin` `"DwEntityAttribute(RefuseJoins = true)"`, once it has passed the caps and before any name in a join is read. A guarded query on another type that names it as a `Target` is refused with `JoinTargetDenied` (25). Both tiers refuse, because dropping a join widens the result.
+- **`Strict` hides it.** There a closed target is refused exactly as one the host never listed, with no `SourceOrigin`, so a caller does not learn it is there. The trace and the audit name it.
+- **The type is still read on its own**, and a null or empty `Joins` is never refused. A dry run records the decision and runs the join.
+- **What it does not cover.** The type read is the one a source hands back, so a projection into another type is that type's to declare. A navigation to the type is not a join.
+- **It closes the type for everybody.** To close it for some callers, or to leave a few keys open, store a rule denying `Join` on `"*"` instead; see [What a guarded join adds](#dynamic-joins-joinsources-overloads).
+- **The schema says it.** `PolicySchema.RefusesJoins`, `refusesJoins` in `POST /schema`, is true, and `canJoin` is false for every field.
+- **Pair it with `RequirePolicy`.** An unguarded query never reads the flag, and the startup check warns when it stands alone. A `[DwEntity]` on a derived type replaces its base type's, so repeat it there.
+
 ### Checking the model at startup
 
 `DwPolicy.ValidateModel(options, types)` inspects the policy attributes on the given types and throws `InvalidOperationException` listing every error; `PolicyModelValidator.Inspect(types, options)` returns the same `PolicyModelReport` — `Errors`, `Warnings`, `IsValid` — without throwing. Called at startup, either one lets a misconfiguration fail the deployment rather than a caller's request. Since 3.1.0 the scan also reports:
@@ -1893,7 +1914,7 @@ A guarded query that sends a non-empty `Selects` for such a type is refused with
 
 Since 3.5.0 it also warns when `[DwEntity(DefaultOrderAsTiebreak = true)]`, declared or inherited, has nothing to append: `"{Type}: DefaultOrderAsTiebreak is set, but DefaultOrder names no field a query can order by, so nothing is appended to a caller's orders."` Whether the default ends with a unique field is not checked, because without the model a key configured in code is invisible to the scan. See [The default as a tiebreak](#the-default-as-a-tiebreak).
 
-It also warns when `[DwEntity(RefuseSelects = true)]`, declared or inherited, stands without `RequirePolicy`: `"{Type}: RefuseSelects is set without RequirePolicy, so a query that does not apply a policy still honours Selects."` The refusal is the policy's, so only a guarded query makes it. A warning rather than an error, because a host that never queries the type unguarded loses nothing. See [A row type that refuses Selects](#a-row-type-that-refuses-selects).
+It also warns when `[DwEntity(RefuseSelects = true)]`, declared or inherited, stands without `RequirePolicy`: `"{Type}: RefuseSelects is set without RequirePolicy, so a query that does not apply a policy still honours Selects."` The refusal is the policy's, so only a guarded query makes it. A warning rather than an error, because a host that never queries the type unguarded loses nothing. See [A row type that refuses Selects](#a-row-type-that-refuses-selects). `[DwEntity(RefuseJoins = true)]` without it is warned of for the same reason (3.6.0): `"{Type}: RefuseJoins is set without RequirePolicy, so a query that does not apply a policy still joins it."`
 
 ### Blocked-action semantics
 
@@ -2351,7 +2372,7 @@ The response is **flat, with a parent on every entry**, which is a tree in adjac
 ```jsonc
 {
   "entity": "employee",
-  "roots": ["Manager"], "depth": 2, "maxDepth": 4, "truncated": false, "refusesSelects": false,
+  "roots": ["Manager"], "depth": 2, "maxDepth": 4, "truncated": false, "refusesSelects": false, "refusesJoins": false,
   "fields": [ { "path": "Manager.FirstName", "parent": "Manager", "dataType": "Text", ... } ],
   "nodes":  [ { "path": "Manager.Address", "parent": "Manager", "entity": "address",
                 "depth": 3, "expanded": false, "remainingDepth": 0 } ]
@@ -2516,7 +2537,7 @@ dotnet run -c Release --project DynamicWhere.Benchmarks -- --filter "*PolicyBenc
 
 ### Error codes
 
-`PolicyException.ErrorCode`, values 1–25: `FieldDeniedForWhere` `FieldDeniedForSelect` `FieldDeniedForOrder` `FieldDeniedForGroup` `FieldDeniedForAggregate` `FieldDeniedForSegment` `AllSelectsDenied` `OperatorNotAllowed` `CapExceeded` `PolicyRequired` `RequiredFilterMissing` `MissingContextValue` `AmbiguousFieldName` `QueryStringDenied` `AmbiguousGroupKey` `TransformRequiresMaterialization` `StoreUnavailable` `PolicyContextNotPrepared` `QueryCostExceeded` `GroupTooSmall` `MissingHashSalt` `MissingTokenVault` `SelectsRefused` `FieldDeniedForJoin` `JoinTargetDenied`.
+`PolicyException.ErrorCode`, values 1–26: `FieldDeniedForWhere` `FieldDeniedForSelect` `FieldDeniedForOrder` `FieldDeniedForGroup` `FieldDeniedForAggregate` `FieldDeniedForSegment` `AllSelectsDenied` `OperatorNotAllowed` `CapExceeded` `PolicyRequired` `RequiredFilterMissing` `MissingContextValue` `AmbiguousFieldName` `QueryStringDenied` `AmbiguousGroupKey` `TransformRequiresMaterialization` `StoreUnavailable` `PolicyContextNotPrepared` `QueryCostExceeded` `GroupTooSmall` `MissingHashSalt` `MissingTokenVault` `SelectsRefused` `FieldDeniedForJoin` `JoinTargetDenied` `JoinsRefused`.
 
 Under `Strict` the six `FieldDeniedFor…` refusals carry `FieldPath` `"*"` and no `RuleId` or `SourceOrigin`, outside a dry run a name that matches nothing receives them too, inside a segment every one of them is `FieldDeniedForSegment`, and `MissingContextValue` carries `FieldPath` `"*"` and no `SourceOrigin` — see [Blocked-action semantics](#blocked-action-semantics). `SelectsRefused` (3.5.0) carries `FieldPath` `"*"` and the `SourceOrigin` `DwEntityAttribute(RefuseSelects = true)` in both tiers — see [A row type that refuses Selects](#a-row-type-that-refuses-selects).
 
@@ -2651,7 +2672,7 @@ All validation errors throw `LogicException` (inherits `Exception`) with one of 
 | `RequiredIntersection` | `ConditionsSetOfIndex[1-N]MustHasIntersection` | Missing Intersection on set index 1+ |
 | `InvalidField` | `ConditionMustHasValidFieldName` | Empty or invalid field name, and since 3.3.0 a `Selects` entry that is null or blank, where it used to be an `ArgumentNullException` from the name lookup. Under `ApplyPolicy` in the strict tier, outside a dry run, a name that matches nothing is refused as a `PolicyException` instead, like a denied field — see [Blocked-action semantics](#blocked-action-semantics) |
 | `NullEntry(list)` | `ListOf[{list}]MustNotHasNullEntry` | A list of the request shape holds a null entry — `Conditions`, `SubConditionGroups`, `ConditionSets`, `Orders` or `AggregateBy`, spelled as the shape declares it. New in 3.3.0: such an entry used to surface as a `NullReferenceException` from wherever it was first touched |
-| `StartsWithReservedName(path)` | `FieldPath[{path}]StartsWithReservedName` | A field path whose first segment is one of the expression parser's own words — `new`, `iif`, `np`, `isnull`, `is`, `as`, `cast`, `true`, `false`, `null`, whatever the letter case. Raised for every clause that takes a path, and for a `[DwAlias]` target. `LogicException.Subject` carries that first segment, trimmed. A `DefaultOrder` entry naming one is skipped like an unreadable entry, and reported by the startup scan. 3.1.0 |
+| `StartsWithReservedName(path)` | `FieldPath[{path}]StartsWithReservedName` | A field path whose first segment is one of the expression parser's own words — `new`, `iif`, `np`, `isnull`, `is`, `as`, `cast`, `true`, `false`, `null`, whatever the letter case. Raised for every clause that takes a path, and for a `[DwAlias]` target. `LogicException.Subject` carries that first segment, trimmed. A `DefaultOrder` entry naming one is skipped like an unreadable entry, and reported by the startup scan. 3.1.0. Since 3.6.0 also a path any segment of which is a word the parser reads as an operator, such as `and`, `not`, `mod` or `equal`, in every clause but a typed `Selects` |
 | `InvalidValue` | `ConditionValuesAreNullOrWhiteSpace` | Defined and never thrown. A null value normalizes to `""` and is judged by the DataType like any other string |
 | `RequiredValues` | `ConditionWithOperator[In-IIn-NotIn-INotIn]MustHasOneOrMoreValues` | In/NotIn with 0 values |
 | `NotRequiredValues` | `ConditionWithOperator[IsNull-IsNotNull]MustHasNoValues` | IsNull with values |
@@ -2665,21 +2686,21 @@ All validation errors throw `LogicException` (inherits `Exception`) with one of 
 | `SelectTypeMustHaveParameterlessConstructor` | `SelectTypeMustHaveParameterlessConstructor` | `Select<T>` or `Filter.Selects` on a `T` the projection cannot construct. `LogicException.Subject` carries the type's name, `typeof(T).Name` |
 | `InvalidAlias` | `AggregationMustHasValidAlias` | Alias is not a plain identifier — empty, or carrying a dot, comma, space, or dash |
 | `GroupByMustHaveFields` | `GroupByMustHasAtLeastOneField` | GroupBy with no fields, and since 3.5.0 a `Summary` with no `GroupBy` at all, where it used to be an `ArgumentNullException` |
-| `GroupByFieldsMustBeUnique` | `GroupByFieldsMustBeUnique` | Duplicate GroupBy fields |
+| `GroupByFieldsMustBeUnique` | `GroupByFieldsMustBeUnique` | Duplicate GroupBy fields, or two that become one column |
 | `GroupByFieldCannotBeComplexType` | `GroupByFieldCannotBeComplexType` | Non-simple GroupBy field |
 | `GroupByFieldCannotBeCollection` | `GroupByFieldCannotBeCollectionType` | GroupBy field ending on a collection of collections |
 | `AggregationFieldMustBeSimpleType` | `AggregationFieldMustBeSimpleType` | Complex aggregation field |
 | `AggregationFieldCannotBeCollection` | `AggregationFieldCannotBeCollectionType` | Aggregation field ending on a collection of collections |
 | `AggregationAliasesMustBeUnique` | `AggregationAliasesMustBeUnique` | Duplicate aliases |
-| `AggregationAliasCannotBeGroupByField(alias)` | `AggregationAlias[{alias}]CannotBeUsedInGroupByFields` | Alias clashes with field |
+| `AggregationAliasCannotBeGroupByField(alias)` | `AggregationAlias[{alias}]CannotBeUsedInGroupByFields` | Alias clashes with a field, or with the column it becomes |
 | `UnsupportedAggregatorForType(agg, type)` | `Aggregator[{agg}]IsNotSupportedForFieldType[{type}]` | Invalid aggregator for type |
 | `SummaryOrderFieldMustExistInGroupByOrAggregate(f)` | `SummaryOrderField[{f}]MustExistInGroupByFieldsOrAggregateByAliases` | Order on non-grouped field |
 | `HavingFieldMustExistInAggregateByAlias(f)` | `HavingField[{f}]MustExistInAggregateByAliases` | Having references unknown alias |
 | `OrderFieldCannotEndOnComplexCollection(f)` | `OrderField[{f}]CannotEndOnCollectionOfComplexElements` | Order path ends on a collection of entities |
 | `JoinsUniqueSort` | `ListOfJoinsMustHasUniqueSortValue` | Duplicate `Sort` in `Joins` |
-| `InvalidJoinAlias` | `JoinMustHasValidAlias` | Missing, non-identifier, or reserved-keyword join `Alias` |
+| `InvalidJoinAlias` | `JoinMustHasValidAlias` | Missing or non-identifier join `Alias`, or one the expression parser keeps for itself, whatever the letter case: `new`, `iif`, `np`, `isnull`, `is`, `as`, `cast`, `true`, `false`, `null`, `and`, `andalso`, `or`, `orelse`, `not`, `mod`, `eq`, `equal`, `ne`, `neq`, `notequal`, `lt`, `lessthan`, `le`, `lessthanequal`, `gt`, `greaterthan`, `ge`, `greaterthanequal` |
 | `DuplicateJoinAlias(alias)` | `JoinAlias[{alias}]MustBeUnique` | Duplicate join `Alias` within a request |
-| `JoinAliasCollidesWithRootMember(alias)` | `JoinAlias[{alias}]CollidesWithRootMember` | Join `Alias` matches an existing property or `[DwAlias]` on the root entity |
+| `JoinAliasCollidesWithRootMember(alias)` | `JoinAlias[{alias}]CollidesWithRootMember` | Join `Alias` matches an existing property or `[DwAlias]` on the root entity. Under `DwTier.Strict` an alias matching a value the caller may use in no clause is taken like any other, since refusing it would confirm the name; the alias then means the joined source |
 | `InvalidJoinTarget` | `JoinMustHasValidTarget` | Missing or whitespace join `Target` |
 | `JoinTargetNotFound(target)` | `JoinTarget[{target}]NotFound` | Join `Target` not present in `joinSources` (under `DwTier.Strict`, refused as `PolicyErrorCode.JoinTargetDenied` instead) |
 | `JoinSourcesRequired` | `JoinSourcesRequiredWhenJoinsAreSpecified` | Non-empty `Joins` sent to a single-source overload without `joinSources` |
@@ -2922,9 +2943,30 @@ These are numbered as this document numbers them. The website's [breaking-change
     **Who is affected:** nobody who does not opt in. Without either switch a caller who sends orders gets exactly those, as in 3.4.0.
 
 52. **A Request Can Carry Joins, and `Join` Is a Seventh Feature**
-    *New in 3.6.0.* `Filter.Joins` and `Summary.Joins` join sources the host passes as `joinSources`; see [Dynamic Joins](#dynamic-joins-joinsources-overloads). A request without them runs exactly as in 3.5.0. `PolicyFeature` gains `Join` (64) and `PolicyFeature.All` becomes 127; `PolicyErrorCode` gains `FieldDeniedForJoin` (24) and `JoinTargetDenied` (25), appended, so every existing number is unchanged; `PolicySchemaField` gains `CanJoin`, and an explanation lists seven features.
+    *New in 3.6.0.* `Filter.Joins` and `Summary.Joins` join sources the host passes as `joinSources`; see [Dynamic Joins](#dynamic-joins-joinsources-overloads). A request without them runs as in 3.5.0, but for the points below. `PolicyFeature` gains `Join` (64) and `PolicyFeature.All` becomes 127; `PolicyErrorCode` gains `FieldDeniedForJoin` (24), `JoinTargetDenied` (25) and `JoinsRefused` (26), appended, so every existing number is unchanged; `PolicySchema` gains `RefusesJoins` and `PolicySchemaField` `CanJoin`, and an explanation lists seven features.
 
     **Who is affected:** an enum value is built into the code that names it, so an assembly compiled against 3.5.0 that writes `[DwDeny(PolicyFeature.All)]`, or builds a rule from `PolicyFeature.All`, still means the first six until it is recompiled. `[DwDenied]` and a rule stored as `All` cover the seventh at once. A rule stored as the six names stays those six, and no longer reads back as `All`. A client that sends `joins` to an endpoint whose method takes no `joinSources` is refused with `JoinSourcesRequiredWhenJoinsAreSpecified`, where the unknown property used to be ignored. Code that switches over `PolicyErrorCode` or asserts six features in an explanation meets a new member.
+
+53. **A Name the Expression Parser Reads as an Operator Is Refused by Name**
+    *Changed in 3.6.0.* The parser reads `and`, `andalso`, `or`, `orelse`, `not`, `mod`, `eq`, `equal`, `ne`, `neq`, `notequal`, `lt`, `lessthan`, `le`, `lessthanequal`, `gt`, `greaterthan`, `ge`, `greaterthanequal` as operators wherever a name can stand, whatever the letter case. An `AggregateBy.Alias` of such a name threw the parser's own `ParseException`, which a host answers as a server error; it is `LogicException` `AggregationMustHasValidAlias` now, as is one named `new`, `null` or another word of point 15 where `Having` or `Orders` reads it. A property of such a name, at any depth, is refused with `FieldPath[{path}]StartsWithReservedName` in a condition, an order, a grouping, an aggregate and a dynamic `Selects`, where it threw the same exception; a typed `Selects` still returns it, and a `DefaultOrder` skips it and reports it at startup. Rename the property and map the column with `[Column]`.
+
+    *Fixed in 3.6.0.* A property or an alias called `Item` can be a column of a dynamic result. Against a database, `SelectDynamic`, `FilterDynamic`, `ToListDynamic` and every `Summary` threw `AmbiguousMatchException` for one, so an order line could not be read with its `Item.Name`.
+
+    **Who is affected:** nobody whose requests ran. Code that catches `ParseException` for these names catches `LogicException` instead.
+
+54. **Aliases a Caller Makes Up No Longer Take Memory for Good**
+    *Fixed in 3.6.0.* Every new set of `AggregateBy.Alias` names made the expression parser emit a type, which is never unloaded: some 25 KB each, and slower to emit as they add up. A client putting an id in its aliases, or meaning harm, grew the process until it ended. The first 1,000 sets a process meets are used as they are. After that a new set runs under fixed names and its rows are handed back under the caller's, from every method that reads rows: `ToList` and `ToListAsync` with a `Summary`, and with `Joins` `ToListDynamic` and `ToListAsyncDynamic` too, guarded or not. Join aliases are counted the same way.
+
+    **Who is affected:** an application with more than 1,000 sets of aliases, where it reads rows by reflection. A row past the limit has the same columns in the same order, read through `dynamic`, by index (`row["Total"]`) and as JSON; it has no property for `GetType().GetProperty("Total")` to find and is not a `DynamicClass`. `QueryString` shows the fixed names. The composable `Summary`, `Group` and `FilterDynamic` hand back a query whose element type has the columns, so they still emit a type for each set: do not give them aliases a caller chose. Each new choice or order of `Selects` in a dynamic projection, and of grouping fields, also emits a type; these are bounded by the entity's members, not by the limit.
+
+55. **What Is Beneath an Absent Navigation Is Null, in Every Clause**
+    *Fixed in 3.6.0.* A database answers null beneath a navigation that is not there, and reading that null as a plain `int`, `DateTime` or enum threw `InvalidOperationException` `Nullable object must have a value.` A `Summary` grouped by `Category.Rank` failed for the one row with no category, as did `Minimum`, `Maximum` and `Average` over it and a dynamic `Selects` of `Lines.Product.Price`; `FirstOrDefault` and `LastOrDefault` reported the type's default, such as a date in the year 1. Each is null now. Over rows in memory every clause threw `NullReferenceException` for such a path, and answers as the database does.
+
+    *Fixed in 3.6.0.* Two grouping fields that end in the same name, `Name` with `Category.Name`, group together, where every such request threw.
+
+    *Changed in 3.6.0.* Two result columns that would have one name are refused, where one of them disappeared from the rows: an alias `CategoryName` beside the field `Category.Name`, with `AggregationAlias[CategoryName]CannotBeUsedInGroupByFields`, and the fields `CategoryName` and `Category.Name` together, with `GroupByFieldsMustBeUnique`.
+
+    **Who is affected:** code reading such a column by reflection, whose property is now `int?` where it was `int`; a client that took the default of `FirstOrDefault` or `LastOrDefault` for a missing value; and a request that named one column twice.
 
 ---
 

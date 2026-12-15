@@ -120,6 +120,7 @@ public sealed class DemoApi350Tests : IClassFixture<DemoApiFixture>
     [InlineData("/api/PolicyTest/joins/max-joins-cap-exceeded")]
     [InlineData("/api/PolicyTest/joins/hidden-join-key-refused")]
     [InlineData("/api/PolicyTest/joins/many-to-many-refused")]
+    [InlineData("/api/PolicyTest/joins/closed-type-refused")]
     [InlineData("/api/PolicyTest/joins/group-floor-counts-people")]
     [InlineData("/api/JoinTest/default-projection")]
     [InlineData("/api/JoinTest/inner-join")]

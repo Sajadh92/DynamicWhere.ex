@@ -205,5 +205,20 @@ public enum PolicyErrorCode
     /// <summary>
     /// Joining against the requested target source name is refused.
     /// </summary>
-    JoinTargetDenied = 25
+    /// <remarks>
+    /// Under the strict tier, a target the host did not list and one whose type declares
+    /// <c>[DwEntity(RefuseJoins = true)]</c> are refused alike. Under the convenience tier only the second is:
+    /// the first fails validation, as it does unguarded.
+    /// </remarks>
+    JoinTargetDenied = 25,
+
+    /// <summary>
+    /// The caller sent joins for a type that declares it takes none, <c>[DwEntity(RefuseJoins = true)]</c>.
+    /// </summary>
+    /// <remarks>
+    /// Raised once the request has passed the structural caps and before any name in a join is read. Both
+    /// tiers raise it, because dropping a join widens the result. A null or empty <c>Joins</c> is never refused
+    /// with it.
+    /// </remarks>
+    JoinsRefused = 26
 }

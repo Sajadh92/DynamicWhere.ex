@@ -144,10 +144,12 @@ public static class Extension
 
         // Build a type-aware "new(...)" selector string that reflects the navigation hierarchy.
         // Non-dotted fields are projected as-is; dotted paths through collections use Select lambdas.
-        string selector = Converter.BuildDynamicSelectString(fields, typeof(T));
+        string selector = Converter.BuildDynamicSelectString(fields, typeof(T), InMemory(query));
 
         // Apply the string-based Dynamic LINQ select and return the non-generic IQueryable.
-        return query.Select(DynamicLinq.Config, selector);
+        fields.ForEach(ReservedNames.RefuseOperator);
+
+        return query.Project(selector);
     }
 
     /// <summary>
@@ -175,7 +177,9 @@ public static class Extension
         }
 
         // Convert Condition to a string representation and apply filtering.
-        string where = condition.AsString<T>();
+        string where = condition.AsString<T>(InMemory(query));
+
+        ReservedNames.RefuseOperator(condition.Field);
 
         // If the resulting where string is null or empty, return the original query.
         if (string.IsNullOrWhiteSpace(where))
@@ -216,7 +220,9 @@ public static class Extension
         RequestShape.Refuse(group);
 
         // Convert ConditionGroup to a string representation and apply filtering.
-        string where = group.AsString<T>();
+        string where = group.AsString<T>(InMemory(query));
+
+        ReservedNames.RefuseOperators(group);
 
         // If the resulting where string is null or empty, return the original query.
         if (string.IsNullOrWhiteSpace(where))
@@ -265,10 +271,12 @@ public static class Extension
         RequestShape.Refuse(groupBy);
 
         // Convert GroupBy to dynamic LINQ strings.
-        var (groupByString, selectString) = groupBy.AsString<T>();
+        var (groupByString, selectString) = groupBy.AsString<T>(InMemory(query));
+
+        ReservedNames.RefuseOperators(groupBy);
 
         // Apply GroupBy and Select using dynamic LINQ.
-        return query.GroupBy(DynamicLinq.Config, groupByString).Select(DynamicLinq.Config, selectString);
+        return query.GroupBy(DynamicLinq.Config, groupByString).Project(selectString);
     }
 
     /// <summary>
@@ -296,7 +304,9 @@ public static class Extension
         }
 
         // Convert OrderBy to a string representation and apply ordering.
-        string orderBy = order.AsString<T>();
+        string orderBy = order.AsString<T>(InMemory(query));
+
+        ReservedNames.RefuseOperator(order.Field);
 
         // If the resulting order string is empty or whitespace, return the original query.
         if (string.IsNullOrWhiteSpace(orderBy))
@@ -305,7 +315,7 @@ public static class Extension
         }
 
         // Apply the ordering to the query and return the result.
-        return query.OrderBy(DynamicLinq.Config, orderBy);
+        return query.OrderBy(InMemory(query) ? DynamicLinq.InMemoryOrders : DynamicLinq.Config, orderBy);
     }
 
     /// <summary>
@@ -340,8 +350,10 @@ public static class Extension
         // Concatenate the individual order strings into a single comma-separated string.
         string orderBy = string.Join(",", orders
                                .OrderBy(x => x.Sort)
-                               .Select(x => x.AsString<T>())
+                               .Select(x => x.AsString<T>(InMemory(query)))
                                .Where(x => !string.IsNullOrWhiteSpace(x)));
+
+        orders.ForEach(order => ReservedNames.RefuseOperator(order.Field));
 
         // If the resulting order string is empty or whitespace, return the original query.
         if (string.IsNullOrWhiteSpace(orderBy))
@@ -350,7 +362,7 @@ public static class Extension
         }
 
         // Apply the ordering to the query and return the result.
-        return query.OrderBy(DynamicLinq.Config, orderBy);
+        return query.OrderBy(InMemory(query) ? DynamicLinq.InMemoryOrders : DynamicLinq.Config, orderBy);
     }
 
     /// <summary>
@@ -1033,6 +1045,14 @@ public static class Extension
         // Validate the Summary (including order fields against grouped fields).
         summary.Validate<T>();
 
+        // A set of names one too many runs under stand-ins and comes back under the caller's. A guarded
+        // query sees to it itself, once its policy has read the rows.
+        if (PolicyScope.Current is null && CallerNames.For(summary) is { } names)
+        {
+            return CallerNames.Run(
+                names, trace: null, () => query.ToList(names.Stand(summary), getQueryString), result => result.Data);
+        }
+
         // Apply the filter criteria to the query.
         if (summary.ConditionGroup != null)
         {
@@ -1185,6 +1205,17 @@ public static class Extension
 
         // Validate the Summary (including order fields against grouped fields).
         summary.Validate<T>();
+
+        // A set of names one too many runs under stand-ins and comes back under the caller's. A guarded
+        // query sees to it itself, once its policy has read the rows.
+        if (PolicyScope.Current is null && CallerNames.For(summary) is { } names)
+        {
+            return await CallerNames.RunAsync(
+                names,
+                trace: null,
+                () => query.ToListAsync(names.Stand(summary), getQueryString, cancellationToken),
+                result => result.Data);
+        }
 
         // Apply the filter criteria to the query.
         if (summary.ConditionGroup != null)
@@ -1341,6 +1372,9 @@ public static class Extension
             Data = fresult.Data
         };
     }
+
+    /// <summary>True when the rows are objects in memory, which no provider answers null for what is missing from.</summary>
+    private static bool InMemory(IQueryable query) => query.Provider is EnumerableQuery;
 
     /// <summary>
     /// The number of rows before a page, held to what <c>Skip</c> can take.

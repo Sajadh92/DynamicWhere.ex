@@ -126,7 +126,7 @@ internal static class JoinQueryEngine
             carrier = carrier.Skip(Offset(filter.Page)).Take(filter.Page.PageSize);
         }
 
-        return carrier.Select(DynamicLinq.Config, selector);
+        return carrier.Project(selector);
     }
 
     internal static FilterResult<T> ToListTyped<T>(
@@ -296,6 +296,17 @@ internal static class JoinQueryEngine
         bool isInMemory = query.Provider is EnumerableQuery;
         string selector = BuildJoinedDynamicSelectString(filter.Selects, scope, isInMemory, RowShape.Of(query), sourceOverrides);
 
+        // A set of names one too many runs under stand-ins and comes back under the caller's. A guarded
+        // query sees to it itself, once its policy has read the rows.
+        if (PolicyScope.Current is null && CallerNames.For(filter) is { } names)
+        {
+            return CallerNames.Run(
+                names,
+                trace: null,
+                () => ToListDynamic(query, names.Stand(filter), joinSources, getQueryString, sourceOverrides),
+                result => result.Data);
+        }
+
         IQueryable carrier = JoinComposer.Compose(query, scope, sourceOverrides);
 
         if (filter.ConditionGroup is not null)
@@ -321,7 +332,7 @@ internal static class JoinQueryEngine
             pageSize = filter.Page.PageSize;
         }
 
-        IQueryable projected = pagedCarrier.Select(DynamicLinq.Config, selector);
+        IQueryable projected = pagedCarrier.Project(selector);
         int pageCount = PageCount(totalCount, pageSize);
 
         return new FilterResult<dynamic>
@@ -360,6 +371,17 @@ internal static class JoinQueryEngine
         bool isInMemory = query.Provider is EnumerableQuery;
         string selector = BuildJoinedDynamicSelectString(filter.Selects, scope, isInMemory, RowShape.Of(query), sourceOverrides);
 
+        // A set of names one too many runs under stand-ins and comes back under the caller's. A guarded
+        // query sees to it itself, once its policy has read the rows.
+        if (PolicyScope.Current is null && CallerNames.For(filter) is { } names)
+        {
+            return await CallerNames.RunAsync(
+                names,
+                trace: null,
+                () => ToListDynamicAsync(query, names.Stand(filter), joinSources, getQueryString, cancellationToken, sourceOverrides),
+                result => result.Data);
+        }
+
         IQueryable carrier = JoinComposer.Compose(query, scope, sourceOverrides);
 
         if (filter.ConditionGroup is not null)
@@ -385,7 +407,7 @@ internal static class JoinQueryEngine
             pageSize = filter.Page.PageSize;
         }
 
-        IQueryable projected = pagedCarrier.Select(DynamicLinq.Config, selector);
+        IQueryable projected = pagedCarrier.Project(selector);
         int pageCount = PageCount(totalCount, pageSize);
 
         return new FilterResult<dynamic>
@@ -433,7 +455,7 @@ internal static class JoinQueryEngine
 
         IQueryable grouped = carrier
             .GroupBy(DynamicLinq.Config, groupByString)
-            .Select(DynamicLinq.Config, selectString);
+            .Project(selectString);
 
         if (summary.Having is not null)
         {
@@ -489,6 +511,17 @@ internal static class JoinQueryEngine
         (string groupByString, string selectString, Dictionary<string, Type?> aliasTypes) =
             ValidateSummaryAndBuildGroupStrings(summary, scope, isInMemory);
 
+        // A set of names one too many runs under stand-ins and comes back under the caller's. A guarded
+        // query sees to it itself, once its policy has read the rows.
+        if (PolicyScope.Current is null && CallerNames.For(summary) is { } names)
+        {
+            return CallerNames.Run(
+                names,
+                trace: null,
+                () => ToListSummary(query, names.Stand(summary), joinSources, getQueryString, sourceOverrides),
+                result => result.Data);
+        }
+
         IQueryable carrier = JoinComposer.Compose(query, scope, sourceOverrides);
 
         if (summary.ConditionGroup is not null)
@@ -498,7 +531,7 @@ internal static class JoinQueryEngine
 
         IQueryable grouped = carrier
             .GroupBy(DynamicLinq.Config, groupByString)
-            .Select(DynamicLinq.Config, selectString);
+            .Project(selectString);
 
         if (summary.Having is not null)
         {
@@ -572,6 +605,17 @@ internal static class JoinQueryEngine
         (string groupByString, string selectString, Dictionary<string, Type?> aliasTypes) =
             ValidateSummaryAndBuildGroupStrings(summary, scope, isInMemory);
 
+        // A set of names one too many runs under stand-ins and comes back under the caller's. A guarded
+        // query sees to it itself, once its policy has read the rows.
+        if (PolicyScope.Current is null && CallerNames.For(summary) is { } names)
+        {
+            return await CallerNames.RunAsync(
+                names,
+                trace: null,
+                () => ToListSummaryAsync(query, names.Stand(summary), joinSources, getQueryString, cancellationToken, sourceOverrides),
+                result => result.Data);
+        }
+
         IQueryable carrier = JoinComposer.Compose(query, scope, sourceOverrides);
 
         if (summary.ConditionGroup is not null)
@@ -581,7 +625,7 @@ internal static class JoinQueryEngine
 
         IQueryable grouped = carrier
             .GroupBy(DynamicLinq.Config, groupByString)
-            .Select(DynamicLinq.Config, selectString);
+            .Project(selectString);
 
         if (summary.Having is not null)
         {
@@ -760,7 +804,8 @@ internal static class JoinQueryEngine
             throw new LogicException(ErrorCode.InvalidField);
         }
 
-        ResolvedJoinPath resolved = scope.ResolvePath(condition.Field, allowWholeAlias: false);
+        ResolvedJoinPath resolved = scope.ResolvePath(
+            condition.Field, allowWholeAlias: false, ofRoot: condition is RootCondition);
         condition.Field = resolved.NormalizedCallerPath;
 
         Validator.ValidateValues(condition, resolved.OwnerType, resolved.RelativePath);
@@ -1283,7 +1328,8 @@ internal static class JoinQueryEngine
 
                 if (!string.IsNullOrWhiteSpace(aggregate.Field))
                 {
-                    resolvedAgg = scope.ResolvePath(aggregate.Field, allowWholeAlias: false);
+                    resolvedAgg = scope.ResolvePath(
+                        aggregate.Field, allowWholeAlias: false, ofRoot: aggregate is GroupFloor.SizeColumn { OfRoot: true });
                     aggregate.Field = resolvedAgg.NormalizedCallerPath;
 
                     if (CacheReflection.IsCollectionType(resolvedAgg.FieldType))

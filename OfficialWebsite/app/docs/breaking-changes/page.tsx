@@ -22,10 +22,15 @@ export default function Page() {
         right entry points and avoid runtime exceptions in production.
       </p>
       <Callout tone="danger" title="Behaviour changes in 3.6.0">
-        Point&nbsp;58 changed in <strong>3.6.0</strong>. A <code>Filter</code> or a{" "}
-        <code>Summary</code> can carry joins, and the policy layer has a seventh
-        feature, <code>Join</code>, so <code>PolicyFeature.All</code> is a new
-        number. A request without joins runs as it did.
+        Points&nbsp;58 to 61 changed in <strong>3.6.0</strong>. A{" "}
+        <code>Filter</code> or a <code>Summary</code> can carry joins, and the
+        policy layer has a seventh feature, <code>Join</code>, so{" "}
+        <code>PolicyFeature.All</code> is a new number (point&nbsp;58). A name the
+        expression parser reads as an operator is refused by name, where it failed
+        as a server error, and a column can be called <code>Item</code>{" "}
+        (point&nbsp;59). Aliases a caller makes up no longer take memory for good
+        (point&nbsp;60). And what is beneath an absent navigation is null in every
+        clause, where a summary failed for one row without it (point&nbsp;61).
       </Callout>
       <Callout tone="danger" title="Behaviour changes in 3.5.0">
         Points&nbsp;55 to 57 changed in <strong>3.5.0</strong>. A summary with no{" "}
@@ -2927,16 +2932,18 @@ public LocalizedText Name { get; set; }`}</Code>
         <code>Summary.Joins</code> join the sources a host passes as{" "}
         <code>joinSources</code>; see{" "}
         <Link href="/docs/classes/join-by">JoinBy &amp; JoinCondition</Link>. A
-        request without them runs exactly as in 3.5.0.
+        request without them runs as in 3.5.0, but for points&nbsp;59 to 61.
       </p>
       <ul>
         <li>
           <code>PolicyFeature</code> gains <code>Join</code> (64), and{" "}
           <code>PolicyFeature.All</code> is 127. <code>PolicyErrorCode</code>{" "}
-          gains <code>FieldDeniedForJoin</code> (24) and{" "}
-          <code>JoinTargetDenied</code> (25), appended, so every existing number
-          is unchanged. <code>PolicySchemaField</code> gains{" "}
-          <code>CanJoin</code>, and an explanation lists seven features.
+          gains <code>FieldDeniedForJoin</code> (24),{" "}
+          <code>JoinTargetDenied</code> (25) and <code>JoinsRefused</code> (26),
+          appended, so every existing number is unchanged.{" "}
+          <code>PolicySchema</code> gains <code>RefusesJoins</code> and{" "}
+          <code>PolicySchemaField</code> <code>CanJoin</code>, and an explanation
+          lists seven features.
         </li>
         <li>
           An enum value is built into the code that names it. An assembly
@@ -2963,6 +2970,133 @@ public LocalizedText Name { get; set; }`}</Code>
         <code>PolicyFeature.All</code> in its own code, code that switches over{" "}
         <code>PolicyErrorCode</code> or asserts six features in an explanation, and
         a client already sending a <code>joins</code> property.
+      </p>
+
+      <h2 id="operator-names">59. A Name the Expression Parser Reads as an Operator Is Refused by Name</h2>
+      <p>
+        Changed in <strong>3.6.0</strong>. The parser reads <code>and</code>,{" "}
+        <code>andalso</code>, <code>or</code>, <code>orelse</code>,{" "}
+        <code>not</code>, <code>mod</code>, <code>eq</code>, <code>equal</code>,{" "}
+        <code>ne</code>, <code>neq</code>, <code>notequal</code>, <code>lt</code>,{" "}
+        <code>lessthan</code>, <code>le</code>, <code>lessthanequal</code>,{" "}
+        <code>gt</code>, <code>greaterthan</code>, <code>ge</code> and{" "}
+        <code>greaterthanequal</code> as operators wherever a name can stand,
+        whatever the letter case.
+      </p>
+      <ul>
+        <li>
+          An <code>AggregateBy.Alias</code> of such a name threw the parser&apos;s
+          own <code>ParseException</code>, which a host answers as a server error.
+          It is <code>AggregationMustHasValidAlias</code> now, and so is one named{" "}
+          <code>new</code>, <code>null</code> or another word the parser keeps where{" "}
+          <code>Having</code> or <code>Orders</code> reads it.
+        </li>
+        <li>
+          A property of such a name, at any depth, is refused with{" "}
+          <code>{`FieldPath[{path}]StartsWithReservedName`}</code> in a condition, an
+          order, a grouping, an aggregate and a dynamic <code>Selects</code>, where
+          it threw the same exception. A typed <code>Selects</code> still returns it,
+          and a <code>DefaultOrder</code> skips it and reports it at startup. Rename
+          the property and map the column with <code>[Column]</code>.
+        </li>
+        <li>
+          Fixed beside it: a property or an alias called <code>Item</code> can be a
+          column of a dynamic result. Against a database, <code>SelectDynamic</code>,{" "}
+          <code>FilterDynamic</code>, <code>ToListDynamic</code> and every{" "}
+          <code>Summary</code> threw <code>AmbiguousMatchException</code> for one, so
+          an order line could not be read with its <code>Item.Name</code>.
+        </li>
+      </ul>
+      <p>
+        <strong>Who is affected:</strong> nobody whose requests ran. Code that
+        catches <code>ParseException</code> for these names catches{" "}
+        <code>LogicException</code> instead.
+      </p>
+
+      <h2 id="caller-aliases">60. Aliases a Caller Makes Up No Longer Take Memory for Good</h2>
+      <p>
+        Fixed in <strong>3.6.0</strong>. Every new set of{" "}
+        <code>AggregateBy.Alias</code> names made the expression parser emit a type,
+        which is never unloaded: some 25&nbsp;KB each, and slower to emit as they add
+        up. A client putting an id in its aliases, or meaning harm, grew the process
+        until it ended.
+      </p>
+      <ul>
+        <li>
+          The first 1,000 sets a process meets are used as they are. After that a new
+          set runs under fixed names, and its rows are handed back under the
+          caller&apos;s. Join aliases are counted the same way.
+        </li>
+        <li>
+          This covers every method that reads rows: <code>ToList</code> and{" "}
+          <code>ToListAsync</code> with a <code>Summary</code>, and with{" "}
+          <code>Joins</code> <code>ToListDynamic</code> and{" "}
+          <code>ToListAsyncDynamic</code> too, guarded or not.
+        </li>
+        <li>
+          A row past the limit has the same columns in the same order, read through{" "}
+          <code>dynamic</code>, by index (<code>{`row["Total"]`}</code>) and as JSON.
+          It has no property for reflection to find and is not a{" "}
+          <code>DynamicClass</code>, and <code>QueryString</code> shows the fixed
+          names.
+        </li>
+        <li>
+          The composable <code>Summary</code>, <code>Group</code> and{" "}
+          <code>FilterDynamic</code> hand back a query whose element type has the
+          columns, so they still emit a type for each set. Do not give them aliases a
+          caller chose.
+        </li>
+        <li>
+          Each new choice or order of <code>Selects</code> in a dynamic projection,
+          and of grouping fields, also emits a type. These are bounded by the
+          entity&apos;s members, not by the limit.
+        </li>
+      </ul>
+      <p>
+        <strong>Who is affected:</strong> an application with more than 1,000 sets of
+        aliases, where it reads rows by reflection.
+      </p>
+
+      <h2 id="absent-navigation">61. What Is Beneath an Absent Navigation Is Null, in Every Clause</h2>
+      <p>
+        Fixed in <strong>3.6.0</strong>. A database answers null beneath a navigation
+        that is not there, and reading that null as a plain <code>int</code>,{" "}
+        <code>DateTime</code> or enum threw <code>InvalidOperationException</code>,{" "}
+        <em>Nullable object must have a value.</em>
+      </p>
+      <ul>
+        <li>
+          A <code>Summary</code> grouped by <code>Category.Rank</code> failed for the
+          one row with no category, as did <code>Minimum</code>, <code>Maximum</code>{" "}
+          and <code>Average</code> over it, and a dynamic <code>Selects</code> of{" "}
+          <code>Lines.Product.Price</code>. Each is null now.
+        </li>
+        <li>
+          <code>FirstOrDefault</code> and <code>LastOrDefault</code> reported the
+          type&apos;s default, such as a date in the year&nbsp;1. They are null now.
+        </li>
+        <li>
+          Over rows in memory every clause threw <code>NullReferenceException</code>{" "}
+          for such a path, and answers as the database does.
+        </li>
+        <li>
+          Fixed beside it: two grouping fields that end in the same name,{" "}
+          <code>Name</code> with <code>Category.Name</code>, group together, where
+          every such request threw.
+        </li>
+        <li>
+          Two result columns that would have one name are refused, where one of them
+          disappeared from the rows: an alias <code>CategoryName</code> beside the
+          field <code>Category.Name</code>, and the fields <code>CategoryName</code>{" "}
+          and <code>Category.Name</code> together.
+        </li>
+      </ul>
+      <p>
+        <strong>Who is affected:</strong> code reading such a column by reflection,
+        whose property is now <code>int?</code> where it was <code>int</code>; a
+        client that took the default of <code>FirstOrDefault</code> or{" "}
+        <code>LastOrDefault</code> for a missing value; and a request that named one
+        column twice.
       </p>
 
       <h2 id="next">See also</h2>

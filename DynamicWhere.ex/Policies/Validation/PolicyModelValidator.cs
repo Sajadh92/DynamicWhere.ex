@@ -73,6 +73,7 @@ public static class PolicyModelValidator
         CheckDefaultOrder(type, errors, warnings);
         CheckTiebreak(type, warnings);
         CheckRefuseSelects(type, warnings);
+        CheckRefuseJoins(type, warnings);
 
         foreach (PropertyInfo property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
@@ -151,6 +152,27 @@ public static class PolicyModelValidator
             warnings.Add(
                 $"{type.Name}: RefuseSelects is set without RequirePolicy, so a query that does not apply a "
                 + "policy still honours Selects.");
+        }
+    }
+
+    /// <summary>
+    /// Warns when <c>[DwEntity(RefuseJoins = true)]</c> stands without <c>RequirePolicy</c>.
+    /// </summary>
+    /// <remarks>
+    /// For the reason <see cref="CheckRefuseSelects"/> warns: only a guarded query makes the refusal, and
+    /// without <c>RequirePolicy</c> the type can still be queried, and joined, unguarded.
+    /// </remarks>
+    private static void CheckRefuseJoins(Type type, List<string> warnings)
+    {
+        if (Attribute.GetCustomAttribute(type, typeof(DwEntityAttribute)) is DwEntityAttribute
+            {
+                RefuseJoins: true,
+                RequirePolicy: false
+            })
+        {
+            warnings.Add(
+                $"{type.Name}: RefuseJoins is set without RequirePolicy, so a query that does not apply a "
+                + "policy still joins it.");
         }
     }
 

@@ -99,6 +99,35 @@ internal static class RequestShape
         Refuse(summary.GroupBy);
         Refuse(summary.Having);
         Refuse(summary.Orders);
+        RefuseUnreadable(summary);
+    }
+
+    /// <summary>
+    /// Refuses an aggregate whose name a column can have and nothing can then read, where the summary orders or
+    /// filters its groups by it.
+    /// </summary>
+    /// <remarks>
+    /// <c>new</c>, <c>null</c> and the rest of <see cref="ReservedNames.All"/> may follow <c>as</c>, and where an
+    /// expression begins they are the parser's own. Such a summary raised the parser's exception, or compared the
+    /// null literal. One that only returns the column is not refused.
+    /// </remarks>
+    private static void RefuseUnreadable(Summary summary)
+    {
+        foreach (AggregateBy aggregate in summary.GroupBy!.AggregateBy ?? Enumerable.Empty<AggregateBy>())
+        {
+            if (ReservedNames.Starts(aggregate.Alias)
+                && (Reads(summary.Having)
+                    || (summary.Orders?.Exists(order => Names(order.Field)) ?? false)))
+            {
+                throw new LogicException(ErrorCode.InvalidAlias);
+            }
+
+            bool Names(string? field) => string.Equals(field?.Trim(), aggregate.Alias, StringComparison.OrdinalIgnoreCase);
+
+            bool Reads(ConditionGroup? group) => group is not null
+                && ((group.Conditions?.Exists(condition => Names(condition.Field)) ?? false)
+                    || (group.SubConditionGroups?.Exists(Reads) ?? false));
+        }
     }
 
     /// <summary>Refuses a condition group with a null condition or a null sub-group, at any depth.</summary>
@@ -136,13 +165,15 @@ internal static class RequestShape
         }
     }
 
-    /// <summary>Refuses a grouping with a null aggregate.</summary>
+    /// <summary>Refuses a grouping with a null aggregate, or one whose name no column can have.</summary>
     /// <param name="groupBy">The grouping, which may be null.</param>
     /// <remarks>
     /// Its fields are left to validation, which has always refused a null or blank one with
     /// <see cref="ErrorCode.InvalidField"/>.
     /// </remarks>
-    /// <exception cref="LogicException">Thrown when the aggregates hold a null entry.</exception>
+    /// <exception cref="LogicException">
+    /// Thrown when the aggregates hold a null entry, or an alias the parser reads as an operator.
+    /// </exception>
     internal static void Refuse(GroupBy? groupBy)
     {
         if (groupBy?.AggregateBy is null)
@@ -155,6 +186,12 @@ internal static class RequestShape
             if (aggregate is null)
             {
                 throw new LogicException(ErrorCode.NullEntry(nameof(GroupBy.AggregateBy)));
+            }
+
+            // The parser reads the word as an operator where the column is named, and raised its own exception.
+            if (ReservedNames.HoldsOperator(aggregate.Alias))
+            {
+                throw new LogicException(ErrorCode.InvalidAlias);
             }
         }
     }

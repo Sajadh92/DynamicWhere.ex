@@ -82,6 +82,10 @@ Accept: application/json
 GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/many-to-many-refused
 Accept: application/json
 
+### Guarded Policy Join: a type closed to joins is no target
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/closed-type-refused
+Accept: application/json
+
 ### Guarded Policy Join: the group floor counts people, not joined rows
 GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/group-floor-counts-people
 Accept: application/json

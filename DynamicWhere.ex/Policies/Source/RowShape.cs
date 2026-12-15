@@ -247,7 +247,8 @@ internal sealed class RowShape
 
         foreach (PropertyInfo property in CacheReflection.GetTypeProperties(type).Values)
         {
-            if (!property.CanRead || property.GetIndexParameters().Length != 0 || ReservedNames.Starts(property.Name))
+            if (!property.CanRead || property.GetIndexParameters().Length != 0
+                || ReservedNames.Starts(property.Name) || ReservedNames.HoldsOperator(property.Name))
             {
                 continue;
             }

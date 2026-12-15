@@ -11,8 +11,12 @@ namespace DynamicWhere.API.Models;
 /// as data. The policy refuses a non-empty <c>Selects</c> for it with <c>SelectsRefused</c>, and because the
 /// refusal is the policy's own it is traced, audited and simulated. Paired with <c>RequirePolicy</c>,
 /// because an unguarded query never reads the flag.
+/// <para>
+/// New in 3.6.0: <see cref="DwEntityAttribute.RefuseJoins"/>. No caller may combine a card with another
+/// source, as the root of a join or as its target.
+/// </para>
 /// </remarks>
-[DwEntity(RequirePolicy = true, RefuseSelects = true)]
+[DwEntity(RequirePolicy = true, RefuseSelects = true, RefuseJoins = true)]
 public class EmployeeCardRow
 {
     public Guid Id { get; set; }

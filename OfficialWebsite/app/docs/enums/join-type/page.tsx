@@ -60,6 +60,10 @@ export default function Page() {
         <code>JoinMustHasValidType</code>. Sending the names instead of the numbers needs a{" "}
         <code>JsonStringEnumConverter</code>, as every enum in a request does.
       </Callout>
+      <p>
+        A right join is a <code>Left</code> join with the root and the target swapped. There is no full
+        or cross join: every join names at least one pair of equal columns in <code>On</code>.
+      </p>
 
       <h2 id="json">JSON usage</h2>
       <Code lang="json">{`{

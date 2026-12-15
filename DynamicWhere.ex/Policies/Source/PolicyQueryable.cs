@@ -425,34 +425,41 @@ public sealed class PolicyQueryable<T> where T : class
 
             Summary sanitized = Sanitize(summary, trace);
 
-            using (PolicyScope.Enter(_context, LastTrace))
+            CallerNames? names = CallerNames.For(sanitized, TypePolicy);
+
+            sanitized = names?.Stand(sanitized) ?? sanitized;
+
+            return CallerNames.Run(names, trace, () =>
             {
-                SummaryResult result = Guarded().ToList(sanitized, getQueryString);
+                using (PolicyScope.Enter(_context, LastTrace))
+                {
+                    SummaryResult result = Guarded().ToList(sanitized, getQueryString);
 
-                // First of the three, and the order matters. A group below the floor is one the caller
-                // may not see at all, so nothing downstream should form an opinion about it: transformed
-                // second, two suppressed groups whose keys collided once rounded refused the whole
-                // summary, denying a result because of rows that were never going to be returned.
-                //
-                // It reads a column this library added and nothing has transformed, so running first
-                // costs it nothing.
-                int floor = GroupFloor.For(sanitized, typeof(T), TypePolicy, _options);
+                    // First of the three, and the order matters. A group below the floor is one the caller
+                    // may not see at all, so nothing downstream should form an opinion about it: transformed
+                    // second, two suppressed groups whose keys collided once rounded refused the whole
+                    // summary, denying a result because of rows that were never going to be returned.
+                    //
+                    // It reads a column this library added and nothing has transformed, so running first
+                    // costs it nothing.
+                    int floor = GroupFloor.For(sanitized, typeof(T), TypePolicy, _options);
 
-                ResultTransformer.Suppress(
-                    result, floor, _options.DryRun || _context.DryRun, trace);
+                    ResultTransformer.Suppress(
+                        result, floor, _options.DryRun || _context.DryRun, trace);
 
-                ResultTransformer.Summary(result, sanitized, typeof(T), TypePolicy, _context, _options, trace);
+                    ResultTransformer.Summary(result, sanitized, typeof(T), TypePolicy, _context, _options, trace);
 
-                // After the collision check, which reads the real column names. A summary key is a
-                // generated column like any other, so it follows the same vocabulary the schema
-                // advertises — and the same pass drops the group-size count the floor added for itself.
-                ResultTransformer.Rename(
-                    result.Data, TypePolicy, trace, floor > 1 ? GroupFloor.SizeAlias : null);
+                    // After the collision check, which reads the real column names. A summary key is a
+                    // generated column like any other, so it follows the same vocabulary the schema
+                    // advertises — and the same pass drops the group-size count the floor added for itself.
+                    ResultTransformer.Rename(
+                        result.Data, TypePolicy, trace, floor > 1 ? GroupFloor.SizeAlias : null);
 
-                result.Policy = _options.TraceInResult ? trace : null;
+                    result.Policy = _options.TraceInResult ? trace : null;
 
-                return result;
-            }
+                    return result;
+                }
+            }, result => result.Data);
         }
         catch (PolicyException refusal) when (Refused(refusal))
         {
@@ -494,34 +501,41 @@ public sealed class PolicyQueryable<T> where T : class
 
             Summary sanitized = Sanitize(summary, trace);
 
-            using (PolicyScope.Enter(_context, LastTrace))
+            CallerNames? names = CallerNames.For(sanitized, TypePolicy);
+
+            sanitized = names?.Stand(sanitized) ?? sanitized;
+
+            return await CallerNames.RunAsync(names, trace, async () =>
             {
-                SummaryResult result = await Guarded().ToListAsync(sanitized, getQueryString, cancellationToken);
+                using (PolicyScope.Enter(_context, LastTrace))
+                {
+                    SummaryResult result = await Guarded().ToListAsync(sanitized, getQueryString, cancellationToken);
 
-                // First of the three, and the order matters. A group below the floor is one the caller
-                // may not see at all, so nothing downstream should form an opinion about it: transformed
-                // second, two suppressed groups whose keys collided once rounded refused the whole
-                // summary, denying a result because of rows that were never going to be returned.
-                //
-                // It reads a column this library added and nothing has transformed, so running first
-                // costs it nothing.
-                int floor = GroupFloor.For(sanitized, typeof(T), TypePolicy, _options);
+                    // First of the three, and the order matters. A group below the floor is one the caller
+                    // may not see at all, so nothing downstream should form an opinion about it: transformed
+                    // second, two suppressed groups whose keys collided once rounded refused the whole
+                    // summary, denying a result because of rows that were never going to be returned.
+                    //
+                    // It reads a column this library added and nothing has transformed, so running first
+                    // costs it nothing.
+                    int floor = GroupFloor.For(sanitized, typeof(T), TypePolicy, _options);
 
-                ResultTransformer.Suppress(
-                    result, floor, _options.DryRun || _context.DryRun, trace);
+                    ResultTransformer.Suppress(
+                        result, floor, _options.DryRun || _context.DryRun, trace);
 
-                ResultTransformer.Summary(result, sanitized, typeof(T), TypePolicy, _context, _options, trace);
+                    ResultTransformer.Summary(result, sanitized, typeof(T), TypePolicy, _context, _options, trace);
 
-                // After the collision check, which reads the real column names. A summary key is a
-                // generated column like any other, so it follows the same vocabulary the schema
-                // advertises — and the same pass drops the group-size count the floor added for itself.
-                ResultTransformer.Rename(
-                    result.Data, TypePolicy, trace, floor > 1 ? GroupFloor.SizeAlias : null);
+                    // After the collision check, which reads the real column names. A summary key is a
+                    // generated column like any other, so it follows the same vocabulary the schema
+                    // advertises — and the same pass drops the group-size count the floor added for itself.
+                    ResultTransformer.Rename(
+                        result.Data, TypePolicy, trace, floor > 1 ? GroupFloor.SizeAlias : null);
 
-                result.Policy = _options.TraceInResult ? trace : null;
+                    result.Policy = _options.TraceInResult ? trace : null;
 
-                return result;
-            }
+                    return result;
+                }
+            }, result => result.Data);
         }
         catch (PolicyException refusal) when (Refused(refusal))
         {
@@ -963,27 +977,34 @@ public sealed class PolicyQueryable<T> where T : class
             FilterSanitizer.SanitizedJoinPlan<Filter> plan = SanitizeJoined(
                 filter, joinSources, trace, isTypedRootProjection: false);
 
-            using (PolicyScope.Enter(_context, LastTrace))
+            CallerNames? names = CallerNames.For(plan.Clause);
+
+            plan = names?.Stand(plan, names.Stand(plan.Clause)) ?? plan;
+
+            return CallerNames.Run(names, trace, () =>
             {
-                if (plan.JoinedEntities.Count == 0)
+                using (PolicyScope.Enter(_context, LastTrace))
                 {
-                    FilterResult<dynamic> plainResult = Guarded().ToListDynamic(plan.Clause, getQueryString);
-                    Outbound(plainResult.Data, plan.Clause.Selects, trace);
-                    ResultTransformer.Rename(plainResult.Data, TypePolicy, trace);
-                    plainResult.Policy = _options.TraceInResult ? trace : null;
-                    return plainResult;
+                    if (plan.JoinedEntities.Count == 0)
+                    {
+                        FilterResult<dynamic> plainResult = Guarded().ToListDynamic(plan.Clause, getQueryString);
+                        Outbound(plainResult.Data, plan.Clause.Selects, trace);
+                        ResultTransformer.Rename(plainResult.Data, TypePolicy, trace);
+                        plainResult.Policy = _options.TraceInResult ? trace : null;
+                        return plainResult;
+                    }
+
+                    IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
+                    FilterResult<dynamic> result = JoinQueryEngine.ToListDynamic(
+                        Guarded(), plan.Clause, joinSources, getQueryString, overrides);
+
+                    OutboundJoinedDynamic(result.Data, plan, trace);
+                    ResultTransformer.RenameJoinedDynamic(result.Data, plan, trace);
+
+                    result.Policy = _options.TraceInResult ? trace : null;
+                    return result;
                 }
-
-                IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
-                FilterResult<dynamic> result = JoinQueryEngine.ToListDynamic(
-                    Guarded(), plan.Clause, joinSources, getQueryString, overrides);
-
-                OutboundJoinedDynamic(result.Data, plan, trace);
-                ResultTransformer.RenameJoinedDynamic(result.Data, plan, trace);
-
-                result.Policy = _options.TraceInResult ? trace : null;
-                return result;
-            }
+            }, result => result.Data);
         }
         catch (PolicyException refusal) when (Refused(refusal))
         {
@@ -1035,28 +1056,35 @@ public sealed class PolicyQueryable<T> where T : class
             FilterSanitizer.SanitizedJoinPlan<Filter> plan = SanitizeJoined(
                 filter, joinSources, trace, isTypedRootProjection: false);
 
-            using (PolicyScope.Enter(_context, LastTrace))
+            CallerNames? names = CallerNames.For(plan.Clause);
+
+            plan = names?.Stand(plan, names.Stand(plan.Clause)) ?? plan;
+
+            return await CallerNames.RunAsync(names, trace, async () =>
             {
-                if (plan.JoinedEntities.Count == 0)
+                using (PolicyScope.Enter(_context, LastTrace))
                 {
-                    FilterResult<dynamic> plainResult = await Guarded().ToListAsyncDynamic(
-                        plan.Clause, getQueryString, cancellationToken);
-                    Outbound(plainResult.Data, plan.Clause.Selects, trace);
-                    ResultTransformer.Rename(plainResult.Data, TypePolicy, trace);
-                    plainResult.Policy = _options.TraceInResult ? trace : null;
-                    return plainResult;
+                    if (plan.JoinedEntities.Count == 0)
+                    {
+                        FilterResult<dynamic> plainResult = await Guarded().ToListAsyncDynamic(
+                            plan.Clause, getQueryString, cancellationToken);
+                        Outbound(plainResult.Data, plan.Clause.Selects, trace);
+                        ResultTransformer.Rename(plainResult.Data, TypePolicy, trace);
+                        plainResult.Policy = _options.TraceInResult ? trace : null;
+                        return plainResult;
+                    }
+
+                    IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
+                    FilterResult<dynamic> result = await JoinQueryEngine.ToListDynamicAsync(
+                        Guarded(), plan.Clause, joinSources, getQueryString, cancellationToken, overrides);
+
+                    OutboundJoinedDynamic(result.Data, plan, trace);
+                    ResultTransformer.RenameJoinedDynamic(result.Data, plan, trace);
+
+                    result.Policy = _options.TraceInResult ? trace : null;
+                    return result;
                 }
-
-                IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
-                FilterResult<dynamic> result = await JoinQueryEngine.ToListDynamicAsync(
-                    Guarded(), plan.Clause, joinSources, getQueryString, cancellationToken, overrides);
-
-                OutboundJoinedDynamic(result.Data, plan, trace);
-                ResultTransformer.RenameJoinedDynamic(result.Data, plan, trace);
-
-                result.Policy = _options.TraceInResult ? trace : null;
-                return result;
-            }
+            }, result => result.Data);
         }
         catch (PolicyException refusal) when (Refused(refusal))
         {
@@ -1085,31 +1113,38 @@ public sealed class PolicyQueryable<T> where T : class
 
             FilterSanitizer.SanitizedJoinPlan<Summary> plan = SanitizeJoined(summary, joinSources, trace);
 
-            using (PolicyScope.Enter(_context, LastTrace))
+            CallerNames? names = CallerNames.For(plan.Clause, plan.JoinedEntities.Select(joined => joined.TypePolicy).Append(plan.RootPolicy).ToArray());
+
+            plan = names?.Stand(plan, names.Stand(plan.Clause)) ?? plan;
+
+            return CallerNames.Run(names, trace, () =>
             {
-                if (plan.JoinedEntities.Count == 0)
+                using (PolicyScope.Enter(_context, LastTrace))
                 {
-                    SummaryResult plainResult = Guarded().ToList(plan.Clause, getQueryString);
-                    int plainFloor = GroupFloor.For(plan.Clause, typeof(T), TypePolicy, _options);
-                    ResultTransformer.Suppress(plainResult, plainFloor, _options.DryRun || _context.DryRun, trace);
-                    ResultTransformer.Summary(plainResult, plan.Clause, typeof(T), TypePolicy, _context, _options, trace);
-                    ResultTransformer.Rename(plainResult.Data, TypePolicy, trace, plainFloor > 1 ? GroupFloor.SizeAlias : null);
-                    plainResult.Policy = _options.TraceInResult ? trace : null;
-                    return plainResult;
+                    if (plan.JoinedEntities.Count == 0)
+                    {
+                        SummaryResult plainResult = Guarded().ToList(plan.Clause, getQueryString);
+                        int plainFloor = GroupFloor.For(plan.Clause, typeof(T), TypePolicy, _options);
+                        ResultTransformer.Suppress(plainResult, plainFloor, _options.DryRun || _context.DryRun, trace);
+                        ResultTransformer.Summary(plainResult, plan.Clause, typeof(T), TypePolicy, _context, _options, trace);
+                        ResultTransformer.Rename(plainResult.Data, TypePolicy, trace, plainFloor > 1 ? GroupFloor.SizeAlias : null);
+                        plainResult.Policy = _options.TraceInResult ? trace : null;
+                        return plainResult;
+                    }
+
+                    IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
+                    SummaryResult result = JoinQueryEngine.ToListSummary(
+                        Guarded(), plan.Clause, joinSources, getQueryString, overrides);
+
+                    ResultTransformer.SuppressJoined(result, plan.Floors, _options.DryRun || _context.DryRun, trace);
+                    ResultTransformer.SummaryJoined(result, plan.Clause, typeof(T), plan, _context, _options, trace);
+                    ResultTransformer.RenameJoinedSummary(
+                        result.Data, plan, trace, plan.Floors.SelectMany(floor => floor.Columns).ToList());
+
+                    result.Policy = _options.TraceInResult ? trace : null;
+                    return result;
                 }
-
-                IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
-                SummaryResult result = JoinQueryEngine.ToListSummary(
-                    Guarded(), plan.Clause, joinSources, getQueryString, overrides);
-
-                ResultTransformer.SuppressJoined(result, plan.Floors, _options.DryRun || _context.DryRun, trace);
-                ResultTransformer.SummaryJoined(result, plan.Clause, typeof(T), plan, _context, _options, trace);
-                ResultTransformer.RenameJoinedSummary(
-                    result.Data, plan, trace, plan.Floors.SelectMany(floor => floor.Columns).ToList());
-
-                result.Policy = _options.TraceInResult ? trace : null;
-                return result;
-            }
+            }, result => result.Data);
         }
         catch (PolicyException refusal) when (Refused(refusal))
         {
@@ -1160,31 +1195,38 @@ public sealed class PolicyQueryable<T> where T : class
 
             FilterSanitizer.SanitizedJoinPlan<Summary> plan = SanitizeJoined(summary, joinSources, trace);
 
-            using (PolicyScope.Enter(_context, LastTrace))
+            CallerNames? names = CallerNames.For(plan.Clause, plan.JoinedEntities.Select(joined => joined.TypePolicy).Append(plan.RootPolicy).ToArray());
+
+            plan = names?.Stand(plan, names.Stand(plan.Clause)) ?? plan;
+
+            return await CallerNames.RunAsync(names, trace, async () =>
             {
-                if (plan.JoinedEntities.Count == 0)
+                using (PolicyScope.Enter(_context, LastTrace))
                 {
-                    SummaryResult plainResult = await Guarded().ToListAsync(plan.Clause, getQueryString, cancellationToken);
-                    int plainFloor = GroupFloor.For(plan.Clause, typeof(T), TypePolicy, _options);
-                    ResultTransformer.Suppress(plainResult, plainFloor, _options.DryRun || _context.DryRun, trace);
-                    ResultTransformer.Summary(plainResult, plan.Clause, typeof(T), TypePolicy, _context, _options, trace);
-                    ResultTransformer.Rename(plainResult.Data, TypePolicy, trace, plainFloor > 1 ? GroupFloor.SizeAlias : null);
-                    plainResult.Policy = _options.TraceInResult ? trace : null;
-                    return plainResult;
+                    if (plan.JoinedEntities.Count == 0)
+                    {
+                        SummaryResult plainResult = await Guarded().ToListAsync(plan.Clause, getQueryString, cancellationToken);
+                        int plainFloor = GroupFloor.For(plan.Clause, typeof(T), TypePolicy, _options);
+                        ResultTransformer.Suppress(plainResult, plainFloor, _options.DryRun || _context.DryRun, trace);
+                        ResultTransformer.Summary(plainResult, plan.Clause, typeof(T), TypePolicy, _context, _options, trace);
+                        ResultTransformer.Rename(plainResult.Data, TypePolicy, trace, plainFloor > 1 ? GroupFloor.SizeAlias : null);
+                        plainResult.Policy = _options.TraceInResult ? trace : null;
+                        return plainResult;
+                    }
+
+                    IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
+                    SummaryResult result = await JoinQueryEngine.ToListSummaryAsync(
+                        Guarded(), plan.Clause, joinSources, getQueryString, cancellationToken, overrides);
+
+                    ResultTransformer.SuppressJoined(result, plan.Floors, _options.DryRun || _context.DryRun, trace);
+                    ResultTransformer.SummaryJoined(result, plan.Clause, typeof(T), plan, _context, _options, trace);
+                    ResultTransformer.RenameJoinedSummary(
+                        result.Data, plan, trace, plan.Floors.SelectMany(floor => floor.Columns).ToList());
+
+                    result.Policy = _options.TraceInResult ? trace : null;
+                    return result;
                 }
-
-                IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
-                SummaryResult result = await JoinQueryEngine.ToListSummaryAsync(
-                    Guarded(), plan.Clause, joinSources, getQueryString, cancellationToken, overrides);
-
-                ResultTransformer.SuppressJoined(result, plan.Floors, _options.DryRun || _context.DryRun, trace);
-                ResultTransformer.SummaryJoined(result, plan.Clause, typeof(T), plan, _context, _options, trace);
-                ResultTransformer.RenameJoinedSummary(
-                    result.Data, plan, trace, plan.Floors.SelectMany(floor => floor.Columns).ToList());
-
-                result.Policy = _options.TraceInResult ? trace : null;
-                return result;
-            }
+            }, result => result.Data);
         }
         catch (PolicyException refusal) when (Refused(refusal))
         {
@@ -1322,7 +1364,7 @@ public sealed class PolicyQueryable<T> where T : class
                 .Where(aggregate => !IsGroupSize(aggregate))
                 .Select(aggregate => aggregate.Alias!));
 
-        return grouped.Select(DynamicLinq.Config, $"new ({string.Join(", ", columns)})");
+        return grouped.Project($"new ({string.Join(", ", columns.Select(column => $"{column} as {column}"))})");
 
         static bool IsGroupSize(AggregateBy aggregate) =>
             aggregate is GroupFloor.SizeColumn

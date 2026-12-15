@@ -154,6 +154,10 @@ export default function Page() {
         <code>InvalidOperationException</code>, and <code>Null</code> was read as
         the null literal, so the query returned no rows and no error. See{" "}
         <Link href="/docs/breaking-changes#root-it-parent-members">breaking changes</Link>.
+        Since <strong>3.6.0</strong> the words the parser reads as operators, such as{" "}
+        <code>and</code>, <code>not</code>, <code>mod</code> and <code>equal</code>, give the same
+        code as any segment of a path, where they raised <code>ParseException</code>. See{" "}
+        <Link href="/docs/breaking-changes#operator-names">point 59</Link>.
       </Callout>
 
       <Callout tone="danger" title="Changed in 3.1.0: an unknown field under a strict policy">
@@ -304,7 +308,7 @@ export default function Page() {
           <tr>
             <td><code>InvalidAlias</code></td>
             <td><code>AggregationMustHasValidAlias</code></td>
-            <td>Alias is not a plain identifier — empty, starting with a digit, or carrying any character that is not a letter, digit, or underscore</td>
+            <td>Alias is not a plain identifier — empty, starting with a digit, or carrying any character that is not a letter, digit, or underscore — or one of the operator words <code>InvalidJoinAlias</code> lists from <code>and</code> on; or, where <code>Having</code> or <code>Orders</code> reads it, one of the others (3.6.0)</td>
           </tr>
           <tr>
             <td><code>GroupByMustHaveFields</code></td>
@@ -314,7 +318,7 @@ export default function Page() {
           <tr>
             <td><code>GroupByFieldsMustBeUnique</code></td>
             <td><code>GroupByFieldsMustBeUnique</code></td>
-            <td>Duplicate <code>GroupBy</code> fields</td>
+            <td>Duplicate <code>GroupBy</code> fields, or two that become one column without their dots (3.6.0)</td>
           </tr>
           <tr>
             <td><code>GroupByFieldCannotBeComplexType</code></td>
@@ -344,7 +348,7 @@ export default function Page() {
           <tr>
             <td><code>AggregationAliasCannotBeGroupByField(alias)</code></td>
             <td><code>{`AggregationAlias[{alias}]CannotBeUsedInGroupByFields`}</code></td>
-            <td>Alias clashes with a <code>GroupBy</code> field</td>
+            <td>Alias clashes with a <code>GroupBy</code> field, or with the column it becomes without its dots (3.6.0)</td>
           </tr>
           <tr>
             <td><code>UnsupportedAggregatorForType(agg, type)</code></td>
@@ -402,7 +406,17 @@ export default function Page() {
           <tr>
             <td><code>InvalidJoinAlias</code></td>
             <td><code>JoinMustHasValidAlias</code></td>
-            <td><code>JoinBy.Alias</code> is empty, not a valid C# identifier, or matches a reserved Dynamic LINQ word</td>
+            <td>
+              <code>JoinBy.Alias</code> is empty, not a valid C# identifier, or a word the expression
+              parser keeps for itself, whatever the letter case: <code>new</code>, <code>iif</code>,{" "}
+              <code>np</code>, <code>isnull</code>, <code>is</code>, <code>as</code>, <code>cast</code>,{" "}
+              <code>true</code>, <code>false</code>, <code>null</code>, <code>and</code>,{" "}
+              <code>andalso</code>, <code>or</code>, <code>orelse</code>, <code>not</code>,{" "}
+              <code>mod</code>, <code>eq</code>, <code>equal</code>, <code>ne</code>, <code>neq</code>,{" "}
+              <code>notequal</code>, <code>lt</code>, <code>lessthan</code>, <code>le</code>,{" "}
+              <code>lessthanequal</code>, <code>gt</code>, <code>greaterthan</code>, <code>ge</code>,{" "}
+              <code>greaterthanequal</code>
+            </td>
           </tr>
           <tr>
             <td><code>DuplicateJoinAlias(alias)</code></td>
@@ -412,7 +426,11 @@ export default function Page() {
           <tr>
             <td><code>JoinAliasCollidesWithRootMember(alias)</code></td>
             <td><code>{`JoinAlias[{alias}]CollidesWithRootMember`}</code></td>
-            <td><code>JoinBy.Alias</code> matches an existing property (or <code>[DwAlias]</code>) on the root entity</td>
+            <td>
+              <code>JoinBy.Alias</code> matches an existing property (or <code>[DwAlias]</code>) on the root
+              entity. Under <code>DwTier.Strict</code> an alias matching a value the caller may use in no
+              clause is taken like any other, since refusing it would confirm the name
+            </td>
           </tr>
           <tr>
             <td><code>InvalidJoinTarget</code></td>

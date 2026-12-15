@@ -259,13 +259,14 @@ internal sealed class JoinScope
             // 1. Validate Alias.
             string alias = join.Alias?.Trim() ?? string.Empty;
 
-            if (!Validator.IsIdentifier(alias) || ReservedNames.Starts(alias))
+            if (!Validator.IsIdentifier(alias) || ReservedNames.Starts(alias) || ReservedNames.HoldsOperator(alias))
             {
                 throw new LogicException(ErrorCode.InvalidJoinAlias);
             }
 
-            if (CacheReflection.FindProperty(rootType, alias) is not null
-                || (policyAliases is not null && policyAliases.Contains(alias)))
+            if (join is not ShadowingJoin
+                && (CacheReflection.FindProperty(rootType, alias) is not null
+                    || (policyAliases is not null && policyAliases.Contains(alias))))
             {
                 throw new LogicException(ErrorCode.JoinAliasCollidesWithRootMember(alias));
             }
@@ -357,7 +358,11 @@ internal sealed class JoinScope
     /// <param name="allowWholeAlias">
     /// True when the path may name a joined alias as a whole object (e.g., <c>"upload"</c> inside <c>Selects</c>).
     /// </param>
-    internal ResolvedJoinPath ResolvePath(string rawPath, bool allowWholeAlias = false)
+    /// <param name="ofRoot">
+    /// True when the policy wrote the path against the root, so that an alias spelled like its first segment is
+    /// not what it names. See <see cref="ShadowingJoin"/>.
+    /// </param>
+    internal ResolvedJoinPath ResolvePath(string rawPath, bool allowWholeAlias = false, bool ofRoot = false)
     {
         if (string.IsNullOrWhiteSpace(rawPath))
         {
@@ -367,9 +372,12 @@ internal sealed class JoinScope
         string trimmed = rawPath.Trim();
         int dot = trimmed.IndexOf('.');
 
+        // Every clause that resolves a path here is one the parser reads.
+        ReservedNames.RefuseOperator(trimmed);
+
         if (dot == -1)
         {
-            if (_byAlias.TryGetValue(trimmed, out JoinScopeEntry? wholeEntry))
+            if (!ofRoot && _byAlias.TryGetValue(trimmed, out JoinScopeEntry? wholeEntry))
             {
                 if (!allowWholeAlias)
                 {
@@ -409,7 +417,7 @@ internal sealed class JoinScope
         string firstSegment = trimmed[..dot].Trim();
         string rest = trimmed[(dot + 1)..].Trim();
 
-        if (_byAlias.TryGetValue(firstSegment, out JoinScopeEntry? entry))
+        if (!ofRoot && _byAlias.TryGetValue(firstSegment, out JoinScopeEntry? entry))
         {
             if (string.IsNullOrWhiteSpace(rest))
             {
@@ -675,6 +683,43 @@ internal sealed class JoinScope
 
     private static string FormatTypeName(Type type) =>
         Nullable.GetUnderlyingType(type) is { } underlying ? $"{underlying.Name}?" : type.Name;
+}
+
+/// <summary>
+/// A join whose alias is also the name of a root value its caller may use nowhere.
+/// </summary>
+/// <remarks>
+/// An alias spelled like a root member is refused, because a path could then mean either. Under the strict tier
+/// that refusal would confirm a name the policy hides: a caller trying aliases would learn which of them are
+/// columns. So the policy layer takes such an alias, as it takes one that matches nothing. The caller's paths
+/// mean the joined source, since the root value is refused to them anyway, and the paths the policy writes for
+/// itself are marked as the root's: <see cref="RootCondition"/> and <c>GroupFloor.SizeColumn.OfRoot</c>.
+/// </remarks>
+internal sealed class ShadowingJoin : JoinBy
+{
+    internal ShadowingJoin(JoinBy join)
+    {
+        Sort = join.Sort;
+        Type = join.Type;
+        Target = join.Target;
+        Alias = join.Alias;
+        On = join.On;
+    }
+}
+
+/// <summary>
+/// A condition the policy wrote against the root, told apart from a caller's, whose path may begin with an alias.
+/// </summary>
+internal sealed class RootCondition : Condition
+{
+    internal RootCondition(Condition condition)
+    {
+        Sort = condition.Sort;
+        Field = condition.Field;
+        DataType = condition.DataType;
+        Operator = condition.Operator;
+        Values = condition.Values;
+    }
 }
 
 /// <summary>One validated join step in a <see cref="JoinScope"/>.</summary>

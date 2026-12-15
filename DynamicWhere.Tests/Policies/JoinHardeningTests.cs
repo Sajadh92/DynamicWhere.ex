@@ -1,3 +1,4 @@
+using System.Linq.Dynamic.Core;
 using DynamicWhere.ex.Classes.Complex;
 using DynamicWhere.ex.Classes.Core;
 using DynamicWhere.ex.Classes.Result;
@@ -10,6 +11,8 @@ using DynamicWhere.ex.Policies.DTOs;
 using DynamicWhere.ex.Policies.Enums;
 using DynamicWhere.ex.Policies.Resolution;
 using DynamicWhere.ex.Policies.Source;
+using DynamicWhere.ex.Policies.Storage;
+using DynamicWhere.ex.Policies.Validation;
 using DynamicWhere.ex.Source;
 using Microsoft.EntityFrameworkCore;
 
@@ -383,7 +386,7 @@ public sealed class JoinHardeningTests : JoinHardeningModel
 
         string[] offered = schema.Fields.Where(field => field.CanJoin).Select(field => field.Path).OrderBy(path => path).ToArray();
 
-        Assert.Equal(new[] { "Bonus", "DepartmentId", "Id", "ManagerId", "Name" }, offered);
+        Assert.Equal(new[] { "Bonus", "DepartmentId", "HiredOn", "Id", "ManagerId", "Name", "Never" }, offered);
     }
 
     // ------------------------------------------------------------- 4. Rows multiplied
@@ -768,5 +771,530 @@ public sealed class JoinHardeningTests : JoinHardeningModel
         Assert.Equal(
             Assert.Throws<LogicException>(() => Data.People.ToList(Having(null))).Message,
             Assert.Throws<LogicException>(() => Data.People.ToList(Having(joined.Joins), Sources())).Message);
+    }
+
+    // ------------------------------------------------------------- 7. Names that could mean two things
+
+    private static ConditionGroup Where(string field, DataType type, Operator op, params object[] values) => new()
+    {
+        Conditions = new List<Condition> { new() { Field = field, DataType = type, Operator = op, Values = values.ToList() } }
+    };
+
+    private static List<OrderBy> By(params string[] fields) =>
+        fields.Select((field, sort) => new OrderBy { Sort = sort, Field = field }).ToList();
+
+    [Theory]
+    [InlineData("t1")]
+    [InlineData("T1")]
+    [InlineData(" t1 ")]
+    public void Two_joins_never_share_an_alias(string second)
+    {
+        List<JoinBy> joins = new()
+        {
+            Join("Staff", "t1", "Id", "Id"),
+            Join("Lockers", second, "Id", "Id", sort: 2)
+        };
+
+        Filter filter = Request(joins, "Name");
+        Summary summary = new() { Joins = joins, GroupBy = new GroupBy { Fields = new List<string> { "Name" } } };
+
+        Action[] runs =
+        {
+            () => Data.People.ToListDynamic(filter, Sources()),
+            () => Data.People.Filter(filter, Sources()),
+            () => Data.People.ToList(summary, Sources()),
+            () => Guard(Data.People, Options(DwTier.Strict)).ToListDynamic(filter, Sources()),
+            () => Guard(Data.People, Options(DwTier.Convenience)).ToList(summary, Sources())
+        };
+
+        foreach (Action run in runs)
+        {
+            Assert.Equal($"JoinAlias[{second.Trim()}]MustBeUnique", Assert.Throws<LogicException>(run).Message);
+        }
+    }
+
+    [Fact]
+    public void One_table_joins_twice_under_two_aliases()
+    {
+        Filter request = Request(
+            new List<JoinBy>
+            {
+                Join("Staff", "boss", "ManagerId", "Id"),
+                Join("Staff", "top", "boss.ManagerId", "Id", JoinType.Left, 2)
+            },
+            "Name", "boss.Name", "top.Name");
+
+        request.Orders = By("Id");
+
+        Assert.Equal(
+            "{\"Name\":\"S2\",\"boss\":{\"Name\":\"S1\"},\"top\":null}",
+            Json(Data.Staff.ToListDynamic(request, Sources()).Data[0]));
+    }
+
+    [Fact]
+    public void A_name_both_sides_hold_is_the_roots_unless_an_alias_begins_it()
+    {
+        JoinBy join = Join("Staff", "t1", "Id", "Id");
+        Filter both = Request(join, "Name", "t1.Name");
+
+        both.ConditionGroup = Where("Name", DataType.Text, Operator.Equal, "P2");
+        both.Orders = By("Name", "t1.Name");
+
+        Assert.Equal(
+            "[{\"Name\":\"P2\",\"t1\":{\"Name\":\"S2\"}}]", Json(Data.People.ToListDynamic(both, Sources()).Data));
+
+        both.ConditionGroup = Where("t1.Name", DataType.Text, Operator.Equal, "P2");
+
+        Assert.Empty(Data.People.ToListDynamic(both, Sources()).Data);
+
+        Summary grouped = new()
+        {
+            Joins = new List<JoinBy> { join },
+            GroupBy = new GroupBy { Fields = new List<string> { "Name", "t1.Name" } },
+            Orders = By("t1.Name")
+        };
+
+        Assert.Equal("{\"Name\":\"P1\",\"t1Name\":\"S1\"}", Json(Data.People.ToList(grouped, Sources()).Data[0]));
+
+        // Salary is the joined table's alone, and nothing guesses at it.
+        Assert.Equal(
+            ErrorCode.InvalidField,
+            Assert.Throws<LogicException>(() => Data.People.ToListDynamic(Request(join, "Salary"), Sources())).Message);
+    }
+
+    [Theory]
+    [InlineData("and")]
+    [InlineData("AndAlso")]
+    [InlineData("or")]
+    [InlineData("orelse")]
+    [InlineData("NOT")]
+    [InlineData("mod")]
+    [InlineData("eq")]
+    [InlineData("equal")]
+    [InlineData("ne")]
+    [InlineData("neq")]
+    [InlineData("notequal")]
+    [InlineData("lt")]
+    [InlineData("lessthan")]
+    [InlineData("le")]
+    [InlineData("lessthanequal")]
+    [InlineData("gt")]
+    [InlineData("greaterthan")]
+    [InlineData("ge")]
+    [InlineData("greaterthanequal")]
+    public void A_name_the_parser_cannot_give_a_column_is_refused_as_an_alias(string name)
+    {
+        Filter filter = Request(Join("Grades", name, "Id", "Id"), "Id", name);
+
+        Action[] runs =
+        {
+            () => Data.People.ToListDynamic(filter, Sources()),
+            () => Guard(Data.People, Options(DwTier.Strict)).ToListDynamic(filter, Sources()),
+            () => Data.People.ToList().AsQueryable().ToListDynamic(filter, Sources(("Grades", Data.Grades.ToList().AsQueryable())))
+        };
+
+        foreach (Action run in runs)
+        {
+            Assert.Equal("JoinMustHasValidAlias", Assert.Throws<LogicException>(run).Message);
+        }
+
+        Summary summary = new()
+        {
+            Joins = new List<JoinBy> { Join("Grades", "grade", "Id", "Id") },
+            GroupBy = new GroupBy
+            {
+                Fields = new List<string> { "grade.Title" },
+                AggregateBy = new List<AggregateBy> { new() { Alias = name, Aggregator = Aggregator.Count } }
+            }
+        };
+
+        Assert.Equal(
+            ErrorCode.InvalidAlias,
+            Assert.Throws<LogicException>(() => Data.People.ToList(summary, Sources())).Message);
+    }
+
+    [Theory]
+    [InlineData("Item")]
+    [InlineData("item")]
+    [InlineData("in")]
+    [InlineData("select")]
+    [InlineData("group")]
+    [InlineData("order")]
+    [InlineData("user")]
+    [InlineData("it")]
+    [InlineData("root")]
+    [InlineData("J0")]
+    [InlineData("string")]
+    [InlineData("Count")]
+    public void A_word_of_sql_or_of_the_carrier_is_an_alias_like_any_other(string name)
+    {
+        Filter filter = Request(
+            new List<JoinBy> { Join("Grades", name, "Id", "Id"), Join("Lockers", "z", name + ".Id", "Id", JoinType.Left, 2) },
+            "Id", name + ".Title", "z.Tag");
+
+        filter.ConditionGroup = Where(name + ".Id", DataType.Number, Operator.Equal, 2);
+        filter.Orders = By(name + ".Title");
+
+        Assert.Equal(
+            $"[{{\"Id\":2,\"{name}\":{{\"Title\":\"G2\"}},\"z\":{{\"Tag\":\"S2\"}}}}]",
+            Json(Data.People.ToListDynamic(filter, Sources()).Data));
+    }
+
+    // ------------------------------------------------------------- 8. A table closed to joins
+
+    [Theory]
+    [MemberData(nameof(Tiers))]
+    public async Task One_rule_closes_a_whole_table_to_joins_and_leaves_it_readable(DwTier tier)
+    {
+        DwPolicyOptions options = Options(tier);
+        (PolicyResolver resolver, DwPolicyContext caller) = await Stored(options, Deny<Staff>("*", PolicyFeature.Join));
+
+        Action[] joins =
+        {
+            () => Data.People.ApplyPolicy(caller, options, resolver)
+                .ToListDynamic(Request(Join("Staff", "t1", "Id", "Id"), "Id"), Sources()),
+            () => Data.Staff.ApplyPolicy(caller, options, resolver)
+                .ToListDynamic(Request(Join("Grades", "t1", "Id", "Id"), "Id"), Sources()),
+            () => Data.People.ApplyPolicy(caller, options, resolver).ToList(
+                new Summary
+                {
+                    Joins = new List<JoinBy> { Join("Staff", "t1", "Id", "Id", JoinType.Left) },
+                    GroupBy = new GroupBy { Fields = new List<string> { "Name" } }
+                },
+                Sources())
+        };
+
+        foreach (Action join in joins)
+        {
+            Assert.Equal(PolicyErrorCode.FieldDeniedForJoin, Assert.Throws<PolicyException>(join).ErrorCode);
+        }
+
+        Assert.Equal(12, Data.Staff.ApplyPolicy(caller, options, resolver).ToListDynamic(
+            new Filter { Selects = new List<string> { "Id" } }).TotalCount);
+    }
+
+    [Theory]
+    [MemberData(nameof(Tiers))]
+    public async Task A_closed_table_opens_for_the_keys_a_rule_names(DwTier tier)
+    {
+        DwPolicyOptions options = Options(tier);
+        (PolicyResolver resolver, DwPolicyContext caller) = await Stored(
+            options,
+            Deny<Staff>("*", PolicyFeature.Join),
+            new PolicyRule(
+                DwSubjectKind.Role, "clerk", typeof(Staff).FullName!, "Id", PolicyFeature.Join, PolicyEffect.Allow));
+
+        FilterResult<dynamic> Run(string key) => Data.People.ApplyPolicy(caller, options, resolver)
+            .ToListDynamic(Request(Join("Staff", "t1", "Id", key), "Id"), Sources());
+
+        Assert.Equal(3, Run("Id").TotalCount);
+        Assert.Equal(PolicyErrorCode.FieldDeniedForJoin, Assert.Throws<PolicyException>(() => Run("Bonus")).ErrorCode);
+    }
+
+    [Theory]
+    [MemberData(nameof(Tiers))]
+    public async Task A_type_that_refuses_joins_is_neither_root_nor_target_and_is_still_read(DwTier tier)
+    {
+        DwPolicyOptions options = Options(tier);
+        JoinBy join = Join("People", "person", "Id", "Id");
+        Filter filter = Request(join, "Month");
+        Summary summary = new()
+        {
+            Joins = new List<JoinBy> { join },
+            GroupBy = new GroupBy { Fields = new List<string> { "Month" } }
+        };
+
+        PolicyQueryable<Payslip> guarded = Guard(Data.Payslips, options);
+
+        PolicyException[] asRoot =
+        {
+            Assert.Throws<PolicyException>(() => guarded.ToListDynamic(filter, Sources())),
+            Assert.Throws<PolicyException>(() => guarded.ToList(filter, Sources())),
+            Assert.Throws<PolicyException>(() => guarded.FilterDynamic(filter, Sources())),
+            Assert.Throws<PolicyException>(() => guarded.ToList(summary, Sources())),
+            await Assert.ThrowsAsync<PolicyException>(() => guarded.ToListAsyncDynamic(filter, Sources())),
+            await Assert.ThrowsAsync<PolicyException>(() => guarded.ToListAsync(summary, Sources()))
+        };
+
+        foreach (PolicyException refused in asRoot)
+        {
+            Assert.Equal(PolicyErrorCode.JoinsRefused, refused.ErrorCode);
+            Assert.Equal("*", refused.FieldPath);
+            Assert.Equal(PolicyFeature.Join, refused.Feature);
+            Assert.Equal("DwEntityAttribute(RefuseJoins = true)", refused.SourceOrigin);
+        }
+
+        Assert.Equal(2, guarded.ToListDynamic(new Filter { Selects = new List<string> { "Month" } }, Sources()).TotalCount);
+        Assert.Equal(2, guarded.ToList(new Filter { Joins = new List<JoinBy>() }, Sources()).TotalCount);
+
+        PolicyException asTarget = Assert.Throws<PolicyException>(() => Guard(Data.People, options)
+            .ToListDynamic(Request(Join("Payslips", "slip", "Id", "Id", JoinType.Left), "Name"), Sources()));
+
+        Assert.Equal(PolicyErrorCode.JoinTargetDenied, asTarget.ErrorCode);
+        Assert.Equal(tier == DwTier.Strict ? null : "DwEntityAttribute(RefuseJoins = true)", asTarget.SourceOrigin);
+    }
+
+    [Fact]
+    public void The_strict_tier_tells_a_closed_target_from_an_unlisted_one_to_nobody()
+    {
+        PolicyException Refused(string target) => Assert.Throws<PolicyException>(() =>
+            Guard(Data.People, Options(DwTier.Strict)).ToListDynamic(Request(Join(target, "t", "Id", "Id"), "Name"), Sources()));
+
+        PolicyException closed = Refused("Payslips");
+        PolicyException unlisted = Refused("Nowhere");
+
+        Assert.Equal(unlisted.Message, closed.Message);
+        Assert.Equal(
+            (unlisted.ErrorCode, unlisted.FieldPath, unlisted.Feature, unlisted.SourceOrigin, unlisted.RuleId),
+            (closed.ErrorCode, closed.FieldPath, closed.Feature, closed.SourceOrigin, closed.RuleId));
+    }
+
+    [Theory]
+    [MemberData(nameof(Tiers))]
+    public void A_dry_run_records_a_refused_join_and_runs_it(DwTier tier)
+    {
+        DwPolicyOptions options = Options(tier, dryRun: true);
+
+        FilterResult<dynamic> root = Guard(Data.Payslips, options)
+            .ToListDynamic(Request(Join("People", "person", "Id", "Id"), "Month", "person.Name"), Sources());
+
+        FilterResult<dynamic> target = Guard(Data.People, options)
+            .ToListDynamic(Request(Join("Payslips", "slip", "Id", "Id"), "Name", "slip.Month"), Sources());
+
+        Assert.Equal((2, 2), (root.TotalCount, target.TotalCount));
+        Assert.Contains(root.Policy!.Decisions, decision =>
+            decision.Feature == PolicyFeature.Join
+            && decision.Action == PolicyAction.Denied
+            && decision.Reason == "DwEntityAttribute(RefuseJoins = true)");
+        Assert.Contains(target.Policy!.Decisions, decision =>
+            decision.Feature == PolicyFeature.Join
+            && decision.Action == PolicyAction.Denied
+            && decision.Reason == "join target 'Payslips': DwEntityAttribute(RefuseJoins = true)");
+    }
+
+    [Fact]
+    public void The_refusal_is_inherited_replaced_described_simulated_and_checked_like_the_others()
+    {
+        PolicyQueryable<T> Rows<T>() where T : class, new() =>
+            new[] { new T() }.AsQueryable().ApplyPolicy(Caller(), Options(DwTier.Strict), Attributes());
+
+        Dictionary<string, IQueryable> people = new() { ["People"] = new[] { new Person() }.AsQueryable() };
+        Filter request = Request(Join("People", "person", "Id", "Id"), "Id");
+
+        Assert.Equal(
+            PolicyErrorCode.JoinsRefused,
+            Assert.Throws<PolicyException>(() => Rows<InheritedPayslip>().ToListDynamic(request, people)).ErrorCode);
+        Assert.Equal(1, Rows<OpenPayslip>().ToListDynamic(request, people).TotalCount);
+
+        DwPolicyOptions options = Options(DwTier.Strict);
+
+        options.Entities.Expose<Payslip>("payslips").Expose<Person>("people");
+
+        PolicySchema closed = PolicySchemaBuilder.Describe(typeof(Payslip), options.Entities, Caller(), options, Attributes());
+        PolicySchema open = PolicySchemaBuilder.Describe(typeof(Person), options.Entities, Caller(), options, Attributes());
+
+        Assert.True(closed.RefusesJoins);
+        Assert.NotEmpty(closed.Fields);
+        Assert.DoesNotContain(closed.Fields, field => field.CanJoin);
+        Assert.False(open.RefusesJoins);
+        Assert.Contains(open.Fields, field => field.CanJoin);
+
+        PolicySimulation<Filter> simulated = PolicySimulator.Simulate<Payslip>(
+            Request(Join("people", "person", "Id", "Id"), "Month"), Caller(), options, Attributes());
+
+        Assert.False(simulated.WouldRun);
+        Assert.Equal(PolicyErrorCode.JoinsRefused, simulated.Refusal!.ErrorCode);
+
+        simulated = PolicySimulator.Simulate<Person>(
+            Request(Join("payslips", "slip", "Id", "Id"), "Name"), Caller(), options, Attributes());
+
+        Assert.False(simulated.WouldRun);
+        Assert.Equal(PolicyErrorCode.JoinTargetDenied, simulated.Refusal!.ErrorCode);
+
+        PolicyModelReport report = PolicyModelValidator.Inspect(new[] { typeof(LoosePayslip), typeof(Payslip) });
+
+        Assert.Equal(
+            new[] { "LoosePayslip: RefuseJoins is set without RequirePolicy, so a query that does not apply a policy still joins it." },
+            report.Warnings);
+        Assert.Equal(26, (int)PolicyErrorCode.JoinsRefused);
+    }
+
+    // ------------------------------------------------------------- 9. An alias spelled like a hidden name
+
+    private const string Unheard = "Zzz";
+
+    /// <summary>What a request answers, its refusal included.</summary>
+    private string Answer(DwPolicyOptions options, Func<PolicyQueryable<Invoice>, object> run)
+    {
+        try
+        {
+            return Json(run(Guard(Data.Invoices, options)));
+        }
+        catch (Exception refused) when (refused is LogicException or PolicyException)
+        {
+            return refused.GetType().Name + " " + refused.Message;
+        }
+    }
+
+    [Theory]
+    [InlineData("Id")]
+    [InlineData("Owner")]
+    [InlineData("owner")]
+    [InlineData("Profit")]
+    [InlineData("Margin")]
+    [InlineData("Scan")]
+    [InlineData("Tags")]
+    [InlineData("Total")]
+    public void The_strict_tier_answers_an_alias_spelled_like_a_hidden_value_as_any_other(string hidden)
+    {
+        DwPolicyOptions options = Options(DwTier.Strict, floor: 2, manyToMany: true);
+
+        Filter Shaped(string alias, params string[] selects)
+        {
+            Filter filter = Request(Join("Staff", alias, "DepartmentId", "DepartmentId", JoinType.Left), selects);
+
+            filter.Orders = By("Number", alias + ".Id");
+
+            return filter;
+        }
+
+        Summary Grouped(string alias, string by) => new()
+        {
+            Joins = new List<JoinBy> { Join("Staff", alias, "DepartmentId", "DepartmentId") },
+            GroupBy = new GroupBy
+            {
+                Fields = new List<string> { by },
+                AggregateBy = new List<AggregateBy> { new() { Alias = "Hours", Field = alias + ".Bonus", Aggregator = Aggregator.Sumation } }
+            },
+            Orders = By(by)
+        };
+
+        // Composed, so joined to a table that masks nothing.
+        static Filter Plain(string alias) =>
+            Request(Join("Badges", alias, "DepartmentId", "Id"), "Number", alias + ".Code");
+
+        Filter Narrowed(string alias, string field)
+        {
+            Filter filter = Shaped(alias, "Number");
+
+            filter.ConditionGroup = Where(field, DataType.Number, Operator.GreaterThan, 3);
+
+            return filter;
+        }
+
+        Func<string, Func<PolicyQueryable<Invoice>, object>>[] requests =
+        {
+            alias => guarded => guarded.ToListDynamic(Shaped(alias), Sources()).Data,
+            alias => guarded => guarded.ToListDynamic(Shaped(alias, "Number", alias), Sources()).Data,
+            alias => guarded => guarded.ToListDynamic(Shaped(alias, "Number", alias + ".Name"), Sources()).Data,
+            alias => guarded => guarded.ToListDynamic(Narrowed(alias, alias + ".Id"), Sources()).Data,
+            alias => guarded => guarded.ToListDynamic(Narrowed(alias, alias), Sources()).Data,
+            alias => guarded => guarded.ToListDynamic(Shaped(alias, "Number", alias + ".Nothing"), Sources()).Data,
+            alias => guarded => guarded.ToList(Shaped(alias), Sources()).Data.Select(invoice => invoice.Number),
+            alias => guarded => guarded.FilterDynamic(Plain(alias), Sources()).ToDynamicList(),
+            alias => guarded => guarded.ToList(Grouped(alias, "DepartmentId"), Sources()).Data,
+            alias => guarded => guarded.ToList(Grouped(alias, alias + ".DepartmentId"), Sources()).Data,
+            alias => guarded => guarded.ToList(Grouped(alias, "Number"), Sources()).Data
+        };
+
+        List<string> answers = requests.Select(request => Answer(options, request(Unheard))).ToList();
+
+        // Two name what is not there. The rest are answered, so the comparison is of rows.
+        Assert.Equal(2, answers.Count(answer => answer.StartsWith(nameof(PolicyException), StringComparison.Ordinal)));
+        Assert.Equal(9, answers.Count(answer => answer.StartsWith('[')));
+
+        for (int i = 0; i < requests.Length; i++)
+        {
+            Assert.Equal(answers[i].Replace(Unheard, hidden), Answer(options, requests[i](hidden)));
+        }
+    }
+
+    [Theory]
+    [InlineData("Owner")]
+    [InlineData("Id")]
+    public void The_policys_own_filter_and_floor_still_read_the_root_under_such_an_alias(string hidden)
+    {
+        PolicyQueryable<Invoice> guarded = Guard(Data.Invoices, Options(DwTier.Strict, floor: 2, manyToMany: true));
+        JoinBy join = Join("Staff", hidden, "DepartmentId", "DepartmentId");
+
+        // Two of the eight belong to another owner.
+        List<string> numbers = guarded.ToList(Request(join), Sources()).Data.Select(invoice => invoice.Number).Distinct().ToList();
+
+        Assert.Equal(new[] { "N1", "N2", "N3", "N4", "N5", "N7" }, numbers.OrderBy(number => number));
+
+        // Department 2 keeps one invoice, which its six members of staff repeat six times.
+        Summary summary = new()
+        {
+            Joins = new List<JoinBy> { join },
+            GroupBy = new GroupBy
+            {
+                Fields = new List<string> { "DepartmentId" },
+                AggregateBy = new List<AggregateBy> { new() { Alias = "Rows", Aggregator = Aggregator.Count } }
+            }
+        };
+
+        Assert.Equal("[{\"DepartmentId\":1,\"Rows\":30}]", Json(guarded.ToList(summary, Sources()).Data));
+    }
+
+    [Theory]
+    [InlineData(DwTier.Strict, "Number")]
+    [InlineData(DwTier.Strict, "Cost")]
+    [InlineData(DwTier.Strict, "Price")]
+    [InlineData(DwTier.Strict, "Department")]
+    [InlineData(DwTier.Strict, "Auditor")]
+    [InlineData(DwTier.Convenience, "Number")]
+    [InlineData(DwTier.Convenience, "Owner")]
+    [InlineData(DwTier.Convenience, "Margin")]
+    public void An_alias_spelled_like_a_name_the_caller_may_know_is_refused(DwTier tier, string name)
+    {
+        Filter request = Request(Join("Departments", name, "DepartmentId", "Id"), "Number");
+
+        Assert.Equal(
+            $"JoinAlias[{name}]CollidesWithRootMember",
+            Assert.Throws<LogicException>(() => Guard(Data.Invoices, Options(tier)).ToListDynamic(request, Sources())).Message);
+    }
+
+    [Fact]
+    public void A_denied_navigation_is_no_secret_since_what_is_beneath_it_is_answered()
+    {
+        Filter request = new() { Selects = new List<string> { "Auditor.Name" }, Page = new PageBy { PageNumber = 1, PageSize = 1 } };
+
+        Assert.Contains("\"IT\"", Json(Guard(Data.Invoices, Options(DwTier.Strict)).ToListDynamic(request).Data));
+    }
+
+    [Fact]
+    public async Task The_roots_forced_filter_never_stands_for_one_a_joined_table_requires()
+    {
+        DwPolicyOptions options = Options(DwTier.Strict);
+        (PolicyResolver resolver, DwPolicyContext caller) = await Stored(options, new PolicyRule(
+            DwSubjectKind.Role, "clerk", typeof(Invoice).FullName!, "Issued.Year", PolicyFeature.None, PolicyEffect.Allow,
+            forced: ForcedPredicate.FromConstant("Issued.Year", Operator.Equal, DataType.Number, "2026")));
+
+        int Run(string alias, ConditionGroup? narrowed)
+        {
+            Filter request = Request(Join("Periods", alias, "DepartmentId", "Id"), "Number", alias + ".Id");
+
+            request.ConditionGroup = narrowed;
+
+            return Data.Invoices.ApplyPolicy(caller, options, resolver).ToListDynamic(request, Sources()).TotalCount;
+        }
+
+        foreach (string alias in new[] { "period", "Issued" })
+        {
+            Assert.Equal(
+                PolicyErrorCode.RequiredFilterMissing,
+                Assert.Throws<PolicyException>(() => Run(alias, null)).ErrorCode);
+
+            Assert.Equal(5, Run(alias, Where(alias + ".Year", DataType.Number, Operator.Equal, 2026)));
+        }
+    }
+
+    [Fact]
+    public void Without_a_policy_every_root_member_keeps_its_name()
+    {
+        Assert.Equal(
+            "JoinAlias[Owner]CollidesWithRootMember",
+            Assert.Throws<LogicException>(() => Data.Invoices.ToListDynamic(
+                Request(Join("Departments", "Owner", "DepartmentId", "Id"), "Number"), Sources())).Message);
     }
 }

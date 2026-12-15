@@ -27,4 +27,16 @@ internal static class DynamicLinq
 {
     /// <summary>The configuration passed to every parse the library performs.</summary>
     internal static readonly ParsingConfig Config = new() { AreContextKeywordsEnabled = false };
+
+    /// <summary>The configuration an order over rows in memory is parsed with.</summary>
+    /// <remarks>
+    /// By default the parser takes nothing in an order but members, so that an order copied from a request can
+    /// do no more. The library writes every order itself, from a path it has validated, and one over rows in
+    /// memory asks whether each object on the path is there.
+    /// </remarks>
+    internal static readonly ParsingConfig InMemoryOrders = new()
+    {
+        AreContextKeywordsEnabled = false,
+        RestrictOrderByToPropertyOrField = false
+    };
 }

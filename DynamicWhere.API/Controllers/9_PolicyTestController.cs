@@ -1489,6 +1489,38 @@ public class PolicyTestController : ControllerBase
     }
 
     /// <summary>
+    /// A type declared with RefuseJoins is no join target, whatever its fields allow.
+    /// </summary>
+    [HttpGet("joins/closed-type-refused")]
+    public async Task<ActionResult<PerformanceResult>> TestJoinToClosedTypeRefused()
+    {
+        DwPolicyContext caller = await CallerAsync();
+        var joinSources = new Dictionary<string, IQueryable> { ["Cards"] = Cards() };
+
+        return await Refuses(
+            "Guarded Join - a type closed to joins",
+            PolicyErrorCode.JoinTargetDenied,
+            "EmployeeCardRow is [DwEntity(RefuseJoins = true)]: a card is read on its own, and no caller may "
+            + "combine one with another source.",
+            async () => await Directory().ApplyPolicy(caller).ToListAsyncDynamic(
+                new Filter
+                {
+                    Joins =
+                    [
+                        new JoinBy
+                        {
+                            Sort = 1,
+                            Target = "Cards",
+                            Alias = "card",
+                            On = [new JoinCondition { LeftField = "Id", RightField = "Id" }]
+                        }
+                    ],
+                    Selects = ["FirstName"]
+                },
+                joinSources));
+    }
+
+    /// <summary>
     /// A join repeating one person does not make a group of one large enough to report.
     /// </summary>
     [HttpGet("joins/group-floor-counts-people")]

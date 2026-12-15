@@ -73,6 +73,33 @@ public sealed class PolicyTrace
     /// </summary>
     internal void Withdraw(int count) => _decisions.RemoveRange(count, _decisions.Count - count);
 
+    /// <summary>Gives every path another spelling that answers with the name the caller wrote for it.</summary>
+    /// <param name="respelled">Gives a canonical path its other spelling, or back unchanged.</param>
+    internal void Respell(Func<string, string> respelled)
+    {
+        foreach ((string canonicalPath, string spoken) in _spoken.ToArray())
+        {
+            _spoken[respelled(canonicalPath)] = spoken;
+        }
+    }
+
+    /// <summary>Rewrites the names in every decision recorded from a point on.</summary>
+    /// <param name="from">How many decisions to leave as they are.</param>
+    /// <param name="named">Gives a text back with its names rewritten.</param>
+    internal void Rename(int from, Func<string, string> named)
+    {
+        for (int i = from; i < _decisions.Count; i++)
+        {
+            PolicyDecision decision = _decisions[i];
+
+            _decisions[i] = new PolicyDecision(
+                named(decision.FieldPath),
+                decision.Feature,
+                decision.Action,
+                decision.Reason is null ? null : named(decision.Reason));
+        }
+    }
+
     /// <summary>Remembers that the caller reached a canonical path by writing another name.</summary>
     internal void RecordSpelling(string canonicalPath, string spoken) => _spoken[canonicalPath] = spoken;
 

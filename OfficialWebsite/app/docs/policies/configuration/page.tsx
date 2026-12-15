@@ -1056,6 +1056,11 @@ Ticket: DefaultOrder names 'Region', which its attributes deny for segments, so 
       </p>
       <Code lang="text">{`TicketRow: RefuseSelects is set without RequirePolicy, so a query that does not apply a policy still honours Selects.`}</Code>
       <p>
+        <Link href="/docs/policies/attributes#refuse-joins"><code>[DwEntity(RefuseJoins = true)]</code></Link>{" "}
+        without <code>RequirePolicy</code> is warned of for the same reason (3.6.0):
+      </p>
+      <Code lang="text">{`Payslip: RefuseJoins is set without RequirePolicy, so a query that does not apply a policy still joins it.`}</Code>
+      <p>
         It also warns when{" "}
         <Link href="/docs/policies/attributes#default-order-tiebreak"><code>[DwEntity(DefaultOrderAsTiebreak = true)]</code></Link>,
         declared or inherited, sits on a type whose <code>DefaultOrder</code>{" "}
@@ -1297,7 +1302,8 @@ Ticket: DefaultOrder names 'Region', which its attributes deny for segments, so 
           <tr><td><code>MissingTokenVault</code> (22)</td><td>A field masks to a token and no vault was configured.</td></tr>
           <tr><td><code>SelectsRefused</code> (23)</td><td>New in 3.5.0. A non-empty <code>Selects</code> for a type declaring <Link href="/docs/policies/attributes#refuse-selects"><code>[DwEntity(RefuseSelects = true)]</code></Link>, once every name has been gated. Both tiers; <code>FieldPath</code> <code>&quot;*&quot;</code> and <code>SourceOrigin</code> <code>DwEntityAttribute(RefuseSelects = true)</code> in both. A dry run records it and runs the projection as written.</td></tr>
           <tr><td><code>FieldDeniedForJoin</code> (24)</td><td>A field denied for <code>PolicyFeature.Join</code> (such as <code>[DwNoJoin]</code>) was referenced as a <code>LeftField</code> or <code>RightField</code> in <code>JoinBy.On</code>. Throws in both tiers; under <code>Strict</code> an unknown join key path carries the same code and <code>FieldPath</code> <code>&quot;*&quot;</code>.</td></tr>
-          <tr><td><code>JoinTargetDenied</code> (25)</td><td>Under the <code>Strict</code> tier, a <code>JoinBy.Target</code> did not match any allowlisted or exposed join source (anti-oracle parity with <code>FieldPath</code> <code>&quot;*&quot;</code> so unexposed and non-existent target names cannot be distinguished).</td></tr>
+          <tr><td><code>JoinTargetDenied</code> (25)</td><td>Under the <code>Strict</code> tier, a <code>JoinBy.Target</code> did not match any allowlisted or exposed join source (anti-oracle parity with <code>FieldPath</code> <code>&quot;*&quot;</code> so unexposed and non-existent target names cannot be distinguished). Under both tiers, the target&apos;s type declares <Link href="/docs/policies/attributes#refuse-joins"><code>[DwEntity(RefuseJoins = true)]</code></Link>.</td></tr>
+          <tr><td><code>JoinsRefused</code> (26)</td><td>New in 3.6.0. A query on a type declaring <Link href="/docs/policies/attributes#refuse-joins"><code>[DwEntity(RefuseJoins = true)]</code></Link> carries <code>Joins</code>. Both tiers; <code>FieldPath</code> <code>&quot;*&quot;</code> and <code>SourceOrigin</code> <code>DwEntityAttribute(RefuseJoins = true)</code> in both. A dry run records it and runs the joins.</td></tr>
         </tbody>
       </table>
     </DocPage>

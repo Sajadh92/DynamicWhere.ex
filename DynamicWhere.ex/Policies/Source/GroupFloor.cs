@@ -88,6 +88,8 @@ internal static class GroupFloor
     /// <summary>A count the library adds for itself, told apart from an aggregate the caller wrote.</summary>
     internal sealed class SizeColumn : AggregateBy
     {
+        /// <summary>True when the field counted is the root's, whatever alias is spelled like it.</summary>
+        internal bool OfRoot { get; init; }
     }
 
     /// <summary>How many columns stand in for a key no source declares.</summary>
@@ -166,7 +168,7 @@ internal static class GroupFloor
             }
         }
 
-        List<(int Floor, List<string?> Counted)> measured = new();
+        List<(int Floor, List<string?> Counted, bool OfRoot)> measured = new();
         int rootFloor = Floor(rootType, plan.RootPolicy, rootFields, options);
 
         if (rootFloor > 1)
@@ -175,7 +177,8 @@ internal static class GroupFloor
                 rootFloor,
                 cardinality.RootOnce
                     ? new List<string?> { null }
-                    : Counted(root, rootType, rootFields, prefix: string.Empty)));
+                    : Counted(root, rootType, rootFields, prefix: string.Empty),
+                true));
         }
 
         foreach (FilterSanitizer.SanitizedJoinedEntity joined in plan.JoinedEntities)
@@ -183,7 +186,7 @@ internal static class GroupFloor
             if (joinedFields.TryGetValue(joined.Index, out List<string>? fields)
                 && Floor(joined.TargetType, joined.TypePolicy, fields, options) is > 1 and int floor)
             {
-                measured.Add((floor, Counted(joined.Source, joined.TargetType, fields, joined.Alias + ".")));
+                measured.Add((floor, Counted(joined.Source, joined.TargetType, fields, joined.Alias + "."), false));
             }
         }
 
@@ -208,7 +211,7 @@ internal static class GroupFloor
         List<Joined> floors = new(measured.Count);
         int added = 0;
 
-        foreach ((int floor, List<string?> counted) in measured)
+        foreach ((int floor, List<string?> counted, bool ofRoot) in measured)
         {
             List<string> columns = new(counted.Count);
 
@@ -223,7 +226,8 @@ internal static class GroupFloor
                 {
                     Field = field,
                     Aggregator = field is null ? Aggregator.Count : Aggregator.CountDistinct,
-                    Alias = alias
+                    Alias = alias,
+                    OfRoot = ofRoot
                 });
             }
 
@@ -310,6 +314,7 @@ internal static class GroupFloor
                 .Where(member => member.CanRead
                                  && member.GetIndexParameters().Length == 0
                                  && !ReservedNames.Starts(member.Name)
+                                 && !ReservedNames.HoldsOperator(member.Name)
                                  && CacheReflection.IsSimpleType(member.PropertyType)
                                  && rows.CarriesValue(member.Name))
                 .Select(member => member.Name))

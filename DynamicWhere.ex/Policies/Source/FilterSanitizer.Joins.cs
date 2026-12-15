@@ -122,6 +122,7 @@ internal static partial class FilterSanitizer
         rootGate.CheckConditionValues(MostValues(working.ConditionGroup));
         rootGate.CheckOrderCount(working.Orders?.Count ?? 0);
         rootGate.CheckPage(working.Page);
+        rootGate.CheckJoinsTaken();
 
         // 2. Resolve and gate Join targets, aliases, and On conditions sequentially.
         Budget budget = new();
@@ -259,7 +260,7 @@ internal static partial class FilterSanitizer
         }
 
         // 8. Inject ForcedPredicates and verify [DwRequireWhere] on TRoot and on every joined entity independently.
-        working.ConditionGroup = Inject<T>(working.ConditionGroup, rootGate);
+        working.ConditionGroup = InjectIntoRoot<T>(working.ConditionGroup, rootGate);
         VerifyRequiredForRoot(working.ConditionGroup, rootGate, byAlias);
 
         List<SanitizedJoinedEntity> sanitizedJoined = new(joinedEntries.Count);
@@ -334,6 +335,7 @@ internal static partial class FilterSanitizer
         rootGate.CheckAggregateCount(working.GroupBy?.AggregateBy?.Count ?? 0);
         rootGate.CheckOrderCount(working.Orders?.Count ?? 0);
         rootGate.CheckPage(working.Page);
+        rootGate.CheckJoinsTaken();
 
         // 2. Resolve joins.
         Budget budget = new();
@@ -416,7 +418,7 @@ internal static partial class FilterSanitizer
         }
 
         // 7. Inject ForcedPredicates and verify [DwRequireWhere].
-        working.ConditionGroup = Inject<T>(working.ConditionGroup, rootGate);
+        working.ConditionGroup = InjectIntoRoot<T>(working.ConditionGroup, rootGate);
         VerifyRequiredForRoot(working.ConditionGroup, rootGate, byAlias);
 
         List<SanitizedJoinedEntity> sanitizedJoined = new(joinedEntries.Count);
@@ -501,13 +503,15 @@ internal static partial class FilterSanitizer
 
             string alias = join.Alias?.Trim() ?? string.Empty;
 
-            if (!Validator.IsIdentifier(alias) || ReservedNames.Starts(alias))
+            if (!Validator.IsIdentifier(alias) || ReservedNames.Starts(alias) || ReservedNames.HoldsOperator(alias))
             {
                 throw new LogicException(ErrorCode.InvalidJoinAlias);
             }
 
-            if (CacheReflection.FindProperty(typeof(T), alias) is not null
-                || rootGate.TypePolicy.Aliases.ContainsKey(alias))
+            bool collides = CacheReflection.FindProperty(typeof(T), alias) is not null
+                || rootGate.TypePolicy.Aliases.ContainsKey(alias);
+
+            if (collides && !NamesOnlyHiddenValues(typeof(T), alias, rootGate))
             {
                 throw new LogicException(ErrorCode.JoinAliasCollidesWithRootMember(alias));
             }
@@ -518,6 +522,11 @@ internal static partial class FilterSanitizer
             }
 
             join.Alias = alias;
+
+            if (collides)
+            {
+                joins[joins.IndexOf(join)] = join = new ShadowingJoin(join);
+            }
 
             string target = join.Target?.Trim() ?? string.Empty;
 
@@ -625,6 +634,8 @@ internal static partial class FilterSanitizer
             {
                 Type elementType = matched.ElementType;
 
+                RefuseClosedTarget(elementType, target, options, rootGate, trace);
+
                 if (!elementType.IsClass || elementType == typeof(string))
                 {
                     throw new LogicException(ErrorCode.JoinSourceMustBeClassType(target));
@@ -653,6 +664,8 @@ internal static partial class FilterSanitizer
 
             if (simType is not null)
             {
+                RefuseClosedTarget(simType, target, options, rootGate, trace);
+
                 if (!simType.IsClass || simType == typeof(string))
                 {
                     throw new LogicException(ErrorCode.JoinSourceMustBeClassType(target));
@@ -674,6 +687,36 @@ internal static partial class FilterSanitizer
         }
 
         throw new LogicException(ErrorCode.JoinTargetNotFound(target));
+    }
+
+    /// <summary>
+    /// Refuses a target whose type declares it takes part in no join.
+    /// </summary>
+    /// <remarks>
+    /// The strict tier refuses it exactly as a target the host never listed, so the two cannot be told apart.
+    /// A dry run records the decision and joins it.
+    /// </remarks>
+    private static void RefuseClosedTarget(
+        Type targetType, string target, DwPolicyOptions options, Gate rootGate, PolicyTrace trace)
+    {
+        if (!JoinsRefusal.Declared(targetType))
+        {
+            return;
+        }
+
+        trace.Add(new PolicyDecision(
+            WholeClause, PolicyFeature.Join, PolicyAction.Denied, $"join target '{target}': {JoinsRefusal.Origin}"));
+
+        if (rootGate.IsDryRun)
+        {
+            return;
+        }
+
+        throw new PolicyException(PolicyErrorCode.JoinTargetDenied, WholeClause, PolicyFeature.Join, options.Tier)
+        {
+            AuditPath = target,
+            SourceOrigin = rootGate.HidesExistence ? null : JoinsRefusal.Origin
+        };
     }
 
     private static TValue? MatchDictionaryCaseInsensitive<TValue>(
@@ -1774,6 +1817,68 @@ internal static partial class FilterSanitizer
         summary.Orders = kept;
     }
 
+    /// <summary>
+    /// True when a name stands for nothing on the root but values this caller may use in no clause, and the tier
+    /// hides that they are there.
+    /// </summary>
+    /// <remarks>
+    /// A navigation is never one: a denial placed on it leaves what is beneath it to its own policy, so its name
+    /// is one the caller may write.
+    /// </remarks>
+    private static bool NamesOnlyHiddenValues(Type rootType, string name, Gate rootGate)
+    {
+        if (!rootGate.HidesExistence)
+        {
+            return false;
+        }
+
+        List<string> paths = new();
+
+        if (CacheReflection.FindProperty(rootType, name) is { } member)
+        {
+            paths.Add(member.Name);
+        }
+
+        if (rootGate.TypePolicy.Aliases.TryGetValue(name, out IReadOnlyList<string>? aliased))
+        {
+            paths.AddRange(aliased);
+        }
+
+        return paths.TrueForAll(path =>
+            CacheReflection.GetFieldType(rootType, path) is { } type
+            && (type.IsValueType || CacheReflection.IsSimpleType(type))
+            && rootGate.DeniesEverything(path));
+    }
+
+    /// <summary>
+    /// Adds the root's forced predicates above the caller's group, marked as the root's own.
+    /// </summary>
+    private static ConditionGroup? InjectIntoRoot<T>(ConditionGroup? callers, Gate rootGate)
+        where T : class
+    {
+        ConditionGroup? whole = Inject<T>(callers, rootGate);
+
+        if (whole is not null && !ReferenceEquals(whole, callers))
+        {
+            Mark(whole);
+        }
+
+        return whole;
+
+        void Mark(ConditionGroup group)
+        {
+            group.Conditions = group.Conditions.ConvertAll(condition => (Condition)new RootCondition(condition));
+
+            foreach (ConditionGroup sub in group.SubConditionGroups)
+            {
+                if (!ReferenceEquals(sub, callers))
+                {
+                    Mark(sub);
+                }
+            }
+        }
+    }
+
     private static ConditionGroup? InjectForType(Type entityType, ConditionGroup? callers, Gate gate)
     {
         if (gate.TypePolicy.Forced.Count == 0)
@@ -1890,7 +1995,7 @@ internal static partial class FilterSanitizer
 
         // Conjunctive conditions on <alias>.<Field> in the outer WHERE clause also narrow the joined rows.
         Dictionary<string, List<Operator>> outerBinding = new(StringComparer.OrdinalIgnoreCase);
-        CollectBinding(mainGroup, ancestorsBind: true, outerBinding);
+        CollectBinding(mainGroup, ancestorsBind: true, outerBinding, skipRoots: true);
         string prefix = entry.Alias + ".";
 
         foreach (KeyValuePair<string, List<Operator>> kvp in outerBinding)

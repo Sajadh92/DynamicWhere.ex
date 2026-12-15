@@ -2318,8 +2318,12 @@ internal static partial class FilterSanitizer
     /// <param name="group">The group being walked.</param>
     /// <param name="ancestorsBind">False once any ancestor group has been found to disjoin.</param>
     /// <param name="binding">The accumulator.</param>
+    /// <param name="skipRoots">True to leave out what the policy wrote against the root of a joined query.</param>
     private static void CollectBinding(
-        ConditionGroup? group, bool ancestorsBind, Dictionary<string, List<Operator>> binding)
+        ConditionGroup? group,
+        bool ancestorsBind,
+        Dictionary<string, List<Operator>> binding,
+        bool skipRoots = false)
     {
         if (group is null)
         {
@@ -2332,7 +2336,7 @@ internal static partial class FilterSanitizer
         {
             foreach (Condition condition in group.Conditions)
             {
-                if (string.IsNullOrWhiteSpace(condition.Field))
+                if (string.IsNullOrWhiteSpace(condition.Field) || (skipRoots && condition is RootCondition))
                 {
                     continue;
                 }
@@ -2351,7 +2355,7 @@ internal static partial class FilterSanitizer
         {
             foreach (ConditionGroup sub in group.SubConditionGroups)
             {
-                CollectBinding(sub, binds, binding);
+                CollectBinding(sub, binds, binding, skipRoots);
             }
         }
     }
@@ -4076,6 +4080,35 @@ internal static partial class FilterSanitizer
             };
         }
 
+        /// <summary>
+        /// Refuses the joins the caller wrote, when the type queried declares it takes none.
+        /// </summary>
+        /// <remarks>
+        /// Raised in both tiers, since dropping a join widens the result, and before any name in one is read. A
+        /// dry run records the decision and leaves the joins as the caller wrote them.
+        /// </remarks>
+        internal void CheckJoinsTaken()
+        {
+            if (!JoinsRefusal.Declared(_entityType))
+            {
+                return;
+            }
+
+            _trace.Add(new PolicyDecision(
+                WholeClause, PolicyFeature.Join, PolicyAction.Denied, JoinsRefusal.Origin));
+
+            if (IsDryRun)
+            {
+                return;
+            }
+
+            throw new PolicyException(
+                PolicyErrorCode.JoinsRefused, WholeClause, PolicyFeature.Join, _options.Tier)
+            {
+                SourceOrigin = JoinsRefusal.Origin
+            };
+        }
+
         /// <summary>Refuses a query composing more dynamic joins than the budget allows.</summary>
         internal void CheckJoinCount(int count)
         {
@@ -4773,6 +4806,14 @@ internal static partial class FilterSanitizer
                 or PolicyErrorCode.FieldDeniedForAggregate
                 or PolicyErrorCode.FieldDeniedForSegment
                 or PolicyErrorCode.FieldDeniedForJoin;
+
+        /// <summary>True when the caller may use a field in no clause at all, as they may not an unknown name.</summary>
+        internal bool DeniesEverything(string fieldPath)
+        {
+            FieldPolicy policy = PolicyFor(fieldPath, PolicyFeature.None);
+
+            return DeniedEverything.Keys.All(feature => !policy.Allows(feature));
+        }
 
         /// <summary>Every feature denied, which is how an unknown name is gated under the strict tier.</summary>
         private static readonly IReadOnlyDictionary<PolicyFeature, PolicyEffect> DeniedEverything =

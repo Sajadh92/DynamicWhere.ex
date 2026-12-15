@@ -402,6 +402,9 @@ internal static class Validator
         var normalizedFields = new List<string>();
         var normalizedFieldsSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        // The columns the fields become, their dots removed. CategoryName and Category.Name are one column.
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         for (int i = 0; i < groupBy.Fields.Count; i++)
         {
             var field = groupBy.Fields[i];
@@ -416,7 +419,7 @@ internal static class Validator
             var normalizedField = field.Validate<T>();
 
             // Check for duplicate fields (case-insensitive)
-            if (!normalizedFieldsSet.Add(normalizedField))
+            if (!normalizedFieldsSet.Add(normalizedField) || !columns.Add(normalizedField.Replace(".", string.Empty)))
             {
                 throw new LogicException(ErrorCode.GroupByFieldsMustBeUnique);
             }
@@ -452,8 +455,8 @@ internal static class Validator
                 // Validate the aggregation using the existing validation method
                 aggregate.Validate<T>();
 
-                // Check if the aggregation alias is in the GroupBy fields list
-                if (normalizedFieldsSet.Contains(aggregate.Alias!))
+                // Check if the aggregation alias is in the GroupBy fields list, or is the column one of them becomes
+                if (normalizedFieldsSet.Contains(aggregate.Alias!) || columns.Contains(aggregate.Alias!))
                 {
                     throw new LogicException(ErrorCode.AggregationAliasCannotBeGroupByField(aggregate.Alias!));
                 }

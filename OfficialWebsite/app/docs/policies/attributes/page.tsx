@@ -42,6 +42,10 @@ export default function Page() {
             <td><code>[DwEntity(RefuseSelects = true)]</code></td>
             <td>A guarded query that sends a non-empty <code>Selects</code> is refused with <code>SelectsRefused</code> (3.5.0). Unguarded calls ignore it, so pair it with <code>RequirePolicy</code>. See <Link href="/docs/policies/attributes#refuse-selects">Refusing a caller&apos;s projection</Link>.</td>
           </tr>
+          <tr>
+            <td><code>[DwEntity(RefuseJoins = true)]</code></td>
+            <td>No guarded query joins the type, as the root (<code>JoinsRefused</code>) or as a target (<code>JoinTargetDenied</code>) (3.6.0). Unguarded calls ignore it, so pair it with <code>RequirePolicy</code>. See <Link href="/docs/policies/attributes#refuse-joins">Refusing joins</Link>.</td>
+          </tr>
         </tbody>
       </table>
       <Callout tone="warn" title="RequirePolicy is the one that catches a forgotten guard">
@@ -279,7 +283,8 @@ DwPolicy.Configure(new DwPolicyOptions { DefaultOrderAsTiebreak = true });
         <code>[DwEntity]</code> allows one per type, and .NET attribute inheritance
         hands a derived type its own when it declares one. The base type&apos;s{" "}
         <code>DefaultOrder</code>, <code>DefaultOrderAsTiebreak</code>,{" "}
-        <code>RequirePolicy</code> and <code>RefuseSelects</code> are then gone, not merged: a subclass declaring{" "}
+        <code>RequirePolicy</code>, <code>RefuseSelects</code> and{" "}
+        <code>RefuseJoins</code> are then gone, not merged: a subclass declaring{" "}
         <code>[DwEntity(DefaultOrder = &quot;Id&quot;)]</code> no longer requires a
         policy, and one declaring <code>[DwEntity(RequirePolicy = true)]</code>{" "}
         takes projections again. Repeat every setting on the derived type.
@@ -389,6 +394,62 @@ await rows.ApplyPolicy(caller).ToListAsync(new Filter());`}</Code>
         <Link href="/docs/policies/configuration#validate">Startup validation</Link>{" "}
         warns when the flag stands alone, declared or inherited.
       </Callout>
+
+      <h2 id="refuse-joins">Refusing joins</h2>
+      <p>
+        New in <strong>3.6.0</strong>. <code>RefuseJoins</code> is for a type no
+        caller may combine with another through{" "}
+        <Link href="/docs/classes/join-by">a dynamic join</Link>, whatever its
+        fields allow.
+      </p>
+      <Code lang="csharp">{`[DwEntity(RequirePolicy = true, RefuseJoins = true)]
+public class Payslip
+{
+    public int Id { get; set; }
+    public string? Month { get; set; }
+}`}</Code>
+      <ul>
+        <li>
+          <strong>On either side.</strong> A guarded query on the type that sends{" "}
+          <code>Joins</code> is refused with <code>JoinsRefused</code> (26), once it
+          has passed the caps and before any name in a join is read. A guarded query
+          on another type that names it as a <code>Target</code> is refused with{" "}
+          <code>JoinTargetDenied</code> (25). Both tiers refuse, because dropping a
+          join widens the result.
+        </li>
+        <li>
+          <strong><code>Strict</code> hides it.</strong> A closed target is refused
+          there exactly as one the host never listed, so a caller does not learn it
+          is there. The trace and the audit name it.
+        </li>
+        <li>
+          <strong>The type is still read on its own.</strong> A null or empty{" "}
+          <code>Joins</code> is never refused. A dry run records the decision and
+          runs the join.
+        </li>
+        <li>
+          <strong>What it does not cover.</strong> The type read is the one a source
+          hands back, so a projection into another type is that type&apos;s to
+          declare. A navigation to the type is not a join.
+        </li>
+        <li>
+          <strong>It closes the type for everybody.</strong> To close it for some
+          callers, or to leave a few keys open,{" "}
+          <Link href="/docs/classes/join-by#policy">store a rule</Link> denying{" "}
+          <code>Join</code> on <code>&quot;*&quot;</code> instead.
+        </li>
+        <li>
+          <strong>The schema says it.</strong> <code>refusesJoins</code> in{" "}
+          <Link href="/docs/policies/admin#schema"><code>POST /schema</code></Link> is
+          true, and <code>canJoin</code> is false for every field.
+        </li>
+      </ul>
+      <p>
+        An unguarded query never reads the flag, so pair it with{" "}
+        <code>RequirePolicy</code>.{" "}
+        <Link href="/docs/policies/configuration#validate">Startup validation</Link>{" "}
+        warns when it stands alone.
+      </p>
 
       <h2 id="access">Access control</h2>
       <table>

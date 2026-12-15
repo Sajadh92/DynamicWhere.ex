@@ -80,7 +80,7 @@ export default function Page() {
       </p>
       <Code lang="json">{`{
   "entity": "employee",
-  "roots": ["Manager"], "depth": 2, "maxDepth": 4, "truncated": false, "refusesSelects": false,
+  "roots": ["Manager"], "depth": 2, "maxDepth": 4, "truncated": false, "refusesSelects": false, "refusesJoins": false,
   "fields": [ { "path": "Manager.FirstName", "parent": "Manager", ... } ],
   "nodes":  [ { "path": "Manager.Address", "parent": "Manager", "entity": "address",
                 "depth": 3, "expanded": false, "remainingDepth": 0 } ]
@@ -132,7 +132,9 @@ export default function Page() {
         <code>paths</code> the request roots it at. Each field&apos;s{" "}
         <code>canSelect</code> keeps meaning whether its value comes back, so a
         front end offers no column picker for such an entity rather than hiding
-        its columns.
+        its columns. <code>refusesJoins</code> (3.6.0) is true when it declares{" "}
+        <Link href="/docs/policies/attributes#refuse-joins"><code>[DwEntity(RefuseJoins = true)]</code></Link>,
+        and each field&apos;s <code>canJoin</code> is then false.
       </p>
 
       <h2 id="explain">Explain</h2>

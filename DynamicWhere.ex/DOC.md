@@ -1,6 +1,6 @@
 ﻿# DynamicWhere.ex
 
-**Version:** 3.5.0 &nbsp;|&nbsp; **Target Framework:** .NET 6+ &nbsp;|&nbsp; **License:** MIT (Free Forever)
+**Version:** 3.6.0 &nbsp;|&nbsp; **Target Framework:** .NET 6+ &nbsp;|&nbsp; **License:** MIT (Free Forever)
 
 > A powerful and versatile library for dynamically creating complex filter, sort, paginate, group, aggregate, and set-operation expressions in Entity Framework Core applications — all driven by simple JSON objects from any front-end or API consumer.
 
@@ -31,7 +31,7 @@
 ## Installation
 
 ```bash
-dotnet add package DynamicWhere.ex --version 3.5.0
+dotnet add package DynamicWhere.ex --version 3.6.0
 ```
 
 **Dependencies:**
@@ -897,7 +897,22 @@ FilterResult<dynamic> page = await db.Payments
 }
 ```
 
+**What comes back, and how many rows**
+
+- **No `Selects`.** Each row carries the root's own columns and any navigation the query includes by name (or automatically), and each joined source under its alias. A navigation the query does not include is not loaded, as it is not without the join, and one it includes with a filter of its own (`Include(o => o.Lines.Where(...))`) is left out.
+- **A join matching several rows repeats the root.** Payments joined to their lines return a payment once per line: `TotalCount` counts joined rows, a typed `FilterResult<T>` holds the same entity several times, and in a `Summary` a `Sumation`, `Average` or `Count` over a root field counts it once per match. Aggregate the side that has many, or join the side that has one.
+- **Two to eight columns make a composite key.** More is refused with `JoinMustHasAtMost[8]OnConditions`. An empty key matches nothing. Where both columns may be empty, text, number, Guid, boolean and enum columns still compile to plain equality, which a database can hash; a date column compiles to EF Core's null-aware comparison, which it cannot, so give such a join another key column or make one side required.
+- **`IgnoreQueryFilters()` goes on every joined query or on none.** EF Core applies it to the whole statement, so one source asking for it would lift the tenant or soft-delete filter of all the others. A request joining a mix is refused with `JoinSource[<target>]QueryFiltersMismatch`.
+- **`Segment` takes no joins.**
+
 Under `ApplyPolicy`, `DwCaps.MaxJoins` (default `5`) bounds the number of joins per request, `[DwEntity(RequirePolicy = true)]`, `AsNoTracking()`, `[DwForceWhere]` (applied directly to each joined `IQueryable` prior to joining so `Left Join` never leaks cross-tenant row existence), `[DwRequireWhere]`, `[DwNoJoin]` (`PolicyFeature.Join`), `[DwMask]` / `[DwGeneralize]`, `[DwAlias]`, `[DwAudit]`, and `MinGroupSize` apply independently to every joined entity according to its CLR type.
+
+**What a guarded join adds**
+
+- **A join key needs more than `Join`.** The join keeps rows where both sides are equal, which is a filter, and the other side's column then holds the same value. So a field is a key only when the caller may join on it, filter it with `Equal`, and select it unchanged: `[DwNoJoin]`, `[DwNoWhere]`, `[DwNoSelect]`, `[DwOperators]` without `Equal`, any transform, or a rule saying the same refuses it with `FieldDeniedForJoin`, on either side and in both tiers. `PolicySchemaField.CanJoin` (`canJoin` in `POST /schema`) reports the result of all of them.
+- **A key has to tell one side apart.** Joining on a column with few values pairs every row with every other that shares it, and three such joins of a five-thousand-row table are more rows than a database can count. A join whose key repeats on both sides of the rows joined so far is refused with `CapExceeded`, unless `DwCaps.AllowManyToManyJoins` is on. One-to-many, many-to-one and one-to-many-to-many chains run; two separate one-to-many joins from the same root do not. A key is a primary key, an alternate key or a unique index in the EF Core model, followed through a projection that copies it. A row type with no such key, and rows in memory, declare one with `[Key]` or a member named `Id` or `<Type>Id`; rows built from a `GroupBy` or a `Join` need `[Key]`.
+- **`MinGroupSize` counts records, not rows.** A person joined to their twelve shifts is twelve rows and one person. The floor is measured over the distinct records of the root, and of every joined source one of whose fields is aggregated, each against its own floor. A composite key is counted column by column, which can only count fewer.
+- **`DefaultOrderAsTiebreak` covers the repeats.** Where a join repeats the root, the key of the source that repeats it follows the root's default order, so a page stays total.
 
 ---
 
@@ -1675,7 +1690,7 @@ This works at any depth, and paths may continue through reference navigations af
 
 *New in 3.0. Entirely opt-in: a project with no policy attributes and no `DwPolicy.Configure` call behaves exactly as 2.1.5.*
 
-The library accepts a `Filter` from any caller. Policies decide **who is asking and what they may see** — per field, across all six query features.
+The library accepts a `Filter` from any caller. Policies decide **who is asking and what they may see** — per field, across all seven query features.
 
 ### The shape
 
@@ -2249,7 +2264,8 @@ The floor appends its own `Count` aggregate under the reserved alias `__dwGroupS
 | `MaxConditionValues` | 1000 | Values in any one condition. An `In` or `NotIn` is one comparison per value, so one condition could build a predicate of any size while spending one condition and one field. The condition carrying the most values is compared: a filter's conditions, a summary's conditions and its `Having`, every set of a segment. New in 3.1.0; see breaking point 19 |
 | `MaxAggregates` | 50 | `AggregateBy` entries in one summary, through the summary terminals and the composable `Group` and `Summary`. The count the group-size floor adds for itself is not counted. New in 3.1.0; see breaking point 19 |
 | `MaxOrderFields` | 10 | Order fields in one query |
-| `MaxJoins` | 5 | Dynamic `JoinBy` entries in one `Filter` or `Summary` |
+| `MaxJoins` | 5 | Dynamic `JoinBy` entries in one `Filter` or `Summary` (3.6.0) |
+| `AllowManyToManyJoins` | `false` | Whether a join may run on a key that repeats on both sides, which multiplies the rows (3.6.0). See [Dynamic Joins](#dynamic-joins-joinsources-overloads) |
 | `MaxNavigationDepth` | 4 | How deep a field path may reach. Also the depth the attribute walk reads to: raised above 4, a request can name a path no fragment of that walk reached, and the member at the end of it is read for its own attributes (3.3.0) |
 | `MaxQueryCost` | 1000 | Budget consumed by `[DwCost]` weights |
 | `DefaultFieldCost` | 1 | Charged for an unweighted field, and since 3.1.0 for an aggregate with no field, such as a `Count` |
@@ -2257,7 +2273,7 @@ The floor appends its own `Count` aggregate under the reserved alias `__dwGroupS
 | `SchemaDepth` | 2 | Levels a schema request walks when it names no depth |
 | `SchemaCycleLimit` | 2 | Times one type may appear on one path |
 | `MaxSchemaFields` | 2000 | Fields one schema response may carry before it truncates |
-| `MinGroupSize` | 5 | k-anonymity group floor. Set 1 to switch it off |
+| `MinGroupSize` | 5 | k-anonymity group floor. Set 1 to switch it off. Over a join it counts distinct records, not the rows that repeat them (3.6.0) |
 
 An unguarded call is held to none of these caps. The structural caps — `MaxPageSize`, `MaxConditions`, `MaxConditionDepth`, `MaxConditionSets`, `MaxConditionValues`, `MaxAggregates`, `MaxOrderFields`, `MaxJoins` and `MaxNavigationDepth` — refuse in both tiers with `CapExceeded`, and `SourceOrigin` names the cap and what the request had: `"MaxConditionDepth cap (10), request had 11"`. Under `Strict` the refusal's `FieldPath` is `"*"` for all of them. All but `MaxNavigationDepth` only count, and are checked before any field name is resolved, so an oversized request is refused before its names are looked at, a name that does not exist included; `MaxNavigationDepth` needs a resolved path and runs after them.
 
@@ -2672,8 +2688,11 @@ All validation errors throw `LogicException` (inherits `Exception`) with one of 
 | `JoinFieldMustBeComparable` | `JoinConditionFieldMustBeComparableType` | Join `On` path resolves to a non-comparable complex class |
 | `IncompatibleJoinKeyTypes(l, lt, r, rt)` | `JoinKeyTypes[{l}:{lt}]And[{r}:{rt}]AreIncompatible` | Left and right join key types cannot be unified |
 | `TypedSelectCannotProjectJoinedField(f)` | `TypedSelectField[{f}]CannotReferenceJoinedAlias` | Typed `ToList<T>` / `Filter<T>` `Selects` names a joined alias path |
-| `JoinSourceMustBeClassType(target)` | `JoinTarget[{target}]MustBeReferenceEntityType` | `joinSources[target]` element type is a primitive, value type, or `string` |
-| `JoinProviderMismatch(target)` | `JoinTarget[{target}]QueryProviderDoesNotMatchRootQuery` | Mixing an EF Core root query with an in-memory `EnumerableQuery` join source (or vice versa) |
+| `JoinSourceMustBeClassType(target)` | `JoinSource[{target}]ElementTypeMustBeReferenceType` | `joinSources[target]` element type is a primitive, value type, or `string` |
+| `JoinProviderMismatch(target)` | `JoinSource[{target}]QueryProviderMismatch` | Mixing an EF Core root query with an in-memory `EnumerableQuery` join source (or vice versa) |
+| `JoinQueryFiltersMismatch(target)` | `JoinSource[{target}]QueryFiltersMismatch` | Some of the joined queries call `IgnoreQueryFilters()` and some do not; EF Core would apply it to all of them |
+| `InvalidJoinType` | `JoinMustHasValidType` | Join `Type` is a number naming neither `Inner` nor `Left` |
+| `JoinHasTooManyConditions(most)` | `JoinMustHasAtMost[8]OnConditions` | Join with more than eight `On` conditions |
 | — | `Unsupported combination of DataType '{type}' and Operator '{op}'.` | A `DataType` and `Operator` pair the predicate builder does not support, such as `Guid` with `GreaterThan`. Raised when the predicate is built, after the value checks have passed |
 
 ---
@@ -2901,6 +2920,11 @@ These are numbered as this document numbers them. The website's [breaking-change
     *New in 3.5.0, opt-in.* A caller sorting by a field many rows share leaves the order of the tied rows to the database, so paging can show one row on two pages and another on none. `[DwEntity(DefaultOrderAsTiebreak = true)]` on one type, or `DwPolicyOptions.DefaultOrderAsTiebreak` for every type that declares a `DefaultOrder`, appends the default's fields the caller did not name after the caller's last `Sort`, in their declared direction, less any this caller may not order by. It applies wherever a guarded query takes a caller's orders, the composable `Order` included, and is skipped where the default cannot be applied to the rows: a projection hiding a field the default names, or one composed on the handle. A caller whose orders were all dropped under `Convenience` gets the whole default. The order is total only when the default ends with a unique field. The option freezes with the posture, binds from `DefaultOrderAsTiebreak`, and is compared by `DwPolicy.Configure`. See [The default as a tiebreak](#the-default-as-a-tiebreak).
 
     **Who is affected:** nobody who does not opt in. Without either switch a caller who sends orders gets exactly those, as in 3.4.0.
+
+52. **A Request Can Carry Joins, and `Join` Is a Seventh Feature**
+    *New in 3.6.0.* `Filter.Joins` and `Summary.Joins` join sources the host passes as `joinSources`; see [Dynamic Joins](#dynamic-joins-joinsources-overloads). A request without them runs exactly as in 3.5.0. `PolicyFeature` gains `Join` (64) and `PolicyFeature.All` becomes 127; `PolicyErrorCode` gains `FieldDeniedForJoin` (24) and `JoinTargetDenied` (25), appended, so every existing number is unchanged; `PolicySchemaField` gains `CanJoin`, and an explanation lists seven features.
+
+    **Who is affected:** an enum value is built into the code that names it, so an assembly compiled against 3.5.0 that writes `[DwDeny(PolicyFeature.All)]`, or builds a rule from `PolicyFeature.All`, still means the first six until it is recompiled. `[DwDenied]` and a rule stored as `All` cover the seventh at once. A rule stored as the six names stays those six, and no longer reads back as `All`. A client that sends `joins` to an endpoint whose method takes no `joinSources` is refused with `JoinSourcesRequiredWhenJoinsAreSpecified`, where the unknown property used to be ignored. Code that switches over `PolicyErrorCode` or asserts six features in an explanation meets a new member.
 
 ---
 

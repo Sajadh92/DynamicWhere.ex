@@ -201,7 +201,10 @@ internal static class RequestShape
         }
     }
 
-    /// <summary>Refuses a join list holding a null join or a join whose <c>On</c> list holds a null entry.</summary>
+    /// <summary>
+    /// Refuses a join list holding a null join, a join of no known type, or a join whose <c>On</c> list holds a
+    /// null entry.
+    /// </summary>
     /// <param name="joins">The joins list, which may be null.</param>
     /// <exception cref="LogicException">Thrown when the list or any <c>On</c> list holds a null entry.</exception>
     internal static void Refuse(List<JoinBy>? joins)
@@ -216,6 +219,12 @@ internal static class RequestShape
             if (join is null)
             {
                 throw new LogicException(ErrorCode.NullEntry(nameof(Filter.Joins)));
+            }
+
+            // A number naming no member binds from JSON without complaint, and would otherwise run as Inner.
+            if (!Enum.IsDefined(join.Type))
+            {
+                throw new LogicException(ErrorCode.InvalidJoinType);
             }
 
             if (join.On is not null)

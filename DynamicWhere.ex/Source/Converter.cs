@@ -269,8 +269,9 @@ internal static class Converter
     /// for nested collection traversals.</param>
     /// <param name="nullPropagateReferences">When true, wraps nested reference-type leaf properties in <c>np(...)</c> for in-memory null safety.</param>
     /// <param name="useCastForNullableValues">
-    /// When true, lifts non-nullable value-type leaves to <see cref="Nullable{T}"/> via <c>cast(expr, ...)</c> instead of <c>np(expr)</c>
-    /// so EF Core does not materialize intermediate keyless/projected DTO objects to evaluate <c>dto != null</c>.
+    /// When true, lifts non-nullable value-type leaves to <see cref="Nullable{T}"/> with <c>(true ? expr : null)</c> instead of <c>np(expr)</c>.
+    /// Over a joined row <c>np</c> also asks whether the row itself is null, which EF Core can only answer by reading every
+    /// column of every joined source.
     /// </param>
     internal static string BuildDynamicSelectStringCore(
         List<(string fullPath, string remaining)> fields,
@@ -383,7 +384,8 @@ internal static class Converter
                 string? nestedPrefix = lambdaPrefix != null ? $"{lambdaPrefix}.{segment}" : null;
 
                 string nested = BuildDynamicSelectStringCore(
-                    subFields, segmentType, isRoot: false, lambdaPrefix: nestedPrefix, lambdaDepth: lambdaDepth, nullPropagateReferences: nullPropagateReferences);
+                    subFields, segmentType, isRoot: false, lambdaPrefix: nestedPrefix, lambdaDepth: lambdaDepth,
+                    nullPropagateReferences: nullPropagateReferences, useCastForNullableValues: useCastForNullableValues);
 
                 parts.Add($"new({nested}) as {segment}");
             }

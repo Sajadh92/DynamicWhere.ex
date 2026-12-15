@@ -1074,7 +1074,16 @@ public sealed class JoinWebApiTests : IAsyncLifetime
     [Fact]
     public async Task Guarded_summary_enforces_joined_MinGroupSize_strips_internal_floor_column_and_refuses_AmbiguousGroupKey()
     {
-        // 1. Grouping Tenant 1 by upload.upload_file on Inner Join: Tenant 1 has 2 payments on Upload 10 (>= MinGroupSize 2) -> 200 OK
+        // 1. Grouping Tenant 1 by upload.upload_file on Inner Join. The floor counts uploads, whose fee is what is summed, and not
+        // the payments that repeat them, so a second upload of the same name is what makes two (>= MinGroupSize 2) -> 200 OK
+        using (IServiceScope scope = _host.Services.CreateScope())
+        {
+            WebJoinDbContext db = scope.ServiceProvider.GetRequiredService<WebJoinDbContext>();
+            db.GuardedUploads.Add(new WebGuardedUpload { Id = 12, TenantId = 1, FileName = "tenant1_payroll.csv", Fee = 24 });
+            db.Payments.Add(new WebPayment { Id = 100, ReferenceNumber = "PAY-100", Status = "Settled", NetAmount = 10m, UploadId = 12 });
+            await db.SaveChangesAsync();
+        }
+
         const string passingSummary = """
         {
           "joins": [
@@ -1355,12 +1364,15 @@ public sealed class JoinWebApiTests : IAsyncLifetime
         IConfigurationRoot config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["Policies:Caps:MaxJoins"] = "9"
+                ["Policies:Caps:MaxJoins"] = "9",
+                ["Policies:Caps:AllowManyToManyJoins"] = "true"
             })
             .Build();
 
         var boundOpts = new DwPolicyOptions();
         boundOpts.Bind(config.GetSection("Policies"));
         Assert.Equal(9, boundOpts.Caps.MaxJoins);
+        Assert.True(boundOpts.Caps.AllowManyToManyJoins);
+        Assert.False(new DwPolicyOptions().Caps.AllowManyToManyJoins);
     }
 }

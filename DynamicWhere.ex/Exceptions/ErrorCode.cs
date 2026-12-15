@@ -238,6 +238,11 @@ internal static class ErrorCode
     public static string InvalidJoinAlias => "JoinMustHasValidAlias";
 
     /// <summary>
+    /// Indicates that a join names a type that is neither <c>Inner</c> nor <c>Left</c>.
+    /// </summary>
+    public static string InvalidJoinType => "JoinMustHasValidType";
+
+    /// <summary>
     /// Indicates that join aliases must be unique within a request.
     /// </summary>
     public static string DuplicateJoinAlias(string alias) => $"JoinAlias[{alias}]MustBeUnique";
@@ -266,6 +271,11 @@ internal static class ErrorCode
     /// Indicates that a join must contain at least one ON key-equality condition.
     /// </summary>
     public static string JoinMustHaveConditions => "JoinMustHasAtLeastOneOnCondition";
+
+    /// <summary>
+    /// Indicates that a join names more ON key-equality conditions than one key can hold.
+    /// </summary>
+    public static string JoinHasTooManyConditions(int most) => $"JoinMustHasAtMost[{most}]OnConditions";
 
     /// <summary>
     /// Indicates that a join condition field path cannot traverse a collection navigation.
@@ -300,4 +310,11 @@ internal static class ErrorCode
     /// </summary>
     public static string JoinProviderMismatch(string target) =>
         $"JoinSource[{target}]QueryProviderMismatch";
+
+    /// <summary>
+    /// Indicates that only some of the joined queries ignore the model's query filters, which EF Core would
+    /// then ignore on all of them.
+    /// </summary>
+    public static string JoinQueryFiltersMismatch(string target) =>
+        $"JoinSource[{target}]QueryFiltersMismatch";
 }

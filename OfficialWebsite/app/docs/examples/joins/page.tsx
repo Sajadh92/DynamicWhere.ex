@@ -27,7 +27,9 @@ export default function Page() {
       <p>
         The caller can only join against sources you explicitly pass in{" "}
         <code>IReadOnlyDictionary&lt;string, IQueryable&gt;</code>. Any EF Core Global Query Filters
-        or pre-applied <code>.Where(...)</code> scopes on each <code>IQueryable</code> remain intact:
+        or pre-applied <code>.Where(...)</code> scopes on each <code>IQueryable</code> remain intact, as
+        long as no joined query calls <code>IgnoreQueryFilters()</code>: EF Core applies it to the whole
+        statement, so a request joining a mix is refused.
       </p>
       <Code lang="csharp">{`app.MapPost("/payments/search", async (Filter filter, AppDbContext db, CancellationToken ct) =>
 {
@@ -196,6 +198,12 @@ export default function Page() {
   ]
 }`}</Code>
 
+      <Callout tone="warn" title="Do not sum the root across a join that repeats it">
+        Each payment above has one upload, so <code>NetAmount</code> is added once. Join the payments
+        to a table holding several rows for each and it is added once per row. Put the side with many
+        rows at the root, or aggregate its own column.
+      </Callout>
+
       <h2 id="guarded-policy-join">5. Multi-entity guarded joins (`ApplyPolicy`)</h2>
       <p>
         Pass <code>joinSources</code> to <code>PolicyQueryable&lt;T&gt;</code> and every joined
@@ -215,6 +223,11 @@ export default function Page() {
 FilterResult<dynamic> guarded = await db.Payments
     .ApplyPolicy(caller)
     .ToListAsyncDynamic(filter, joinSources, ct);`}</Code>
+      <p>
+        A guarded join key has to be one the caller may filter and read, and has to tell one side of
+        the join apart. See{" "}
+        <Link href="/docs/classes/join-by#policy">Joins under a policy</Link>.
+      </p>
 
       <h2 id="see-also">See also</h2>
       <ul>

@@ -4,7 +4,7 @@
 > opt-in field-level policy layer that decides what each caller may filter, sort, select, group,
 > aggregate and see, and a reflection cache that needs no setup.
 >
-> Version 3.5.0 · targets net6.0 · runs on .NET 6, 7, 8, 9, 10 · EF Core 6+ · MIT
+> Version 3.6.0 · targets net6.0 · runs on .NET 6, 7, 8, 9, 10 · EF Core 6+ · MIT
 > Docs: https://doc.dynamicwhere.com · Source: https://github.com/Sajadh92/DynamicWhere.ex
 
 This file is the whole library in one pass: every public type and member of the four packages, the
@@ -14,7 +14,7 @@ library. No other page is needed; where another page disagrees with this file, t
 Where a name is not in this file, it does not exist — do not invent members.
 
 ```
-dotnet add package DynamicWhere.ex --version 3.5.0
+dotnet add package DynamicWhere.ex --version 3.6.0
 dotnet add package DynamicWhere.ex.Policies.Redis                 # optional, same version as the core
 dotnet add package DynamicWhere.ex.Policies.EntityFrameworkCore   # optional, same version as the core
 dotnet add package DynamicWhere.ex.Policies.AspNetCore            # optional, same version as the core
@@ -202,7 +202,7 @@ JoinBy          Sort                int                   0           order in J
                 Type                JoinType              Inner       Inner=0 or Left=1
                 Target              string?               null        key in joinSources dictionary (case-insensitive when unambiguous)
                 Alias               string?               null        valid non-reserved C# identifier; unique and not a root member/alias
-                On                  List<JoinCondition>   []          >= 1 equality key pairs combined with AND
+                On                  List<JoinCondition>   []          1 to 8 equality key pairs combined with AND
 JoinCondition   LeftField           string?               null        scalar path on TRoot or an earlier join alias (<alias>.<Path>)
                 RightField          string?               null        scalar path on target entity (never prefixed with target's own alias)
 ```
@@ -211,7 +211,9 @@ JoinCondition   LeftField           string?               null        scalar pat
 Complex — DynamicWhere.ex.Classes.Complex
 Filter          Joins               List<JoinBy>?         null        null/[] = single-entity fast path; requires joinSources overload when non-empty
                 ConditionGroup      ConditionGroup?       null        null = no where
-                Selects             List<string>?         null        null = whole entities; [] throws MustHasFields; typed Filter<T>/ToList<T> allows root fields only
+                Selects             List<string>?         null        null = whole entities (with Joins: the root's own columns and included
+                                                                      navigations, and each alias whole); [] throws MustHasFields; typed
+                                                                      Filter<T>/ToList<T> allows root fields only
                 Orders              List<OrderBy>?        null        [] = no ordering; guarded: T's DefaultOrder (section 13)
                 Page                PageBy?               null        null = every row
 Segment         ConditionSets       List<ConditionSet>    []          [] = runs as ToListAsync(new Filter { Selects, Orders, Page })
@@ -1078,7 +1080,7 @@ then exactly as ToListAsync(Filter): Order(Orders) -> Page(Page) -> Select(Selec
   ordering by a reference navigation throws; `getQueryString` returns the "does not support generation of query
   strings" text.
 
-### Dynamic JOIN overloads (`joinSources`)
+### Dynamic JOIN overloads (`joinSources`, 3.6.0)
 
 Every `Filter` and `Summary` composable and terminal on `IQueryable<T>` (and its mirror on `PolicyQueryable<T>`) plus
 the three `IEnumerable<T>` terminals has overloads taking `IReadOnlyDictionary<string, IQueryable> joinSources`:
@@ -1093,14 +1095,46 @@ the three `IEnumerable<T>` terminals has overloads taking `IReadOnlyDictionary<s
 - `ToListAsync<T>(Summary, joinSources, bool getQueryString = false)` / `(Summary, joinSources, CancellationToken)` / `(Summary, joinSources, bool, CancellationToken)` -> `Task<SummaryResult>`
 
 Rules & translation:
-- When `Joins` is `null` or empty, the query takes the zero-overhead single-entity fast path.
+- When `Joins` is `null` or empty, the query is the one the overload without `joinSources` runs.
 - Calling a non-`joinSources` overload with non-empty `Joins` throws `JoinSourcesRequiredWhenJoinsAreSpecified`.
 - `Inner` compiles to `Queryable.Join`; `Left` compiles to `Queryable.GroupJoin` + `SelectMany(g => g.DefaultIfEmpty())`.
-- Keys automatically lift `T` <-> `Nullable<T>` and widen integral numeric types (`byte`/`short`/`int`/`long`).
-- Composite `On` keys (`On.Count > 1`) exclude null nullable right-hand inner keys before joining so SQL `NULL != NULL` holds on both `Inner` and `Left` joins.
+- Keys automatically lift `T` <-> `Nullable<T>` and widen numeric types (`byte`/`short`/`int`/`long`, and to `decimal` or
+  `double`). `decimal` with `float` or `double`, and any other two types, are refused as incompatible.
+- An empty key matches nothing, on `Inner` and `Left` joins alike. A composite key (2 to 8 columns) first leaves out the
+  target rows whose key is empty.
+  - Where both columns may be null, EF Core compares with `a = b OR (a IS NULL AND b IS NULL)`, which no database can
+    hash. Text, number, Guid, boolean and enum columns are coalesced on the target side, so the SQL is
+    `a = COALESCE(b, '')` and can be. A date or a value object is not: give such a join another key column, or make the
+    column required on one side. A column the model requires is compared as it is.
+- With `Selects` null, a row carries the root's columns and the navigations the query includes by name or automatically,
+  as the same query without the join would. No navigation is loaded because of the join, and one included through an
+  operator (`Include(o => o.Lines.Where(...))`) is left out, since projecting it would return what the filter left out.
+- A join matching several rows repeats the root row. `TotalCount` and paging count joined rows, a typed `FilterResult<T>`
+  holds the same entity several times, and `Sumation`, `Average` and `Count` over a root field count it once per match.
+- `IgnoreQueryFilters()` must be on every query joined, the root included, or on none: EF Core applies it to the whole
+  statement. A mix throws `JoinSource[<target>]QueryFiltersMismatch`. Only the sources a request names are compared.
+- Every joined query must come from one `DbContext` instance, or all from memory.
+- A `Segment` takes no joins.
 - On dynamic `FilterResult<dynamic>`, joined selections (`"upload.FileName"`, whole `"upload"`, or `Selects == null`) materialize under nested `"upload": { ... }`, or `"upload": null` on unmatched `Left` rows.
 - On `SummaryResult`, dotted joined group keys strip dots (`"upload.Status"` -> `"uploadStatus"`), avoiding leaf collisions with root `"Status"`.
 - Under `ApplyPolicy`, each joined `IQueryable` is enforced against its own `TargetType`: `[DwEntity(RequirePolicy = true)]`, `AsNoTracking()`, `[DwForceWhere]` on `innerQuery` (preserving `Left` outer rows!), `[DwRequireWhere]` (`IsNull` in outer `WHERE` never satisfies `Left` join requirements), `[DwNoJoin]`, `[DwAlias]`, `[DwMask]`, `[DwAudit]`, `[DwCost]`, `MinGroupSize`, and `DwCaps.MaxJoins`.
+- Under `ApplyPolicy`, a field is a join key only when the caller may use it for `Join`, filter it with `Equal`, and select
+  it untransformed. A join compares its key, and the other side's column then holds the same value, so anything less would
+  read a withheld field in full. `[DwNoJoin]`, `[DwNoWhere]`, `[DwNoSelect]`, `[DwOperators]` without `Equal`, a transform,
+  or a rule to the same effect → `FieldDeniedForJoin` (24), on either side, both tiers. `CanJoin` reports the sum of them;
+  `Explain` still reports each feature on its own, so `Join` may read `Allow` on a field `[DwNoWhere]` keeps from joining.
+- Under `ApplyPolicy`, a join whose key repeats on both sides is refused: `CapExceeded` (9), `FieldPath` `"*"`,
+  `SourceOrigin` `"join '<alias>' matches on a key that repeats on both sides, ...; AllowManyToManyJoins is off"`, both tiers.
+  - Read over the rows joined so far, not over one table. Allowed: many to one, one to many, and a chain of them
+    (customer → orders → lines). Refused: a low-cardinality column on both sides; staff → department → staff of that
+    department; and two one-to-many joins from the same root.
+  - A key is a primary key, an alternate key or a unique index of the EF Core model, named whole. A projection that
+    copies it keeps it. With no model key — a keyless type, rows in memory, a projection copying none — the row type
+    declares one: members marked `[Key]` (System.ComponentModel.DataAnnotations), else a member named `Id` or
+    `<Type>Id`. Rows projected from a `GroupBy`, `SelectMany` or `Join` need `[Key]`; a `Concat` has no key.
+  - `DwCaps.AllowManyToManyJoins = true` takes any key. A simulation holds no query and does not check this.
+- Under `ApplyPolicy`, the group floor counts records rather than joined rows (section 19), and `DefaultOrderAsTiebreak`
+  also appends the key of every source that repeats the root, less a field this caller may not order by.
 
 ---
 
@@ -1264,6 +1298,9 @@ JoinKeyTypes[<l>:<lt>]And[<r>:<rt>]AreIncompatible                     LeftField
 TypedSelectField[<field>]CannotReferenceJoinedAlias                    typed Filter<T>/ToList<T>/ToListAsync<T> selects joined alias
 JoinSource[<target>]ElementTypeMustBeReferenceType                     joinSources entry element type is a value type
 JoinSource[<target>]QueryProviderMismatch                              mixes EnumerableQuery and EF Core database IQueryable
+JoinSource[<target>]QueryFiltersMismatch                               IgnoreQueryFilters() on some joined queries and not others
+JoinMustHasValidType                                                   Type is a number naming no JoinType
+JoinMustHasAtMost[8]OnConditions                                       more than eight On conditions
 Unsupported combination of DataType '<DataType>' and Operator '<Operator>'.     a pair outside the section 4 table
 ```
 
@@ -1659,6 +1696,8 @@ Each of these compiles, passes validation, and returns something other than what
     `IStartsWith` or `IEndsWith` and their negations. Choose it only in a process whose EF Core queries all go to
     PostgreSQL through Npgsql. Rows in memory and a provider wrapping EF Core's keep lowering, so they do not fail,
     and they do not use `ILIKE` either.
+19. **A join changes what a row is (3.6.0).** `TotalCount`, paging and every aggregate run over joined rows. Order by a key
+    of the side that repeats as well as the root's, and do not sum a root field across a one-to-many join.
 
 ---
 
@@ -1865,7 +1904,8 @@ RefreshInterval         TimeSpan "hh:mm:ss", e.g. "00:00:30"
 Caps:MaxPageSize  Caps:DefaultPageSize  Caps:MaxConditions  Caps:MaxConditionDepth  Caps:MaxConditionSets
 Caps:MaxConditionValues  Caps:MaxAggregates  Caps:MaxOrderFields  Caps:MaxNavigationDepth  Caps:MaxQueryCost
 Caps:DefaultFieldCost  Caps:MaxAuditEvents  Caps:MinGroupSize  Caps:SchemaDepth  Caps:SchemaCycleLimit
-Caps:MaxSchemaFields                                                                        integers
+Caps:MaxSchemaFields  Caps:MaxJoins (3.6.0)                                                  integers
+Caps:AllowManyToManyJoins   true | false (3.6.0)
 Caps:Purposes:<name>:MaxPageSize  Caps:Purposes:<name>:DefaultPageSize   3.4.0; integers >= 1; <name> is any purpose
 ```
 
@@ -1980,7 +2020,9 @@ DwCaps     sealed class; DwPolicyOptions.Caps. Setters: frozen → InvalidOperat
                                      composable Group and Summary. The group floor's own count is not
                                      counted                                                            CapExceeded (9)
   MaxOrderFields       10       1    Orders.Count                                                       CapExceeded (9)
-  MaxJoins             5        1    Joins.Count on Filter or Summary                                   CapExceeded (9)
+  MaxJoins             5        1    3.6.0. Joins.Count on Filter or Summary                            CapExceeded (9)
+  AllowManyToManyJoins false    -    3.6.0, a bool. false refuses a join whose key repeats on both sides of the rows
+                                     joined so far, which multiplies them (section 6)                   CapExceeded (9)
   MaxNavigationDepth   4        1    dot segments of any path ("A.B.C.D" passes, 5 segments refused) in
                                      conditions, Selects, Orders, GroupBy.Fields, AggregateBy.Field     CapExceeded (9)
                                      4 is also the depth the attribute walk reads to. Raised above it, a request
@@ -2386,7 +2428,8 @@ DwPolicy.Configure(new DwPolicyOptions { DefaultOrderAsTiebreak = true });   // 
 
 ### [DwEntity(RequirePolicy = true)] enforcement
 
-- All 28 public methods of `DynamicWhere.ex.Source.Extension` (the `IQueryable<T>` and `IEnumerable<T>` overloads) run the guard first.
+- All 46 public methods of `DynamicWhere.ex.Source.Extension` (the `IQueryable<T>` and `IEnumerable<T>` overloads, the 18
+  taking `joinSources` included) run the guard first, and those also run it for the type of every joined source.
   - They throw `PolicyException` with `ErrorCode = PolicyRequired` (10) when `T` requires a policy and the call is not running inside a `PolicyQueryable<T>` method.
 - Composables such as `Select` and `Where` throw when called, not when enumerated.
 - The exception carries:
@@ -3634,6 +3677,15 @@ Caps.MinGroupSize   unset -> DwCaps.DefaultMinGroupSize = 5 (IsMinGroupSizeSet =
     `"groups below the group floor of {floor} are excluded by the query"`.
 - `ToList`/`ToListAsync(Summary)` return each row as an `ExpandoObject` without `__dwGroupSize` whenever
   the floor applied.
+- Over `Joins` (3.6.0) the floor counts records, not rows: one person joined to twelve shifts is twelve rows and one
+  salary. Measured for the root always, and for each joined source one of whose fields is aggregated, each against
+  `max(Caps.MinGroupSize, the chains of its own aggregated fields)`; a group must reach every one of them.
+  - The count is `CountDistinct` of the source's key, or the plain `Count` for a root no join repeats. A composite key is
+    counted column by column, and a source with no key by up to four of its columns, and the largest is compared: the
+    distinct values of a column never exceed the records, so a group can be hidden that was large enough and never the
+    reverse.
+  - The columns are `__dwGroupSize`, `__dwGroupSize1`, …, removed from the rows as the one is. Every name beginning
+    `__dwGroupSize` is reserved in such a summary.
 - The composable `Group(GroupBy)` and `Summary(...)` apply the floor as well, and project the column back out,
   so no caller receives the library's own count. `Group` reaches the floor by running the summary pipeline.
 - `GroupTooSmall` means the caller already used `"__dwGroupSize"` (case-insensitive) as an aggregate
@@ -3775,7 +3827,7 @@ PolicyDecision                                      sealed class
   Reason     : string?
 
 PolicyAction    Allowed=0  Denied=1  Dropped=2  Masked=3  Injected=4  Mutated=5  Defaulted=6  Generalized=7
-PolicyFeature   None=0  Where=1  Select=2  Order=4  Group=8  Aggregate=16  Segment=32  All=63   [Flags]
+PolicyFeature   None=0  Where=1  Select=2  Order=4  Group=8  Aggregate=16  Segment=32  Join=64  All=127   [Flags]
 ```
 
 Where to read a trace:
@@ -3858,7 +3910,7 @@ PolicyExplanation                                   sealed class, DynamicWhere.e
   EntityType  : string                              Type.FullName
   FieldPath   : string                              canonical
   Policy      : FieldPolicy                         the decision Resolve returns
-  Features    : IReadOnlyList<FeatureExplanation>   Where, Select, Order, Group, Aggregate, Segment, in that order
+  Features    : IReadOnlyList<FeatureExplanation>   Where, Select, Order, Group, Aggregate, Segment, Join, in that order
 
 FeatureExplanation                                  sealed class
   Feature                 : PolicyFeature
@@ -4011,7 +4063,7 @@ DwAuditEvent                                        sealed class
   OccurredAt  : DateTimeOffset               UTC, when recorded
   EntityType  : string                       Type.FullName
   FieldPath   : string                       canonical path, never the alias typed; for a refusal, see below
-  Feature     : PolicyFeature                the single use: Where, Select, Order, Group, Aggregate or Segment;
+  Feature     : PolicyFeature                the single use: Where, Select, Order, Group, Aggregate, Segment or Join;
                                              for a refusal, the refusal's Feature
   Effect      : PolicyEffect                 the policy's effect for that feature, whether or not the query then ran;
                                              Deny for a refusal
@@ -4657,7 +4709,7 @@ DwPolicyContext caller = await DwPolicy.PrepareAsync(new DwPolicyContext().WithS
 ## 27. Redis package — DynamicWhere.ex.Policies.Redis
 
 ```
-net6.0   dependencies: DynamicWhere.ex 3.5.0, StackExchange.Redis 2.8.24   namespace DynamicWhere.ex.Policies.Redis
+net6.0   dependencies: DynamicWhere.ex 3.6.0, StackExchange.Redis 2.8.24   namespace DynamicWhere.ex.Policies.Redis
 
 new RedisPolicyStore(IConnectionMultiplexer redis, string? prefix = null, Func<string, Type?>? resolveType = null)
     : IDwPolicyWritableStore
@@ -4718,7 +4770,7 @@ DwPolicy.Configure(options, await StorePolicyProvider.CreateAsync(store, options
 ## 28. Entity Framework Core package — DynamicWhere.ex.Policies.EntityFrameworkCore
 
 ```
-net6.0   dependencies: DynamicWhere.ex 3.5.0, Microsoft.EntityFrameworkCore.Relational 6.0.22
+net6.0   dependencies: DynamicWhere.ex 3.6.0, Microsoft.EntityFrameworkCore.Relational 6.0.22
 namespace DynamicWhere.ex.Policies.EntityFrameworkCore      no raw SQL; any EF Core relational provider; ships no migrations
 
 new EfPolicyStore(Func<DbContext> contexts, Func<string, Type?>? resolveType = null)    : IDwPolicyWritableStore
@@ -4807,7 +4859,7 @@ EfTokenVault:
 ## 29. ASP.NET Core package — DynamicWhere.ex.Policies.AspNetCore
 
 ```
-net6.0   dependencies: DynamicWhere.ex 3.5.0, FrameworkReference Microsoft.AspNetCore.App
+net6.0   dependencies: DynamicWhere.ex 3.6.0, FrameworkReference Microsoft.AspNetCore.App
 namespace DynamicWhere.ex.Policies.AspNetCore
 ```
 
@@ -4881,7 +4933,7 @@ RuleRequest(Guid? Id, string? SubjectKind, string? SubjectKey, string? EntityTyp
 - **404:** a path naming nothing, or a value field the caller cannot see: `'{path}' is not a navigation of '{entity}'.`
 ```
 { entity, entityType, roots[], depth, maxDepth, truncated, refusesSelects,
-  fields[ { path, name, parent, dataType, canWhere, canSelect, canOrder, canGroup, canAggregate, canSegment,
+  fields[ { path, name, parent, dataType, canWhere, canSelect, canOrder, canGroup, canAggregate, canSegment, canJoin,
             isMasked, allowedOperators, allowedValues, isRequiredInWhere, costWeight, label, description, group, order } ],
   nodes[  { path, name, parent, entity, depth, expanded, remainingDepth } ] }
 ```
@@ -5242,6 +5294,7 @@ any policy                  [DwEntity(RequirePolicy = true)]   a DynamicWhere ca
 a purpose's page caps       the purpose set by the host        a caller picks its own caps and purpose-bound grants
 a composed value's parts    an initializer, not a constructor  every clause on a part is refused under Strict
 RefuseSelects (3.5.0)       RequirePolicy                      an unguarded query narrows the row as asked
+joinSources (3.6.0)         ApplyPolicy on the root            no cap, no key check and no mask on any joined source
 ```
 
 ### Inference channels
@@ -5470,6 +5523,10 @@ Read before generating policy attributes.
     be queried with the core methods, and that query projects as asked: the partial row the flag exists to prevent.
     Write `[DwEntity(RequirePolicy = true, RefuseSelects = true)]`; `ValidateModel` warns about the flag alone, and a
     derived type that declares a `[DwEntity]` of its own needs both again.
+44. **An unguarded join is bounded by nothing (3.6.0).** `MaxJoins`, `AllowManyToManyJoins` and the join-key check belong
+    to the policy layer. A public endpoint that takes `joins` without `ApplyPolicy` lets a caller pair any two listed
+    sources on any column, so one request can ask for more rows than the database can count. Guard it, or check the
+    request's `Joins` before running it.
 
 ---
 
@@ -5916,6 +5973,23 @@ MemoryCalculationInput
 ### History
 
 ```
+3.6.0   Filter and Summary can join sources that share no navigation, under the policy of every source they join.
+        - New. Filter.Joins and Summary.Joins, a List<JoinBy> (Sort, Type, Target, Alias, On), with JoinCondition
+          (LeftField, RightField) and JoinType (Inner=0, Left=1); 18 new Extension overloads and their
+          PolicyQueryable<T> mirrors taking IReadOnlyDictionary<string, IQueryable> joinSources. Sections 2, 3 and 6.
+        - New. 17 core error strings for a malformed join or a host's sources (section 8).
+        - New. PolicyFeature.Join (64), [DwNoJoin], PolicySchemaField.CanJoin, DwCaps.MaxJoins (5) and
+          DwCaps.AllowManyToManyJoins (false), PolicyErrorCode.FieldDeniedForJoin (24) and JoinTargetDenied (25), and
+          PolicySimulator.Simulate overloads taking IReadOnlyDictionary<string, Type> joinTargets. A join key needs
+          Join, Where with Equal and an untransformed Select; a key repeating on both sides is refused; the group
+          floor counts distinct records of each source; DefaultOrderAsTiebreak covers the rows a join repeats.
+          Sections 6, 12, 14, 15, 19 and 30.
+        - Behaviour change. PolicyFeature.All is 127, not 63. [DwDenied] and a rule stored as All cover Join. An
+          assembly compiled against 3.5.0 that names PolicyFeature.All means the first six until it is recompiled, a
+          rule stored as the six names stays those six, and a process on 3.5.0 sharing a store refuses a rule naming
+          Join. An explanation lists seven features.
+        - Behaviour change. A request carrying joins to a method without joinSources is refused with
+          JoinSourcesRequiredWhenJoinsAreSpecified; the property used to be unknown and ignored.
 3.5.0   A row type can refuse a caller's projection inside the policy gate, where the refusal is traced and audited;
         the case-insensitive pattern operators can match by ILIKE on PostgreSQL, so a trigram index serves them; a
         type's default order can end a caller's orders as a tiebreak, so paging is total; and a summary with no

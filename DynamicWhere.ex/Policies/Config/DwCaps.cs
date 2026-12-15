@@ -16,6 +16,7 @@ public sealed class DwCaps
     private int _defaultPageSize;
     private int _maxConditions = 50;
     private int _maxJoins = 5;
+    private bool _allowManyToManyJoins;
     private int _maxConditionDepth = 10;
     private int _maxConditionSets = 10;
     private int _maxConditionValues = 1000;
@@ -132,6 +133,34 @@ public sealed class DwCaps
     {
         get => _maxJoins;
         set => _maxJoins = Set(value);
+    }
+
+    /// <summary>
+    /// Whether a dynamic join may run on a key that repeats on both sides. False by default.
+    /// </summary>
+    /// <remarks>
+    /// A caller chooses the key, so without this a join on any column with few values multiplies the rows of
+    /// one table by those of another: three joins of a five-thousand-row table to itself, well inside
+    /// <see cref="MaxJoins"/>, are more rows than a database can count. With it off, every join has to name a
+    /// key that tells the rows of one side apart, which keeps the result no larger than the tables it reads.
+    /// <para>
+    /// A key is a primary key, an alternate key or a unique index of the EF Core model, followed through a
+    /// projection that copies it. A row type with no model behind it declares its own with <c>[Key]</c> or a
+    /// member named <c>Id</c>.
+    /// </para>
+    /// </remarks>
+    public bool AllowManyToManyJoins
+    {
+        get => _allowManyToManyJoins;
+        set
+        {
+            if (_frozen)
+            {
+                throw new InvalidOperationException("Policy caps cannot be changed after startup.");
+            }
+
+            _allowManyToManyJoins = value;
+        }
     }
 
     /// <summary>The most conditions one filter may contain, counted across every nested group.</summary>

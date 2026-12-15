@@ -606,7 +606,8 @@ PolicyTrace? trace = guarded.LastTrace;`}</Code>
           <tr><td><code>MaxConditionValues</code></td><td>1000</td><td>Values in any one condition, such as the list of an <code>In</code>.</td></tr>
           <tr><td><code>MaxAggregates</code></td><td>50</td><td>Aggregates one summary computes.</td></tr>
           <tr><td><code>MaxOrderFields</code></td><td>10</td><td>Order fields in one query.</td></tr>
-          <tr><td><code>MaxJoins</code></td><td>5</td><td>Dynamic <code>JoinBy</code> steps in one <code>Filter</code> or <code>Summary</code>.</td></tr>
+          <tr><td><code>MaxJoins</code></td><td>5</td><td>Dynamic <code>JoinBy</code> steps in one <code>Filter</code> or <code>Summary</code> (3.6.0).</td></tr>
+          <tr><td><code>AllowManyToManyJoins</code></td><td><code>false</code></td><td>Whether a join may run on a key that repeats on both sides, which multiplies the rows (3.6.0). Refused with <code>CapExceeded</code> while it is off. See <Link href="/docs/classes/join-by#policy">Joins under a policy</Link>.</td></tr>
           <tr><td><code>MaxNavigationDepth</code></td><td>4</td><td>How deep a field path may reach. Also the depth the attribute walk reads to: raised above 4, a request can name a path no fragment of that walk reached, and the member at the end of such a path is read for its own attributes (3.3.0). See <Link href="/docs/breaking-changes#past-the-walk">breaking point 40</Link>.</td></tr>
           <tr><td><code>MaxQueryCost</code></td><td>1000</td><td>Budget consumed by <code>[DwCost]</code> weights.</td></tr>
           <tr><td><code>DefaultFieldCost</code></td><td>1</td><td>Charged for an unweighted field, and for an aggregate with no field.</td></tr>
@@ -614,7 +615,7 @@ PolicyTrace? trace = guarded.LastTrace;`}</Code>
           <tr><td><code>SchemaDepth</code></td><td>2</td><td>Levels a schema request walks when it names no depth.</td></tr>
           <tr><td><code>SchemaCycleLimit</code></td><td>2</td><td>Times one type may appear on one path.</td></tr>
           <tr><td><code>MaxSchemaFields</code></td><td>2000</td><td>Fields one schema response may carry before it truncates.</td></tr>
-          <tr><td><code>MinGroupSize</code></td><td><strong>5</strong></td><td><strong>On by default.</strong> A guarded summary drops every group with fewer than five rows, and nothing in the answer says so. Set 1 to switch it off. See <Link href="/docs/policies/security">Security</Link>.</td></tr>
+          <tr><td><code>MinGroupSize</code></td><td><strong>5</strong></td><td><strong>On by default.</strong> A guarded summary drops every group with fewer than five rows, and nothing in the answer says so. Set 1 to switch it off. Over a join it counts distinct records, not the rows that repeat them (3.6.0). See <Link href="/docs/policies/security">Security</Link>.</td></tr>
         </tbody>
       </table>
       <p>

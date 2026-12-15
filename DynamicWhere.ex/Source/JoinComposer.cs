@@ -11,7 +11,8 @@ namespace DynamicWhere.ex.Source;
 /// Composes dynamic <c>INNER JOIN</c> (<see cref="Queryable.Join{TOuter,TInner,TKey,TResult}(IQueryable{TOuter},IEnumerable{TInner},Expression{Func{TOuter,TKey}},Expression{Func{TInner,TKey}},Expression{Func{TOuter,TInner,TResult}})"/>)
 /// and <c>LEFT JOIN</c> (<c>GroupJoin</c> + <c>SelectMany</c> + <c>DefaultIfEmpty</c>) expression trees onto a root <see cref="IQueryable{T}"/>
 /// using static generic carrier types (<c>DwJoinRow</c> / <c>DwJoinNode</c>) and compiler-generated anonymous composite keys,
-/// requiring zero runtime <c>Reflection.Emit</c> allocations.
+/// requiring zero runtime <c>Reflection.Emit</c> allocations of its own. The projection that follows still emits
+/// one row type for each distinct set of column names, a caller's aliases among them, as every dynamic projection does.
 /// </summary>
 internal static class JoinComposer
 {
@@ -31,17 +32,23 @@ internal static class JoinComposer
     private static readonly Type OpenGroupWrapperType =
         ExtractAnonymousOpenGeneric((Expression<Func<int, int, object>>)((o, g) => new { Outer = o, Group = g }));
 
-    private static readonly Type OpenAnonKey2 =
-        ExtractAnonymousOpenGeneric((Expression<Func<int, int, object>>)((k1, k2) => new { K1 = k1, K2 = k2 }));
-
-    private static readonly Type OpenAnonKey3 =
-        ExtractAnonymousOpenGeneric((Expression<Func<int, int, int, object>>)((k1, k2, k3) => new { K1 = k1, K2 = k2, K3 = k3 }));
-
-    private static readonly Type OpenAnonKey4 =
-        ExtractAnonymousOpenGeneric((Expression<Func<int, int, int, int, object>>)((k1, k2, k3, k4) => new { K1 = k1, K2 = k2, K3 = k3, K4 = k4 }));
-
-    private static readonly Type OpenAnonKeyPair =
-        ExtractAnonymousOpenGeneric((Expression<Func<int, int, object>>)((h, t) => new { Head = h, Tail = t }));
+    // One flat type per number of key columns, from two. EF Core compares the arguments of a key's constructor one
+    // by one and goes no deeper, so a key nesting another inside it loses every column past the first.
+    private static readonly Type[] OpenAnonKeys =
+    {
+        ExtractAnonymousOpenGeneric((Expression<Func<int, int, object>>)((a, b) => new { K1 = a, K2 = b })),
+        ExtractAnonymousOpenGeneric((Expression<Func<int, int, int, object>>)((a, b, c) => new { K1 = a, K2 = b, K3 = c })),
+        ExtractAnonymousOpenGeneric((Expression<Func<int, int, int, int, object>>)(
+            (a, b, c, d) => new { K1 = a, K2 = b, K3 = c, K4 = d })),
+        ExtractAnonymousOpenGeneric((Expression<Func<int, int, int, int, int, object>>)(
+            (a, b, c, d, e) => new { K1 = a, K2 = b, K3 = c, K4 = d, K5 = e })),
+        ExtractAnonymousOpenGeneric((Expression<Func<int, int, int, int, int, int, object>>)(
+            (a, b, c, d, e, f) => new { K1 = a, K2 = b, K3 = c, K4 = d, K5 = e, K6 = f })),
+        ExtractAnonymousOpenGeneric((Expression<Func<int, int, int, int, int, int, int, object>>)(
+            (a, b, c, d, e, f, g) => new { K1 = a, K2 = b, K3 = c, K4 = d, K5 = e, K6 = f, K7 = g })),
+        ExtractAnonymousOpenGeneric((Expression<Func<int, int, int, int, int, int, int, int, object>>)(
+            (a, b, c, d, e, f, g, h) => new { K1 = a, K2 = b, K3 = c, K4 = d, K5 = e, K6 = f, K7 = g, K8 = h }))
+    };
 
     private static readonly MethodInfo QueryableJoin4 = typeof(Queryable)
         .GetMethods(BindingFlags.Public | BindingFlags.Static)
@@ -124,9 +131,20 @@ internal static class JoinComposer
             // EF Core translates anonymous-type composite key equality using C# null semantics
             // ((a.K == b.K) OR (a.K IS NULL AND b.K IS NULL)). Pre-excluding inner rows with NULL
             // join keys enforces true SQL ON equality (where NULL never matches NULL) for both Inner and Left joins.
+            bool[] coalesced = Array.Empty<bool>();
+
             if (!isInMemory && entry.Conditions.Count > 1)
             {
-                innerQuery = ExcludeNullCompositeInnerKeys(innerQuery, innerType, entry.Conditions);
+                bool[] rightEmpty = entry.Conditions
+                    .Select(cond => MayBeNull(cond.Right, innerQuery, ownerMayBeMissing: false))
+                    .ToArray();
+
+                innerQuery = ExcludeNullCompositeInnerKeys(innerQuery, innerType, entry.Conditions, rightEmpty);
+                coalesced = entry.Conditions
+                    .Select((cond, index) => rightEmpty[index]
+                        && LeftMayBeNull(rootQuery, scope, cond.Left)
+                        && Stand(cond.UnifiedKeyType) is not null)
+                    .ToArray();
             }
 
             joinedTypesSoFar.Add(innerType);
@@ -134,7 +152,7 @@ internal static class JoinComposer
             Type nextCarrierType = BuildCarrierType(scope.RootType, joinedTypesSoFar, useFlatCarrier);
 
             (LambdaExpression outerKeyLambda, LambdaExpression innerKeyLambda, Type keyType) =
-                BuildKeySelectors(outerType, innerType, step, entry.Conditions, useFlatCarrier, isInMemory);
+                BuildKeySelectors(outerType, innerType, step, entry.Conditions, useFlatCarrier, isInMemory, coalesced);
 
             currentQuery = entry.Join.Type == JoinType.Left
                 ? ComposeLeftJoin(
@@ -413,7 +431,8 @@ internal static class JoinComposer
         int step,
         IReadOnlyList<ResolvedJoinCondition> conditions,
         bool useFlatCarrier,
-        bool isInMemory)
+        bool isInMemory,
+        bool[] coalesced)
     {
         ParameterExpression outerParam = Expression.Parameter(outerType, "o");
         ParameterExpression innerParam = Expression.Parameter(innerType, "i");
@@ -439,11 +458,17 @@ internal static class JoinComposer
             ResolvedJoinCondition cond = conditions[idx];
             outerParts[idx] = BuildOuterSideKeyExpression(outerParam, step, cond.Left, cond.UnifiedKeyType, useFlatCarrier, isInMemory);
             innerParts[idx] = BuildInnerSideKeyExpression(innerParam, cond.Right, cond.UnifiedKeyType, isInMemory);
+
+            if (coalesced.Length > 0 && coalesced[idx])
+            {
+                innerParts[idx] = NeverNull(innerParts[idx]);
+            }
+
             partTypes[idx] = cond.UnifiedKeyType;
         }
 
-        Expression compositeOuter = BuildCompositeKeyNew(outerParts, partTypes, 0);
-        Expression compositeInner = BuildCompositeKeyNew(innerParts, partTypes, 0);
+        Expression compositeOuter = BuildCompositeKeyNew(outerParts, partTypes);
+        Expression compositeInner = BuildCompositeKeyNew(innerParts, partTypes);
 
         return (
             Expression.Lambda(compositeOuter, outerParam),
@@ -451,47 +476,17 @@ internal static class JoinComposer
             compositeOuter.Type);
     }
 
-    private static Expression BuildCompositeKeyNew(Expression[] parts, Type[] types, int offset)
+    private static Expression BuildCompositeKeyNew(Expression[] parts, Type[] types)
     {
-        int remaining = parts.Length - offset;
+        Type closed = OpenAnonKeys[parts.Length - 2].MakeGenericType(types);
+        MemberInfo[] members = new MemberInfo[parts.Length];
 
-        if (remaining is >= 2 and <= 4 && offset == 0)
+        for (int i = 0; i < parts.Length; i++)
         {
-            Type openAnon = remaining switch
-            {
-                2 => OpenAnonKey2,
-                3 => OpenAnonKey3,
-                _ => OpenAnonKey4
-            };
-
-            Type closed = openAnon.MakeGenericType(types);
-            ConstructorInfo ctor = closed.GetConstructors()[0];
-            MemberInfo[] members = new MemberInfo[remaining];
-
-            for (int i = 0; i < remaining; i++)
-            {
-                members[i] = closed.GetProperty($"K{i + 1}")!;
-            }
-
-            return Expression.New(ctor, parts, members);
+            members[i] = closed.GetProperty($"K{i + 1}")!;
         }
 
-        if (remaining == 2)
-        {
-            Type closedPair = OpenAnonKeyPair.MakeGenericType(types[offset], types[offset + 1]);
-            return Expression.New(
-                closedPair.GetConstructors()[0],
-                new[] { parts[offset], parts[offset + 1] },
-                new MemberInfo[] { closedPair.GetProperty("Head")!, closedPair.GetProperty("Tail")! });
-        }
-
-        Expression tail = BuildCompositeKeyNew(parts, types, offset + 1);
-        Type nestedPair = OpenAnonKeyPair.MakeGenericType(types[offset], tail.Type);
-
-        return Expression.New(
-            nestedPair.GetConstructors()[0],
-            new[] { parts[offset], tail },
-            new MemberInfo[] { nestedPair.GetProperty("Head")!, nestedPair.GetProperty("Tail")! });
+        return Expression.New(closed.GetConstructors()[0], parts, members);
     }
 
     private static Expression BuildOuterSideKeyExpression(
@@ -619,17 +614,78 @@ internal static class JoinComposer
         return current;
     }
 
+    /// <summary>
+    /// Replaces a key column that may be empty with one that never is, over rows its empty values were
+    /// already filtered out of.
+    /// </summary>
+    /// <remarks>
+    /// EF Core does not read the filter back when it compares two nullable columns, so it still writes
+    /// <c>a = b OR (a IS NULL AND b IS NULL)</c>. No database can hash or merge rows on that, and it compares
+    /// every row of one table with every row of the other. Against a value that cannot be null it writes
+    /// <c>a = b</c>. The stand-in is never reached: the rows that would need it are gone.
+    /// </remarks>
+    private static Expression NeverNull(Expression key)
+    {
+        object stand = Stand(key.Type)!;
+        Expression filled = Expression.Coalesce(key, Expression.Constant(stand, stand.GetType()));
+
+        return filled.Type == key.Type ? filled : Expression.Convert(filled, key.Type);
+    }
+
+    /// <summary>A value every provider can write as a literal of the key's type, or null when there is none.</summary>
+    private static object? Stand(Type keyType)
+    {
+        if (keyType == typeof(string))
+        {
+            return string.Empty;
+        }
+
+        Type? value = Nullable.GetUnderlyingType(keyType);
+
+        return value is not null
+               && (value.IsEnum || value == typeof(bool) || value == typeof(Guid) || CacheReflection.IsNumericType(value))
+            ? Activator.CreateInstance(value)
+            : null;
+    }
+
+    private static bool LeftMayBeNull(IQueryable rootQuery, JoinScope scope, JoinSide left) =>
+        left.JoinIndex is int joined
+            ? MayBeNull(left, scope.Entries[joined].Source, scope.Entries[joined].CanBeNull)
+            : MayBeNull(left, rootQuery, ownerMayBeMissing: false);
+
+    /// <summary>
+    /// True unless the key is a value that cannot be empty, or a column the EF Core model requires. A
+    /// reference type says nothing of its own: every string can be null in C#, and most key columns cannot.
+    /// </summary>
+    private static bool MayBeNull(JoinSide side, IQueryable? owner, bool ownerMayBeMissing)
+    {
+        if (!side.CanBeNull)
+        {
+            return false;
+        }
+
+        if (ownerMayBeMissing || owner is null || side.RelativePath.Contains('.') || QueryRoot.Reshapes(owner.Expression))
+        {
+            return true;
+        }
+
+        return QueryRoot.EntityType(owner.Expression, side.OwnerType)?.FindProperty(side.RelativePath) is not { IsNullable: false };
+    }
+
     private static IQueryable ExcludeNullCompositeInnerKeys(
         IQueryable innerQuery,
         Type innerType,
-        IReadOnlyList<ResolvedJoinCondition> conditions)
+        IReadOnlyList<ResolvedJoinCondition> conditions,
+        bool[] rightEmpty)
     {
         ParameterExpression innerParam = Expression.Parameter(innerType, "i");
         Expression? predicateBody = null;
 
-        foreach (ResolvedJoinCondition cond in conditions)
+        for (int idx = 0; idx < conditions.Count; idx++)
         {
-            if (!cond.Right.CanBeNull)
+            ResolvedJoinCondition cond = conditions[idx];
+
+            if (!rightEmpty[idx])
             {
                 continue;
             }
@@ -732,7 +788,7 @@ internal static class JoinComposer
                     return static _ => false;
                 }
 
-                // Check compiler-generated anonymous composite key properties recursively.
+                // Check each column of a compiler-generated anonymous composite key.
                 if (t.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), inherit: false)
                     && t.Name.Contains("AnonymousType", StringComparison.Ordinal))
                 {
@@ -758,12 +814,7 @@ internal static class JoinComposer
                     Expression access = Expression.Property(instance, prop);
                     Expression? term = null;
 
-                    if (propType.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), inherit: false)
-                        && propType.Name.Contains("AnonymousType", StringComparison.Ordinal))
-                    {
-                        term = BuildCompositeNullCheck(access);
-                    }
-                    else if (!propType.IsValueType || Nullable.GetUnderlyingType(propType) is not null)
+                    if (!propType.IsValueType || Nullable.GetUnderlyingType(propType) is not null)
                     {
                         term = Expression.Equal(access, Expression.Constant(null, propType));
                     }
@@ -781,7 +832,7 @@ internal static class JoinComposer
 }
 
 // Static generic carrier types for 1..8 joins (flat 1-hop properties) and >8 fallback binary links.
-// Kept free of Reflection.Emit so arbitrary caller aliases never allocate uncollectible runtime types.
+// Kept free of Reflection.Emit, so the joined row itself needs no type for a caller's aliases.
 
 internal sealed class DwJoinNode<TLeft, TRight>
 {

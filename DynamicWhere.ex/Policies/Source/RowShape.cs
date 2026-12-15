@@ -96,6 +96,7 @@ internal sealed class RowShape
     private readonly HashSet<string> _narrowable = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _kept = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _includes = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _partlyIncluded = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _loadedWhole = new(StringComparer.OrdinalIgnoreCase);
     private readonly IEntityType? _entity;
     private readonly bool _includeUnknown;
@@ -215,6 +216,71 @@ internal sealed class RowShape
         RowKind.Entity => _entity is null || _kept.Contains(member),
         _ => true
     };
+
+    /// <summary>
+    /// The entity column a projection's member copies straight from its row, or null when it copies none.
+    /// </summary>
+    internal string? CopiedFrom(string member) =>
+        Kind == RowKind.Projected && _copied is not null && _copied.TryGetValue(member, out (IEntityType Entity, string Member) column)
+            ? column.Member
+            : null;
+
+    /// <summary>
+    /// The members a joined row hands back for its root when the caller names no projection: what the same
+    /// query without a join would hand back with the row.
+    /// </summary>
+    /// <remarks>
+    /// A joined row is always a projection, and projecting a navigation loads it. Naming every member of
+    /// the type would therefore load navigations the query never asked for, which costs a join each and
+    /// hands back whatever is beneath them. The policy reads this same shape and takes an unloaded
+    /// navigation to carry nothing, so a denied field beneath one would be neither withheld nor refused.
+    /// A navigation is listed only when it is owned, included by name, or included automatically. One a lazy
+    /// loader could fill, and every navigation of a source whose includes cannot be read, is left out. So is
+    /// one an include filters, orders or pages, <c>Include(o =&gt; o.Lines.Where(...))</c>: the filter belongs to
+    /// the include, and projecting the navigation would hand back what it left out.
+    /// </remarks>
+    /// <param name="type">The root entity type.</param>
+    /// <returns>The member names, in the order the type declares them.</returns>
+    internal List<string> DefaultMembers(Type type)
+    {
+        List<string> members = new();
+
+        foreach (PropertyInfo property in CacheReflection.GetTypeProperties(type).Values)
+        {
+            if (!property.CanRead || property.GetIndexParameters().Length != 0 || ReservedNames.Starts(property.Name))
+            {
+                continue;
+            }
+
+            if (Kind == RowKind.InMemory || HandsBack(property))
+            {
+                members.Add(property.Name);
+            }
+        }
+
+        return members;
+    }
+
+    private bool HandsBack(PropertyInfo property)
+    {
+        if (CacheReflection.IsSimpleType(AttributePolicyProvider.Peeled(property.PropertyType)))
+        {
+            // A value an entity computes comes back with the entity; one a projection never assigned has no
+            // column to read it from.
+            return Kind != RowKind.Projected || CarriesValue(property.Name);
+        }
+
+        if (Carries(property.Name))
+        {
+            return true;
+        }
+
+        return _entity is not null
+               && ((INavigationBase?)_entity.FindNavigation(property.Name) ?? _entity.FindSkipNavigation(property.Name))
+                   is { } navigation
+               && (navigation.IsEagerLoaded || _includes.Contains(property.Name))
+               && !_partlyIncluded.Contains(property.Name);
+    }
 
     /// <summary>
     /// True when the core's projection can narrow the member to some of the fields beneath it. Only on
@@ -826,7 +892,11 @@ internal sealed class RowShape
         bool unknown = !ReadIncludes(source.Expression, includes, out int included)
                        || (QueryRoot.Reshapes(source.Expression) && (included > 0 || QueryRoot.Builds(source.Expression)));
 
-        return new RowShape(entity, includes, unknown, EfCoreOwns(source.Provider));
+        RowShape shape = new(entity, includes, unknown, EfCoreOwns(source.Provider));
+
+        shape._partlyIncluded.UnionWith(PartlyIncluded(source.Expression));
+
+        return shape;
     }
 
     /// <summary>
@@ -1292,6 +1362,23 @@ internal sealed class RowShape
         }
 
         return readable;
+    }
+
+    /// <summary>The navigations of the root an include reaches through an operator of its own.</summary>
+    private static IEnumerable<string> PartlyIncluded(Expression expression)
+    {
+        for (Expression? node = expression; node is MethodCallExpression call;
+             node = call.Arguments.Count > 0 ? call.Arguments[0] : null)
+        {
+            if (IsInclude(call)
+                && call.Method.Name == nameof(EntityFrameworkQueryableExtensions.Include)
+                && DefaultOrder.StripQuotes(call.Arguments[1]) is LambdaExpression lambda
+                && DefaultOrder.StripConversions(lambda.Body) is MethodCallExpression
+                && MemberChain(lambda.Body, lambda.Parameters[0]) is { } chain)
+            {
+                yield return chain.Split('.')[0];
+            }
+        }
     }
 
     private static bool IsInclude(MethodCallExpression call) =>

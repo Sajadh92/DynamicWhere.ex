@@ -78,7 +78,7 @@ export default function Page() {
             <td><code>List&lt;JoinCondition&gt;</code></td>
             <td><code>[]</code></td>
             <td>
-              One or more equality key pairs combined with logical <code>AND</code> (single or
+              One to eight equality key pairs combined with logical <code>AND</code> (single or
               composite join keys).
             </td>
           </tr>
@@ -132,7 +132,83 @@ export default function Page() {
             excludes null nullable inner composite keys before joining so SQL relational semantics (
             <code>NULL != NULL</code>) hold on both <code>Inner</code> and <code>Left</code> joins.
           </li>
+          <li>
+            <strong>Columns empty on both sides:</strong> a text, number, Guid, boolean or enum
+            column still compiles to plain equality, which a database can hash. A date column
+            compiles to EF Core&apos;s null-aware comparison, which it cannot: give such a join
+            another key column, or make the column required on one side.
+          </li>
         </ul>
+      </Callout>
+
+      <h2 id="rows">What comes back, and how many rows</h2>
+      <ul>
+        <li>
+          <strong>No <code>Selects</code>:</strong> each row carries the root&apos;s own columns and
+          any navigation the query includes, and each joined source under its alias. The join loads
+          no navigation the same query would not load without it, and one included with a filter of its
+          own, <code>{`Include(o => o.Lines.Where(...))`}</code>, is left out.
+        </li>
+        <li>
+          <strong>A join matching several rows repeats the root.</strong> Payments joined to their
+          lines return a payment once per line. <code>TotalCount</code> counts joined rows, a typed{" "}
+          <code>FilterResult&lt;T&gt;</code> holds the same entity several times, and in a{" "}
+          <code>Summary</code> a <code>Sumation</code>, <code>Average</code> or <code>Count</code>{" "}
+          over a root field counts it once per match. Aggregate the side that has many.
+        </li>
+        <li>
+          <strong><code>IgnoreQueryFilters()</code> goes on every joined query or on none.</strong>{" "}
+          EF Core applies it to the whole statement, so one source asking for it would lift the
+          tenant or soft-delete filter of all the others. A request joining a mix is refused with{" "}
+          <code>{`JoinSource[{target}]QueryFiltersMismatch`}</code>.
+        </li>
+        <li>
+          <strong><code>Segment</code> takes no joins.</strong>
+        </li>
+      </ul>
+
+      <h2 id="policy">Joins under a policy</h2>
+      <p>
+        Under <code>ApplyPolicy</code> every joined source is held to the attributes and rules of its
+        own type, and a forced filter is applied before the join. A join also has four rules of its
+        own:
+      </p>
+      <ul>
+        <li>
+          <strong>A key needs more than <code>Join</code>.</strong> The join keeps rows whose two
+          sides are equal, which is a filter, and the other side&apos;s column then holds the same
+          value. So a field is a key only when the caller may join on it, filter it with{" "}
+          <code>Equal</code>, and select it unchanged. Anything less is refused with{" "}
+          <code>FieldDeniedForJoin</code>, on either side and in both tiers, and{" "}
+          <code>canJoin</code> in <code>POST /schema</code> is <code>false</code> for it.
+        </li>
+        <li>
+          <strong>A key has to tell one side apart.</strong> A key that repeats on both sides of the
+          rows joined so far multiplies them, and is refused with <code>CapExceeded</code> unless{" "}
+          <Link href="/docs/policies/configuration#caps"><code>DwCaps.AllowManyToManyJoins</code></Link>{" "}
+          is on. Many-to-one, one-to-many and a chain of them run; a low-cardinality column on both
+          sides, or two one-to-many joins from the same root, do not.
+        </li>
+        <li>
+          <strong><code>MinGroupSize</code> counts records, not rows.</strong> One person joined to
+          twelve shifts is one person. The floor is measured over the distinct records of the root,
+          and of every joined source one of whose fields is aggregated.
+        </li>
+        <li>
+          <strong><code>DefaultOrderAsTiebreak</code> covers the repeats.</strong> The key of a source
+          that repeats the root follows the root&apos;s default order, so a page stays total.
+        </li>
+      </ul>
+      <Callout tone="info" title="What counts as a key">
+        A primary key, an alternate key or a unique index in the EF Core model, named whole, and
+        followed through a projection that copies it. A row type with no such key, and rows in memory,
+        declare one with <code>[Key]</code> or a member named <code>Id</code> or{" "}
+        <code>&lt;Type&gt;Id</code>. Rows projected from a <code>GroupBy</code> or a <code>Join</code>{" "}
+        need <code>[Key]</code>.
+      </Callout>
+      <Callout tone="warn" title="Without ApplyPolicy a join is bounded by nothing">
+        The caps and the key rules belong to the policy layer. A public endpoint that takes{" "}
+        <code>joins</code> unguarded lets a caller pair any two listed sources on any column.
       </Callout>
 
       <h2 id="csharp-example">C# example</h2>

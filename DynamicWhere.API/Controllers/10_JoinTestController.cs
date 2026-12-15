@@ -488,6 +488,63 @@ public class JoinTestController : ControllerBase
     }
 
     /// <summary>
+    /// Scenario 7: a join naming no Selects returns each root row as the same query without the join would: its own columns,
+    /// and no navigation the query did not include.
+    /// </summary>
+    [HttpGet("default-projection")]
+    public async Task<ActionResult<PerformanceResult>> TestDefaultProjection()
+    {
+        var metrics = new PerformanceMetrics();
+        var sw = Stopwatch.StartNew();
+
+        var filter = new Filter
+        {
+            Joins =
+            [
+                new JoinBy
+                {
+                    Sort = 1,
+                    Type = JoinType.Left,
+                    Target = "Customers",
+                    Alias = "cust",
+                    On = [new JoinCondition { LeftField = "CustomerId", RightField = "Id" }]
+                }
+            ],
+            Page = new PageBy { PageNumber = 1, PageSize = 5 }
+        };
+
+        try
+        {
+            FilterResult<dynamic> result = await _context.Orders
+                .AsNoTracking()
+                .ToListAsyncDynamic(filter, JoinSources(), getQueryString: true);
+
+            metrics.TotalTimeMs = sw.Elapsed.TotalMilliseconds;
+            metrics.RecordsReturned = result.Data.Count;
+            metrics.QueryGenerated = result.QueryString;
+
+            bool loadsItems = result.QueryString!.Contains("\"OrderItems\"", StringComparison.Ordinal);
+
+            return Ok(new PerformanceResult
+            {
+                TestName = "Dynamic Join - No Selects",
+                Metrics = metrics,
+                Input = filter,
+                Output = result.Data,
+                Success = result.TotalCount > 0 && !loadsItems,
+                Message = loadsItems
+                    ? "The join loaded OrderItems, which the query never included."
+                    : $"Returned {result.Data.Count} orders with their customer and no navigation the query did not include."
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in TestDefaultProjection");
+            return Ok(new PerformanceResult { TestName = "Dynamic Join - No Selects", Success = false, Message = ex.Message, Metrics = metrics });
+        }
+    }
+
+    /// <summary>
     /// Runs all dynamic join demonstration scenarios and aggregates their results.
     /// </summary>
     [HttpGet("run-all")]
@@ -503,7 +560,8 @@ public class JoinTestController : ControllerBase
             TestSelfJoin,
             TestTypedRootFilter,
             TestSummaryAcrossJoin,
-            TestValidationRefusal
+            TestValidationRefusal,
+            TestDefaultProjection
         })
         {
             ActionResult<PerformanceResult> action = await test();

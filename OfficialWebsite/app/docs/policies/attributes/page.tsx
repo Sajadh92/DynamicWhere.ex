@@ -401,7 +401,7 @@ await rows.ApplyPolicy(caller).ToListAsync(new Filter());`}</Code>
           <tr><td><code>[DwNoOrder]</code></td><td>Refuse sorting. The fix startup validation names for a masked field.</td></tr>
           <tr><td><code>[DwNoGroup]</code></td><td>Refuse grouping.</td></tr>
           <tr><td><code>[DwNoAggregate]</code></td><td>Refuse aggregation.</td></tr>
-          <tr><td><code>[DwNoJoin]</code></td><td>Refuse using the field as a <code>LeftField</code> or <code>RightField</code> join key in <code>JoinBy.On</code> (raises <code>FieldDeniedForJoin</code>).</td></tr>
+          <tr><td><code>[DwNoJoin]</code></td><td>Refuse using the field as a <code>LeftField</code> or <code>RightField</code> join key in <code>JoinBy.On</code> (raises <code>FieldDeniedForJoin</code>, 3.6.0). <code>[DwNoWhere]</code>, <code>[DwNoSelect]</code>, <code>[DwOperators]</code> without <code>Equal</code> and any transform refuse it as a key too — see <Link href="/docs/classes/join-by#policy">Joins under a policy</Link>.</td></tr>
           <tr><td><code>[DwOperators(Allow = ..., Deny = ...)]</code></td><td>Restrict which operators may target the field. Restrictions from several sources intersect.</td></tr>
         </tbody>
       </table>

@@ -1425,6 +1425,124 @@ public class PolicyTestController : ControllerBase
                 joinSources));
     }
 
+    /// <summary>
+    /// Joining on a field the caller may not read is refused, because the other side holds the same value.
+    /// </summary>
+    [HttpGet("joins/hidden-join-key-refused")]
+    public async Task<ActionResult<PerformanceResult>> TestHiddenJoinKeyRefused()
+    {
+        DwPolicyContext caller = await CallerAsync();
+        var joinSources = new Dictionary<string, IQueryable> { ["Managers"] = Directory() };
+
+        return await Refuses(
+            "Guarded Join - a field hidden from the result is no join key",
+            PolicyErrorCode.FieldDeniedForJoin,
+            "InternalNote is [DwNoSelect]. A join on it would hand the same value back under the other side's column.",
+            async () => await Directory().ApplyPolicy(caller).ToListAsyncDynamic(
+                new Filter
+                {
+                    Joins =
+                    [
+                        new JoinBy
+                        {
+                            Sort = 1,
+                            Target = "Managers",
+                            Alias = "mgr",
+                            On = [new JoinCondition { LeftField = "InternalNote", RightField = "LastName" }]
+                        }
+                    ],
+                    Selects = ["FirstName", "mgr.LastName"]
+                },
+                joinSources));
+    }
+
+    /// <summary>
+    /// A join whose key repeats on both sides multiplies the rows, and is refused with CapExceeded.
+    /// </summary>
+    [HttpGet("joins/many-to-many-refused")]
+    public async Task<ActionResult<PerformanceResult>> TestManyToManyJoinRefused()
+    {
+        DwPolicyContext caller = await CallerAsync();
+        var joinSources = new Dictionary<string, IQueryable> { ["Colleagues"] = Directory() };
+
+        return await Refuses(
+            "Guarded Join - a key repeating on both sides",
+            PolicyErrorCode.CapExceeded,
+            "Joining the directory to itself by Department pairs everyone with everyone in it. Off unless "
+            + "Caps.AllowManyToManyJoins is set.",
+            async () => await Directory().ApplyPolicy(caller).ToListAsyncDynamic(
+                new Filter
+                {
+                    Joins =
+                    [
+                        new JoinBy
+                        {
+                            Sort = 1,
+                            Target = "Colleagues",
+                            Alias = "peer",
+                            On = [new JoinCondition { LeftField = "Department", RightField = "Department" }]
+                        }
+                    ],
+                    Selects = ["FirstName", "peer.FirstName"]
+                },
+                joinSources));
+    }
+
+    /// <summary>
+    /// A join repeating one person does not make a group of one large enough to report.
+    /// </summary>
+    [HttpGet("joins/group-floor-counts-people")]
+    public async Task<ActionResult<PerformanceResult>> TestJoinedGroupFloorCountsPeople()
+    {
+        DwPolicyContext caller = await CallerAsync();
+        var joinSources = new Dictionary<string, IQueryable> { ["Reports"] = Directory() };
+
+        Summary Highest(string field) => new()
+        {
+            Joins =
+            [
+                new JoinBy
+                {
+                    Sort = 1,
+                    Target = "Reports",
+                    Alias = "report",
+                    On = [new JoinCondition { LeftField = "Id", RightField = "ManagerId" }]
+                }
+            ],
+            GroupBy = new GroupBy
+            {
+                Fields = [field],
+                AggregateBy = [new AggregateBy { Field = "Salary", Aggregator = Aggregator.Maximum, Alias = "Highest" }]
+            }
+        };
+
+        return await Allows(
+            "Guarded Join - the group floor counts people, not the rows that repeat them",
+            "Each manager is joined to every report, so grouping managers by Id makes groups of many rows and "
+            + "one salary. None of them is reported.",
+            async () =>
+            {
+                int repeated = await Directory()
+                    .Join(Directory(), manager => (Guid?)manager.Id, report => report.ManagerId, (manager, _) => manager.Id)
+                    .GroupBy(id => id)
+                    .CountAsync(group => group.Count() > 1);
+
+                if (repeated == 0)
+                {
+                    throw new InvalidOperationException("Expected a manager with several reports, and found none.");
+                }
+
+                SummaryResult result = await Directory().ApplyPolicy(caller).ToListAsync(Highest("Id"), joinSources);
+
+                if (result.Data.Count != 0 || result.TotalCount != 0)
+                {
+                    throw new InvalidOperationException("FAILED OPEN. One manager's salary was reported as a group.");
+                }
+
+                return new { ManagersWithSeveralReports = repeated, GroupsReported = result.TotalCount };
+            });
+    }
+
     #endregion
 
     /// <summary>Collects audit events in memory so an endpoint can show them.</summary>

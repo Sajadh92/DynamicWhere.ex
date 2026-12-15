@@ -31,7 +31,11 @@ internal static partial class FilterSanitizer
         TClause Clause,
         TypePolicy RootPolicy,
         IReadOnlyList<SanitizedJoinedEntity> JoinedEntities,
-        IReadOnlyList<string>? RootProjectedPaths);
+        IReadOnlyList<string>? RootProjectedPaths)
+    {
+        /// <summary>The group-size floors a summary's result is held to, with the columns that measure each.</summary>
+        internal IReadOnlyList<GroupFloor.Joined> Floors { get; init; } = Array.Empty<GroupFloor.Joined>();
+    }
 
     private sealed class JoinedGateEntry
     {
@@ -211,6 +215,9 @@ internal static partial class FilterSanitizer
         // Also validate structural key type compatibility when no unknown strict placeholders remain.
         ValidateKeyTypesAfterGating(typeof(T), working.Joins!, joinedEntries);
 
+        // After the keys are gated, so a key this caller may not use is refused as one first.
+        JoinCardinality cardinality = GateCardinality(rootQuery, joinedEntries, rootGate);
+
         // 7. Gate Conditions, Orders (+ DefaultOrder / Tiebreak on TRoot), and Selects.
         GateJoinedConditions(working.ConditionGroup, rootGate, byAlias);
 
@@ -227,6 +234,13 @@ internal static partial class FilterSanitizer
         else if (applyDefaultOrder && DefaultOrders<T>(rootGate) is { Count: > 0 } defaults)
         {
             working.Orders = defaults;
+        }
+
+        if (DefaultOrder.Tiebreaks(typeof(T), options)
+            && (callerOrdered ? tiebreak : applyDefaultOrder)
+            && working.Orders is { Count: > 0 } ordered)
+        {
+            OrderWithinRoot(ordered, joinedEntries, cardinality);
         }
 
         (IReadOnlyList<string>? rootProjected, Dictionary<int, IReadOnlyList<string>?> joinedProjectedMap) =
@@ -385,6 +399,7 @@ internal static partial class FilterSanitizer
         // 6. Gate On keys, Conditions, Grouping, Having, and Summary Orders.
         GateJoinOnKeys(joinedEntries, rootGate, byAlias);
         ValidateKeyTypesAfterGating(typeof(T), working.Joins!, joinedEntries);
+        JoinCardinality cardinality = GateCardinality(rootQuery, joinedEntries, rootGate);
 
         GateJoinedConditions(working.ConditionGroup, rootGate, byAlias);
         GateJoinedGrouping(working.GroupBy, rootGate, byAlias);
@@ -426,11 +441,12 @@ internal static partial class FilterSanitizer
 
         // 8. Inject GroupFloor (k-anonymity floor across TRoot and all joined entities).
         SanitizedJoinPlan<Summary> planBeforeFloor = new(working, rootGate.TypePolicy, sanitizedJoined, null);
+        IReadOnlyList<GroupFloor.Joined> floors;
 
         try
         {
-            int floor = GroupFloor.ForJoined(working, typeof(T), planBeforeFloor, options);
-            GroupFloor.Inject(working, floor, rootGate.IsDryRun, trace);
+            floors = GroupFloor.InjectJoined(
+                working, typeof(T), rootQuery, planBeforeFloor, cardinality, options, rootGate.IsDryRun, trace);
         }
         catch (ArgumentException taken)
         {
@@ -443,7 +459,7 @@ internal static partial class FilterSanitizer
             };
         }
 
-        return planBeforeFloor;
+        return planBeforeFloor with { Floors = floors };
     }
 
     // ------------------------------------------------------------------ Helpers
@@ -1138,20 +1154,75 @@ internal static partial class FilterSanitizer
             foreach (JoinCondition cond in entry.Join.On)
             {
                 (Gate leftGate, _, string leftRel) = RouteField(cond.LeftField!, rootGate, byAlias);
-                FieldPolicy leftPolicy = leftGate.PolicyFor(leftRel, PolicyFeature.Join);
 
-                if (!leftPolicy.Allows(PolicyFeature.Join))
+                leftGate.RequireJoinKey(leftRel);
+                entry.Gate.RequireJoinKey(cond.RightField!);
+            }
+        }
+    }
+
+    /// <summary>Reads how often each source can appear, and refuses a join that multiplies rows without bound.</summary>
+    private static JoinCardinality GateCardinality(
+        IQueryable? rootQuery,
+        List<JoinedGateEntry> joinedEntries,
+        Gate rootGate)
+    {
+        JoinCardinality cardinality = JoinCardinality.Read(
+            rootQuery,
+            joinedEntries.Select(entry => (entry.Join, entry.Source)).ToList());
+
+        if (cardinality.ManyToMany is int position)
+        {
+            rootGate.CheckManyToMany(joinedEntries[position].Alias);
+        }
+
+        return cardinality;
+    }
+
+    /// <summary>
+    /// Ends an order that tells root rows apart with the key of every source that repeats them.
+    /// </summary>
+    /// <remarks>
+    /// The default order a type declares as its tiebreak makes a page total over that type's rows. A join
+    /// matching several rows to one repeats the root row, and the copies then tie on every field of it, so a
+    /// page could show one of them twice and another never. The default order's own rules apply: a key this
+    /// caller may not order by is left out and recorded.
+    /// </remarks>
+    private static void OrderWithinRoot(
+        List<OrderBy> orders,
+        List<JoinedGateEntry> joinedEntries,
+        JoinCardinality cardinality)
+    {
+        foreach (JoinedGateEntry entry in joinedEntries)
+        {
+            if (entry.Source is null || !cardinality.FansOut(entry.Index))
+            {
+                continue;
+            }
+
+            foreach (string member in RowKey.Of(entry.Source))
+            {
+                string field = $"{entry.Alias}.{member}";
+
+                if (orders.Exists(order => string.Equals(order.Field, field, StringComparison.OrdinalIgnoreCase)))
                 {
-                    leftGate.Deny(leftRel, PolicyFeature.Join, PolicyErrorCode.FieldDeniedForJoin, leftPolicy);
+                    continue;
                 }
 
-                string rightRel = cond.RightField!;
-                FieldPolicy rightPolicy = entry.Gate.PolicyFor(rightRel, PolicyFeature.Join);
+                FieldPolicy policy = entry.Gate.PolicyFor(member, PolicyFeature.None);
 
-                if (!rightPolicy.Allows(PolicyFeature.Join))
+                if (!policy.Allows(PolicyFeature.Order))
                 {
-                    entry.Gate.Deny(rightRel, PolicyFeature.Join, PolicyErrorCode.FieldDeniedForJoin, rightPolicy);
+                    entry.Gate.SkipDefaultOrder(member, policy);
+
+                    if (!entry.Gate.IsDryRun)
+                    {
+                        continue;
+                    }
                 }
+
+                entry.Gate.PolicyFor(member, PolicyFeature.Order);
+                orders.Add(new OrderBy { Sort = orders.Max(order => order.Sort) + 1, Field = field });
             }
         }
     }
@@ -1330,7 +1401,8 @@ internal static partial class FilterSanitizer
             }
             else
             {
-                effectiveRoot = DefaultRootScalarAndAllowedPaths(rootGate, rootRows);
+                // Nothing on the root is withheld, so the root hands back what it would with nothing withheld anywhere.
+                effectiveRoot = rootRows.DefaultMembers(typeof(T));
             }
 
             combined.AddRange(effectiveRoot);
@@ -1496,30 +1568,6 @@ internal static partial class FilterSanitizer
         {
             return new List<string>();
         }
-    }
-
-    private static List<string> DefaultRootScalarAndAllowedPaths(Gate rootGate, RowShape rootRows)
-    {
-        List<string> paths = new();
-
-        foreach (PropertyInfo prop in rootGate.Members())
-        {
-            if (ReservedNames.Starts(prop.Name))
-            {
-                continue;
-            }
-
-            if (Gate.HoldsValue(prop.PropertyType) && rootRows.CarriesValue(prop.Name))
-            {
-                paths.Add(prop.Name);
-            }
-            else if (rootRows.Carries(prop.Name))
-            {
-                paths.Add(prop.Name);
-            }
-        }
-
-        return paths;
     }
 
     private static void GateJoinedGrouping(

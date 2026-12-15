@@ -1,8 +1,10 @@
+using System.Linq.Expressions;
 using System.Reflection;
 using DynamicWhere.ex.Classes.Core;
 using DynamicWhere.ex.Enums;
 using DynamicWhere.ex.Exceptions;
 using DynamicWhere.ex.Optimization.Cache.Source;
+using Microsoft.EntityFrameworkCore;
 
 namespace DynamicWhere.ex.Source;
 
@@ -27,6 +29,9 @@ internal sealed class JoinScope
 
     /// <summary>Maximum number of joins carried in a flat <c>DwJoinRow</c> before falling back to chained <c>DwJoinNode</c> wrappers.</summary>
     internal const int MaxFlatJoins = 8;
+
+    /// <summary>The most columns one join's key may have.</summary>
+    internal const int MaxKeyColumns = 8;
 
     /// <summary>The CLR type of the root query entity.</summary>
     internal Type RootType { get; }
@@ -101,7 +106,7 @@ internal sealed class JoinScope
                     ? true
                     : null;
 
-        return BuildCore(
+        JoinScope scope = BuildCore(
             rootType,
             joins,
             (join, targetName) =>
@@ -139,6 +144,61 @@ internal sealed class JoinScope
                 return (elementType, matched);
             },
             rootPolicyAliases);
+
+        if (rootIsEf is true)
+        {
+            RefuseMixedQueryFilters(rootQuery!, scope);
+        }
+
+        return scope;
+    }
+
+    /// <summary>
+    /// Refuses a request some of whose sources ignore the model's query filters and some of which do not.
+    /// </summary>
+    /// <remarks>
+    /// EF Core reads <c>IgnoreQueryFilters</c> anywhere in a query as applying to all of it. One source that
+    /// asks for it would therefore lift the tenant or soft-delete filter of every other source joined to it,
+    /// the root included, and return rows the host believes are filtered.
+    /// </remarks>
+    private static void RefuseMixedQueryFilters(IQueryable rootQuery, JoinScope scope)
+    {
+        bool ignored = IgnoresQueryFilters(rootQuery);
+
+        foreach (JoinScopeEntry entry in scope.Entries)
+        {
+            if (entry.Source is not null && IgnoresQueryFilters(entry.Source) != ignored)
+            {
+                throw new LogicException(ErrorCode.JoinQueryFiltersMismatch(entry.Target));
+            }
+        }
+    }
+
+    private static bool IgnoresQueryFilters(IQueryable source)
+    {
+        QueryFilterFinder finder = new();
+
+        finder.Visit(source.Expression);
+
+        return finder.Found;
+    }
+
+    private sealed class QueryFilterFinder : ExpressionVisitor
+    {
+        internal bool Found { get; private set; }
+
+        public override Expression? Visit(Expression? node) => Found ? node : base.Visit(node);
+
+        protected override Expression VisitMethodCall(MethodCallExpression node)
+        {
+            Found |= node.Method.DeclaringType == typeof(EntityFrameworkQueryableExtensions)
+                     && node.Method.Name == nameof(EntityFrameworkQueryableExtensions.IgnoreQueryFilters);
+
+            return Found ? node : base.VisitMethodCall(node);
+        }
+
+        // A query root is EF Core's own node and holds nothing this looks for.
+        protected override Expression VisitExtension(Expression node) => node;
     }
 
     /// <summary>
@@ -233,6 +293,11 @@ internal sealed class JoinScope
             if (join.On is null || join.On.Count == 0)
             {
                 throw new LogicException(ErrorCode.JoinMustHaveConditions);
+            }
+
+            if (join.On.Count > MaxKeyColumns)
+            {
+                throw new LogicException(ErrorCode.JoinHasTooManyConditions(MaxKeyColumns));
             }
 
             List<ResolvedJoinCondition> conditions = new(join.On.Count);

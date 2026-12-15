@@ -554,6 +554,7 @@ namespace DynamicWhere.Tests.Policies
             copy.Caps.MaxAggregates = inForce.Caps.MaxAggregates;
             copy.Caps.MaxOrderFields = inForce.Caps.MaxOrderFields;
             copy.Caps.MaxJoins = inForce.Caps.MaxJoins;
+            copy.Caps.AllowManyToManyJoins = inForce.Caps.AllowManyToManyJoins;
             copy.Caps.MaxNavigationDepth = inForce.Caps.MaxNavigationDepth;
             copy.Caps.MaxQueryCost = inForce.Caps.MaxQueryCost;
             copy.Caps.DefaultFieldCost = inForce.Caps.DefaultFieldCost;

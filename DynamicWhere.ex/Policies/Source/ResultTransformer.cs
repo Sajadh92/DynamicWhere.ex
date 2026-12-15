@@ -124,7 +124,8 @@ internal static class ResultTransformer
                 continue;
             }
 
-            ExpandoObject? rebuilt = Rebuild(row, byColumn, renamed, drop);
+            ExpandoObject? rebuilt = Rebuild(
+                row, byColumn, renamed, drop is null ? Array.Empty<string>() : new[] { drop });
 
             if (rebuilt is not null)
             {
@@ -150,7 +151,7 @@ internal static class ResultTransformer
     /// object, and a test can read a column by name without reflection.
     /// </remarks>
     private static ExpandoObject? Rebuild(
-        object row, Dictionary<string, string> byColumn, List<string> renamed, string? drop)
+        object row, Dictionary<string, string> byColumn, List<string> renamed, IReadOnlyCollection<string> drop)
     {
         Dictionary<string, PropertyInfo> properties = CacheReflection.GetTypeProperties(row.GetType());
 
@@ -159,7 +160,7 @@ internal static class ResultTransformer
         foreach (KeyValuePair<string, PropertyInfo> property in properties)
         {
             if (byColumn.ContainsKey(property.Key)
-                || string.Equals(property.Key, drop, StringComparison.OrdinalIgnoreCase))
+                || drop.Contains(property.Key, StringComparer.OrdinalIgnoreCase))
             {
                 any = true;
                 break;
@@ -177,7 +178,7 @@ internal static class ResultTransformer
         foreach (KeyValuePair<string, PropertyInfo> property in properties)
         {
             if (property.Value.GetIndexParameters().Length != 0
-                || string.Equals(property.Key, drop, StringComparison.OrdinalIgnoreCase))
+                || drop.Contains(property.Key, StringComparer.OrdinalIgnoreCase))
             {
                 continue;
             }
@@ -268,10 +269,63 @@ internal static class ResultTransformer
         return dropped;
     }
 
-    /// <summary>Reads the size column this library added, or null when it cannot be read.</summary>
-    private static int? SizeOf(object row)
+    /// <summary>
+    /// Drops every group of a joined summary that holds too few records of some source, recording each one.
+    /// </summary>
+    /// <remarks>
+    /// As <see cref="Suppress"/>, once per floor. A group has to reach every floor, on any of the columns
+    /// that measure it; a column that cannot be read reaches nothing.
+    /// </remarks>
+    internal static void SuppressJoined(
+        SummaryResult result, IReadOnlyList<GroupFloor.Joined> floors, bool dryRun, PolicyTrace trace)
     {
-        PropertyInfo? column = CacheReflection.FindProperty(row.GetType(), GroupFloor.SizeAlias);
+        if (floors.Count == 0 || result.Data.Count == 0)
+        {
+            return;
+        }
+
+        List<dynamic> kept = new(result.Data.Count);
+
+        foreach (object row in result.Data)
+        {
+            bool small = false;
+
+            foreach (GroupFloor.Joined floor in floors)
+            {
+                int? size = floor.Columns.Max(column => SizeOf(row, column));
+
+                if (size is not null && size >= floor.Floor)
+                {
+                    continue;
+                }
+
+                small = true;
+
+                trace.Add(new PolicyDecision(
+                    GroupFloor.SizeAlias,
+                    PolicyFeature.Aggregate,
+                    PolicyAction.Dropped,
+                    size is null
+                        ? $"a group whose size could not be read, below the group floor of {floor.Floor}"
+                        : $"a group of {size}, below the group floor of {floor.Floor}"));
+            }
+
+            if (!small)
+            {
+                kept.Add(row);
+            }
+        }
+
+        if (!dryRun)
+        {
+            result.Data = kept;
+        }
+    }
+
+    /// <summary>Reads a size column this library added, or null when it cannot be read.</summary>
+    private static int? SizeOf(object row, string alias = GroupFloor.SizeAlias)
+    {
+        PropertyInfo? column = CacheReflection.FindProperty(row.GetType(), alias);
 
         if (column is null)
         {
@@ -686,7 +740,7 @@ internal static class ResultTransformer
 
                         if (childObj is not null)
                         {
-                            ExpandoObject? childRebuilt = Rebuild(childObj, jEntry.ByColumn, jEntry.Renamed, drop: null);
+                            ExpandoObject? childRebuilt = Rebuild(childObj, jEntry.ByColumn, jEntry.Renamed, Array.Empty<string>());
 
                             if (childRebuilt is not null)
                             {
@@ -866,13 +920,13 @@ internal static class ResultTransformer
 
     /// <summary>
     /// Rewrites aliased grouping-key columns across root and joined entities in a summary result,
-    /// and optionally drops the internal group-floor column.
+    /// and drops the columns the group floor added.
     /// </summary>
     internal static void RenameJoinedSummary(
         List<dynamic>? rows,
         FilterSanitizer.SanitizedJoinPlan<Summary> plan,
         PolicyTrace trace,
-        string? drop = null)
+        IReadOnlyCollection<string> drop)
     {
         if (rows is null || rows.Count == 0)
         {
@@ -896,7 +950,7 @@ internal static class ResultTransformer
             }
         }
 
-        if (byColumn.Count == 0 && drop is null)
+        if (byColumn.Count == 0 && drop.Count == 0)
         {
             return;
         }

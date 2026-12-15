@@ -18,7 +18,7 @@ export default function Page() {
       <p>
         Every validation failure in DynamicWhere.ex throws a{" "}
         <code>LogicException</code> (which inherits from <code>Exception</code>).
-        The <code>Message</code> property carries one of the 45 stable error strings
+        The <code>Message</code> property carries one of the 48 stable error strings
         listed below, so you can pattern‑match them in middleware and surface
         meaningful problems to API callers.
       </p>
@@ -99,7 +99,7 @@ export default function Page() {
 });`}</Code>
       </Callout>
 
-      <h2 id="all-errors">All 45 error codes</h2>
+      <h2 id="all-errors">All 48 error codes</h2>
       <p>
         Codes wrapped in <code>(parens)</code> are parameterized — the bracketed
         token in the message is replaced at runtime with the offending operator,
@@ -463,6 +463,21 @@ export default function Page() {
             <td><code>JoinProviderMismatch(target)</code></td>
             <td><code>{`JoinSource[{target}]QueryProviderMismatch`}</code></td>
             <td>Mixes an in-memory <code>EnumerableQuery</code> source with an EF Core database <code>IQueryable</code></td>
+          </tr>
+          <tr>
+            <td><code>JoinQueryFiltersMismatch(target)</code></td>
+            <td><code>{`JoinSource[{target}]QueryFiltersMismatch`}</code></td>
+            <td>Some of the joined queries call <code>IgnoreQueryFilters()</code> and some do not. EF Core would apply it to all of them</td>
+          </tr>
+          <tr>
+            <td><code>InvalidJoinType</code></td>
+            <td><code>JoinMustHasValidType</code></td>
+            <td><code>JoinBy.Type</code> is a number naming neither <code>Inner</code> nor <code>Left</code></td>
+          </tr>
+          <tr>
+            <td><code>JoinHasTooManyConditions(most)</code></td>
+            <td><code>JoinMustHasAtMost[8]OnConditions</code></td>
+            <td><code>JoinBy.On</code> holds more than eight conditions</td>
           </tr>
         </tbody>
       </table>

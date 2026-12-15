@@ -73,3 +73,15 @@ Accept: application/json
 ### Guarded Policy Join: DwCaps.MaxJoins cap refusal
 GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/max-joins-cap-exceeded
 Accept: application/json
+
+### Guarded Policy Join: a field hidden from the result is no join key
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/hidden-join-key-refused
+Accept: application/json
+
+### Guarded Policy Join: a key repeating on both sides is refused
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/many-to-many-refused
+Accept: application/json
+
+### Guarded Policy Join: the group floor counts people, not joined rows
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/group-floor-counts-people
+Accept: application/json

@@ -325,7 +325,8 @@ export default function Page() {
         <code>AsQueryable()</code> and delegate to the typed overload — handy
         for unit tests and in-process pipelines. Nothing else has one: there is
         no <code>ToListDynamic(Summary)</code>, and no async or composable
-        method works on an <code>IEnumerable&lt;T&gt;</code> source.
+        method works on an <code>IEnumerable&lt;T&gt;</code> source. Counting every
+        overload, the library ships <strong>46</strong> extension methods.
       </p>
 
       <Callout tone="note">

@@ -15,7 +15,7 @@ export default function Page() {
   return (
     <DocPage pathname="/docs/policies/admin">
       <h1>Admin API</h1>
-      <Code lang="bash">{`dotnet add package DynamicWhere.ex.Policies.AspNetCore --version 3.5.0`}</Code>
+      <Code lang="bash">{`dotnet add package DynamicWhere.ex.Policies.AspNetCore --version 3.6.0`}</Code>
       <Code lang="csharp">{`app.MapDwPolicyAdmin(options =>
 {
     options.RoutePrefix  = "/dw-policies";    // the default; mount it anywhere
@@ -159,7 +159,11 @@ export default function Page() {
         comes back as <code>Allow</code> with a null <code>decidedBy</code>. Each field in{" "}
         <code>POST /schema</code> likewise carries <code>canJoin</code> alongside{" "}
         <code>canWhere</code>, <code>canSelect</code>, <code>canOrder</code>,{" "}
-        <code>canGroup</code>, and <code>canAggregate</code>.{" "}
+        <code>canGroup</code>, <code>canAggregate</code> and{" "}
+        <code>canSegment</code>. <code>canJoin</code> is the whole answer, where the{" "}
+        <code>Join</code> entry here is one feature&apos;s: a field{" "}
+        <code>[DwNoWhere]</code> or <code>[DwNoSelect]</code> covers is no join key
+        even where <code>Join</code> itself reads <code>Allow</code>.{" "}
         <code>isSealed</code> says an attribute decided at least one feature
         absolutely. A source renders as{" "}
         <code>Rule {"{id}"} [Kind:Key]</code>, or as the attribute&apos;s type
@@ -220,7 +224,9 @@ export default function Page() {
         <code>&lt;alias&gt;.&lt;PublicAlias&gt;</code> paths across all clauses,
         and drops denied joined fields — turning malformed join shapes into a{" "}
         <code>400 Bad Request</code> and policy refusals into{" "}
-        <code>wouldRun: false</code>.
+        <code>wouldRun: false</code>. A simulation holds no query, so it cannot see
+        whether a join key repeats on both sides; the query itself can still be
+        refused for that, with <code>CapExceeded</code>.
       </p>
 
       <h2 id="claims">From a ClaimsPrincipal</h2>

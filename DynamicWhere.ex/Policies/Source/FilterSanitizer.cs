@@ -4085,6 +4085,72 @@ internal static partial class FilterSanitizer
             }
         }
 
+        /// <summary>
+        /// Refuses a field as a join key, when its policy does not allow everything a key discloses.
+        /// </summary>
+        /// <remarks>
+        /// A key is more than a place two sources meet. The join keeps the rows where the two sides are equal,
+        /// which is a filter, and the other side's column then holds the same value, which the caller may read
+        /// and group by under that column's own policy. So a field withheld from filtering or from the result,
+        /// or only handed back transformed, would be read in full by joining it to a table that lists its
+        /// values. Refused in both tiers: dropping a key widens the join.
+        /// </remarks>
+        internal void RequireJoinKey(string fieldPath)
+        {
+            FieldPolicy policy = PolicyFor(fieldPath, PolicyFeature.Join);
+
+            if (!policy.Allows(PolicyFeature.Join))
+            {
+                Deny(fieldPath, PolicyFeature.Join, PolicyErrorCode.FieldDeniedForJoin, policy);
+
+                return;
+            }
+
+            string? reason = !policy.Allows(PolicyFeature.Where) || !policy.AllowsOperator(Operator.Equal)
+                ? "a join compares its key for equality, which this caller may not filter the field by"
+                : !policy.Allows(PolicyFeature.Select)
+                    ? "the other side of a join holds the same value, and the field is denied for projection"
+                    : policy.IsTransformed
+                        ? "the other side of a join holds the stored value, and the field is only handed back transformed"
+                        : null;
+
+            if (reason is null)
+            {
+                return;
+            }
+
+            _trace.Add(new PolicyDecision(fieldPath, PolicyFeature.Join, PolicyAction.Denied, reason));
+
+            if (!IsDryRun)
+            {
+                throw Exception(fieldPath, PolicyFeature.Join, PolicyErrorCode.FieldDeniedForJoin, policy);
+            }
+        }
+
+        /// <summary>Refuses a join whose key repeats on both sides, unless the host allows one.</summary>
+        internal void CheckManyToMany(string alias)
+        {
+            if (_options.Caps.AllowManyToManyJoins)
+            {
+                return;
+            }
+
+            string origin =
+                $"join '{alias}' matches on a key that repeats on both sides, which multiplies the rows; "
+                + "AllowManyToManyJoins is off";
+
+            _trace.Add(new PolicyDecision(WholeClause, PolicyFeature.None, PolicyAction.Denied, origin));
+
+            if (!IsDryRun)
+            {
+                throw new PolicyException(
+                    PolicyErrorCode.CapExceeded, WholeClause, PolicyFeature.None, _options.Tier)
+                {
+                    SourceOrigin = origin
+                };
+            }
+        }
+
         /// <summary>Refuses a filter holding more conditions than the budget allows.</summary>
         internal void CheckConditionCount(int count)
         {

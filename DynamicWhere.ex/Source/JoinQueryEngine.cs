@@ -106,7 +106,7 @@ internal static class JoinQueryEngine
         bool isInMemory = query.Provider is EnumerableQuery;
 
         // Validate selects up-front so malformed selects fail consistently before query execution.
-        string selector = BuildJoinedDynamicSelectString(filter.Selects, scope, isInMemory, sourceOverrides);
+        string selector = BuildJoinedDynamicSelectString(filter.Selects, scope, isInMemory, RowShape.Of(query), sourceOverrides);
 
         IQueryable carrier = JoinComposer.Compose(query, scope, sourceOverrides);
 
@@ -294,7 +294,7 @@ internal static class JoinQueryEngine
 
         JoinScope scope = BuildAndRequireScope(typeof(T), query, filter.Joins, joinSources);
         bool isInMemory = query.Provider is EnumerableQuery;
-        string selector = BuildJoinedDynamicSelectString(filter.Selects, scope, isInMemory, sourceOverrides);
+        string selector = BuildJoinedDynamicSelectString(filter.Selects, scope, isInMemory, RowShape.Of(query), sourceOverrides);
 
         IQueryable carrier = JoinComposer.Compose(query, scope, sourceOverrides);
 
@@ -358,7 +358,7 @@ internal static class JoinQueryEngine
 
         JoinScope scope = BuildAndRequireScope(typeof(T), query, filter.Joins, joinSources);
         bool isInMemory = query.Provider is EnumerableQuery;
-        string selector = BuildJoinedDynamicSelectString(filter.Selects, scope, isInMemory, sourceOverrides);
+        string selector = BuildJoinedDynamicSelectString(filter.Selects, scope, isInMemory, RowShape.Of(query), sourceOverrides);
 
         IQueryable carrier = JoinComposer.Compose(query, scope, sourceOverrides);
 
@@ -763,12 +763,7 @@ internal static class JoinQueryEngine
         ResolvedJoinPath resolved = scope.ResolvePath(condition.Field, allowWholeAlias: false);
         condition.Field = resolved.NormalizedCallerPath;
 
-        ValidateConditionOperatorAndValues(
-            condition,
-            resolved.OwnerType,
-            resolved.RelativePath,
-            resolved.FieldType,
-            resolved.NormalizedCallerPath);
+        Validator.ValidateValues(condition, resolved.OwnerType, resolved.RelativePath);
 
         string[] props = resolved.RelativePath.Split('.');
         Type type = resolved.OwnerType;
@@ -882,81 +877,6 @@ internal static class JoinQueryEngine
         }
 
         return $"({exprPrefix})";
-    }
-
-    private static void ValidateConditionOperatorAndValues(
-        Condition condition,
-        Type ownerType,
-        string relativePath,
-        Type memberType,
-        string callerFieldForDiagnostics)
-    {
-        switch (condition.Operator)
-        {
-            case Operator.Between:
-            case Operator.NotBetween:
-                if (condition.Values.Count != 2)
-                {
-                    throw new LogicException(ErrorCode.RequiredTwoValue);
-                }
-                break;
-
-            case Operator.In:
-            case Operator.NotIn:
-            case Operator.IIn:
-            case Operator.INotIn:
-                if (condition.Values.Count == 0)
-                {
-                    throw new LogicException(ErrorCode.RequiredValues);
-                }
-                break;
-
-            case Operator.IsNull:
-            case Operator.IsNotNull:
-                if (condition.Values.Count != 0)
-                {
-                    throw new LogicException(ErrorCode.NotRequiredValues);
-                }
-                break;
-
-            default:
-                if (condition.Values.Count != 1)
-                {
-                    throw new LogicException(ErrorCode.RequiredOneValue(condition.Operator.ToString()));
-                }
-                break;
-        }
-
-        List<string> normalized = Normalizer.Normalize(condition.Values);
-
-        switch (condition.DataType)
-        {
-            case DataType.Guid:
-                if (normalized.Any(v => !Guid.TryParse(v, out _)))
-                {
-                    throw new LogicException(ErrorCode.InvalidFormat);
-                }
-                break;
-
-            case DataType.Number:
-                NumberValue.Read(normalized, ownerType, relativePath, condition.Operator);
-                break;
-
-            case DataType.Boolean:
-                if (normalized.Any(v => !bool.TryParse(v, out _)))
-                {
-                    throw new LogicException(ErrorCode.InvalidFormat);
-                }
-                break;
-
-            case DataType.Date:
-            case DataType.DateTime:
-                foreach (string value in normalized)
-                {
-                    DateValue.Read(value, memberType, callerFieldForDiagnostics);
-                }
-                break;
-        }
     }
 
     private static string BuildOrderString(OrderBy order, JoinScope scope)
@@ -1143,6 +1063,7 @@ internal static class JoinQueryEngine
         List<string>? selects,
         JoinScope scope,
         bool isInMemory,
+        RowShape rootRows,
         IReadOnlyDictionary<int, IQueryable>? sourceOverrides)
     {
         string rootPrefix = scope.GetCarrierPrefix(null);
@@ -1151,14 +1072,9 @@ internal static class JoinQueryEngine
         {
             List<string> defaultParts = new();
 
-            foreach (KeyValuePair<string, PropertyInfo> prop in CacheReflection.GetTypeProperties(scope.RootType))
+            foreach (string member in rootRows.DefaultMembers(scope.RootType))
             {
-                if (prop.Value.CanRead
-                    && prop.Value.GetIndexParameters().Length == 0
-                    && !ReservedNames.Starts(prop.Value.Name))
-                {
-                    defaultParts.Add($"{rootPrefix}.{prop.Value.Name} as {prop.Value.Name}");
-                }
+                defaultParts.Add($"{rootPrefix}.{member} as {member}");
             }
 
             foreach (JoinScopeEntry entry in scope.Entries)
@@ -1248,7 +1164,8 @@ internal static class JoinQueryEngine
                 isRoot: true,
                 lambdaPrefix: null,
                 lambdaDepth: 0,
-                nullPropagateReferences: isInMemory));
+                nullPropagateReferences: isInMemory,
+                useCastForNullableValues: !isInMemory));
         }
 
         foreach (JoinScopeEntry entry in aliasOrder)
@@ -1283,7 +1200,7 @@ internal static class JoinQueryEngine
                 lambdaPrefix: null,
                 lambdaDepth: 0,
                 nullPropagateReferences: isInMemory && entry.CanBeNull && !canTestObjectNull,
-                useCastForNullableValues: !isInMemory && entry.CanBeNull && !canTestObjectNull);
+                useCastForNullableValues: !isInMemory);
 
             parts.Add(canTestObjectNull
                 ? $"iif({joinPrefix} == null, null, new({innerBody})) as {entry.Alias}"
@@ -1374,7 +1291,8 @@ internal static class JoinQueryEngine
                         throw new LogicException(ErrorCode.AggregationFieldCannotBeCollection);
                     }
 
-                    if (!CacheReflection.IsSimpleType(resolvedAgg.FieldType))
+                    // The group floor counts a source by its key, which may be a value object of the host's own.
+                    if (!CacheReflection.IsSimpleType(resolvedAgg.FieldType) && aggregate is not GroupFloor.SizeColumn)
                     {
                         throw new LogicException(ErrorCode.AggregationFieldMustBeSimpleType);
                     }
@@ -1440,7 +1358,7 @@ internal static class JoinQueryEngine
 
         if (summary.Having is not null)
         {
-            ValidateHavingGroup(summary.Having, aliasTypes);
+            Validator.ValidateHavingConditionGroup(summary.Having, aliasTypes);
         }
 
         // Build collision-free GroupBy key selector and Select projection.
@@ -1467,6 +1385,12 @@ internal static class JoinQueryEngine
             string aggExpr = aggregate.Aggregator switch
             {
                 Aggregator.Count => "Count()",
+
+
+                // SQL leaves NULL out of COUNT(DISTINCT) and LINQ to objects counts it, so over rows in memory a
+                // floor would take an unmatched left join for one more record.
+                Aggregator.CountDistinct when isInMemory && aggregate is GroupFloor.SizeColumn =>
+                    $"Select({fieldExpr}).Where($ != null).Distinct().Count()",
                 Aggregator.CountDistinct => $"Select({fieldExpr}).Distinct().Count()",
                 Aggregator.Sumation => $"Sum({fieldExpr})",
                 Aggregator.Average => $"Average({fieldExpr})",
@@ -1511,74 +1435,6 @@ internal static class JoinQueryEngine
         }
 
         return path.CarrierPath;
-    }
-
-    private static void ValidateHavingGroup(ConditionGroup group, IReadOnlyDictionary<string, Type?> validAliases)
-    {
-        group.Validate();
-
-        foreach (Condition condition in group.Conditions)
-        {
-            condition.Values ??= new List<object>();
-
-            if (string.IsNullOrWhiteSpace(condition.Field))
-            {
-                throw new LogicException(ErrorCode.InvalidField);
-            }
-
-            if (!validAliases.TryGetValue(condition.Field, out Type? aliasType))
-            {
-                throw new LogicException(ErrorCode.HavingFieldMustExistInAggregateByAlias(condition.Field));
-            }
-
-            switch (condition.Operator)
-            {
-                case Operator.Between:
-                case Operator.NotBetween:
-                    if (condition.Values.Count != 2) throw new LogicException(ErrorCode.RequiredTwoValue);
-                    break;
-                case Operator.In:
-                case Operator.NotIn:
-                case Operator.IIn:
-                case Operator.INotIn:
-                    if (condition.Values.Count == 0) throw new LogicException(ErrorCode.RequiredValues);
-                    break;
-                case Operator.IsNull:
-                case Operator.IsNotNull:
-                    if (condition.Values.Count != 0) throw new LogicException(ErrorCode.NotRequiredValues);
-                    break;
-                default:
-                    if (condition.Values.Count != 1) throw new LogicException(ErrorCode.RequiredOneValue(condition.Operator.ToString()));
-                    break;
-            }
-
-            List<string> normalized = Normalizer.Normalize(condition.Values);
-
-            switch (condition.DataType)
-            {
-                case DataType.Guid:
-                    if (normalized.Any(v => !Guid.TryParse(v, out _))) throw new LogicException(ErrorCode.InvalidFormat);
-                    break;
-                case DataType.Number:
-                    NumberValue.Read(normalized);
-                    break;
-                case DataType.Boolean:
-                    if (normalized.Any(v => !bool.TryParse(v, out _))) throw new LogicException(ErrorCode.InvalidFormat);
-                    break;
-                case DataType.Date:
-                case DataType.DateTime:
-                    foreach (string v in normalized)
-                    {
-                        DateValue.Read(v, aliasType, condition.Field);
-                    }
-                    break;
-            }
-        }
-
-        foreach (ConditionGroup sub in group.SubConditionGroups)
-        {
-            ValidateHavingGroup(sub, validAliases);
-        }
     }
 
     private static string BuildSummaryOrdersString(List<OrderBy> orders) =>

@@ -320,7 +320,16 @@ public sealed class PolicySchemaField
     public bool CanSegment => Can(Enums.PolicyFeature.Segment);
 
     /// <summary>True when the caller may use this field as a key in a dynamic join.</summary>
-    public bool CanJoin => Can(Enums.PolicyFeature.Join);
+    /// <remarks>
+    /// A key is compared for equality and its value can be read from the other side of the join, so a field
+    /// the caller may not join on, filter by equality, read, or read unchanged is not one.
+    /// </remarks>
+    public bool CanJoin =>
+        Can(Enums.PolicyFeature.Join)
+        && CanWhere
+        && CanSelect
+        && !IsMasked
+        && (AllowedOperators is null || AllowedOperators.Contains(Operator.Equal));
 
     /// <summary>
     /// True when the value is transformed on its way out.

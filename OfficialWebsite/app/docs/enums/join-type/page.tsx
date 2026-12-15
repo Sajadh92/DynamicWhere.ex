@@ -56,7 +56,9 @@ export default function Page() {
 
       <Callout tone="info">
         <code>Inner</code> (<code>0</code>) is the default when <code>type</code> is omitted in C#
-        or JSON.
+        or JSON. A number naming neither value is refused with{" "}
+        <code>JoinMustHasValidType</code>. Sending the names instead of the numbers needs a{" "}
+        <code>JsonStringEnumConverter</code>, as every enum in a request does.
       </Callout>
 
       <h2 id="json">JSON usage</h2>

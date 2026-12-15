@@ -487,8 +487,16 @@ public sealed class DynamicJoinPolicyTests : IDisposable
     public async Task Summary_enforces_GroupFloor_transforms_joined_aggregates_renames_aliases_and_refuses_collisions()
     {
         // 1. Group by aliased joined field "upload.upload_file" and aggregate "upload.Fee" (which has MinGroupSize = 2 & Round Step = 100).
-        // Upload 10 ("t1_alpha.csv") has 2 invoices (survives floor of 2; Sum(110, 110) = 220 -> rounded to 200).
-        // Upload 11 ("t1_beta.csv") has 1 invoice (suppressed by floor of 2!).
+        // "t1_alpha.csv" names uploads 10 and 12, two fees (survives floor of 2; Sum(110, 110, 110) = 330 -> rounded to 300).
+        // "t1_beta.csv" is upload 11 alone (suppressed by floor of 2!), and stays so with a second invoice on it:
+        // two invoices carrying one fee are still one fee.
+        _db.BankUploads.Add(new GuardedBankUpload { Id = 12, TenantId = 1, FileName = "t1_alpha.csv", Fee = 110 });
+        _db.Invoices.AddRange(
+            new PlainInvoice { Id = 6, Number = "INV-6", Amount = 1m, BankUploadId = 12 },
+            new PlainInvoice { Id = 7, Number = "INV-7", Amount = 1m, BankUploadId = 11 });
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear();
+
         var summary = new Summary
         {
             Joins = new List<JoinBy>
@@ -524,9 +532,9 @@ public sealed class DynamicJoinPolicyTests : IDisposable
         Assert.False(row.ContainsKey("__dwGroupSize"));
         // Aliased joined grouping key emitted as "uploadupload_file"
         Assert.Equal("t1_alpha.csv", (string)row["uploadupload_file"]!);
-        Assert.Equal(2, Convert.ToInt32(row["Cnt"]));
-        // 110 + 110 = 220, generalized (Round Step = 100) -> 200!
-        Assert.Equal(200, Convert.ToInt32(row["TotalFee"]));
+        Assert.Equal(3, Convert.ToInt32(row["Cnt"]));
+        // 110 + 110 + 110 = 330, generalized (Round Step = 100) -> 300!
+        Assert.Equal(300, Convert.ToInt32(row["TotalFee"]));
 
         // 2. Grouping by upload.Fee where 110 and 130 are distinct SQL groups that both round to 100 -> AmbiguousGroupKey!
         var collidingSummary = new Summary

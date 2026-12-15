@@ -1102,11 +1102,10 @@ public sealed class PolicyQueryable<T> where T : class
                 SummaryResult result = JoinQueryEngine.ToListSummary(
                     Guarded(), plan.Clause, joinSources, getQueryString, overrides);
 
-                int floor = GroupFloor.ForJoined(plan.Clause, typeof(T), plan, _options);
-                ResultTransformer.Suppress(result, floor, _options.DryRun || _context.DryRun, trace);
+                ResultTransformer.SuppressJoined(result, plan.Floors, _options.DryRun || _context.DryRun, trace);
                 ResultTransformer.SummaryJoined(result, plan.Clause, typeof(T), plan, _context, _options, trace);
                 ResultTransformer.RenameJoinedSummary(
-                    result.Data, plan, trace, floor > 1 ? GroupFloor.SizeAlias : null);
+                    result.Data, plan, trace, plan.Floors.SelectMany(floor => floor.Columns).ToList());
 
                 result.Policy = _options.TraceInResult ? trace : null;
                 return result;
@@ -1178,11 +1177,10 @@ public sealed class PolicyQueryable<T> where T : class
                 SummaryResult result = await JoinQueryEngine.ToListSummaryAsync(
                     Guarded(), plan.Clause, joinSources, getQueryString, cancellationToken, overrides);
 
-                int floor = GroupFloor.ForJoined(plan.Clause, typeof(T), plan, _options);
-                ResultTransformer.Suppress(result, floor, _options.DryRun || _context.DryRun, trace);
+                ResultTransformer.SuppressJoined(result, plan.Floors, _options.DryRun || _context.DryRun, trace);
                 ResultTransformer.SummaryJoined(result, plan.Clause, typeof(T), plan, _context, _options, trace);
                 ResultTransformer.RenameJoinedSummary(
-                    result.Data, plan, trace, floor > 1 ? GroupFloor.SizeAlias : null);
+                    result.Data, plan, trace, plan.Floors.SelectMany(floor => floor.Columns).ToList());
 
                 result.Policy = _options.TraceInResult ? trace : null;
                 return result;
@@ -1327,7 +1325,8 @@ public sealed class PolicyQueryable<T> where T : class
         return grouped.Select(DynamicLinq.Config, $"new ({string.Join(", ", columns)})");
 
         static bool IsGroupSize(AggregateBy aggregate) =>
-            string.Equals(aggregate.Alias, GroupFloor.SizeAlias, StringComparison.OrdinalIgnoreCase);
+            aggregate is GroupFloor.SizeColumn
+            || string.Equals(aggregate.Alias, GroupFloor.SizeAlias, StringComparison.OrdinalIgnoreCase);
     }
 
     // ------------------------------------------------------------------------ internals

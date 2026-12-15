@@ -17,10 +17,16 @@ export default function Page() {
       <h1>Breaking Changes & Known Limitations</h1>
       <p>
         DynamicWhere.ex is intentionally opinionated about how queries are shaped.
-        The fifty-seven points below cover constraints, surprises, and corner cases —
+        The fifty-eight points below cover constraints, surprises, and corner cases —
         read them before designing an API around the library so you can pick the
         right entry points and avoid runtime exceptions in production.
       </p>
+      <Callout tone="danger" title="Behaviour changes in 3.6.0">
+        Point&nbsp;58 changed in <strong>3.6.0</strong>. A <code>Filter</code> or a{" "}
+        <code>Summary</code> can carry joins, and the policy layer has a seventh
+        feature, <code>Join</code>, so <code>PolicyFeature.All</code> is a new
+        number. A request without joins runs as it did.
+      </Callout>
       <Callout tone="danger" title="Behaviour changes in 3.5.0">
         Points&nbsp;55 to 57 changed in <strong>3.5.0</strong>. A summary with no{" "}
         <code>groupBy</code> is refused as a malformed request, with{" "}
@@ -2915,10 +2921,54 @@ public LocalizedText Name { get; set; }`}</Code>
         <Link href="/docs/enums/operator#text-matching">case-insensitive matching</Link>.
       </p>
 
+      <h2 id="joins">58. A Request Can Carry Joins, and <code>Join</code> Is a Seventh Feature</h2>
+      <p>
+        New in <strong>3.6.0</strong>. <code>Filter.Joins</code> and{" "}
+        <code>Summary.Joins</code> join the sources a host passes as{" "}
+        <code>joinSources</code>; see{" "}
+        <Link href="/docs/classes/join-by">JoinBy &amp; JoinCondition</Link>. A
+        request without them runs exactly as in 3.5.0.
+      </p>
+      <ul>
+        <li>
+          <code>PolicyFeature</code> gains <code>Join</code> (64), and{" "}
+          <code>PolicyFeature.All</code> is 127. <code>PolicyErrorCode</code>{" "}
+          gains <code>FieldDeniedForJoin</code> (24) and{" "}
+          <code>JoinTargetDenied</code> (25), appended, so every existing number
+          is unchanged. <code>PolicySchemaField</code> gains{" "}
+          <code>CanJoin</code>, and an explanation lists seven features.
+        </li>
+        <li>
+          An enum value is built into the code that names it. An assembly
+          compiled against 3.5.0 that writes{" "}
+          <code>[DwDeny(PolicyFeature.All)]</code>, or builds a rule from it,
+          still means the first six until it is recompiled.{" "}
+          <code>[DwDenied]</code> and a rule stored as <code>All</code> cover the
+          seventh at once; a rule stored as the six names stays those six.
+        </li>
+        <li>
+          A process still on 3.5.0 refuses to read a stored rule that names{" "}
+          <code>Join</code>. Upgrade every process sharing a store before writing
+          one.
+        </li>
+        <li>
+          A request carrying <code>joins</code> to a method that takes no{" "}
+          <code>joinSources</code> is refused with{" "}
+          <code>JoinSourcesRequiredWhenJoinsAreSpecified</code>, where the unknown
+          property used to be ignored.
+        </li>
+      </ul>
+      <p>
+        <strong>Who is affected:</strong> a host that names{" "}
+        <code>PolicyFeature.All</code> in its own code, code that switches over{" "}
+        <code>PolicyErrorCode</code> or asserts six features in an explanation, and
+        a client already sending a <code>joins</code> property.
+      </p>
+
       <h2 id="next">See also</h2>
       <ul>
         <li>
-          <Link href="/docs/errors">Error Codes Reference →</Link> the 31 stable
+          <Link href="/docs/errors">Error Codes Reference →</Link> the 48 stable
           validation messages.
         </li>
         <li>

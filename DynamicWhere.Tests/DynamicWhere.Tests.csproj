@@ -110,6 +110,9 @@
          EF Core model, and the order it appends is translated by the provider, both of which differ
          between 6 and 8. It carries its own SQLite model. -->
     <Compile Include="DefaultOrderTiebreakTests.cs" />
+    <!-- Kept: dynamic joins build Join / GroupJoin + SelectMany expression trees and query EF Core's
+         model metadata for primary-key presence across both EF Core 6 and EF Core 8. -->
+    <Compile Include="DynamicJoinTests.cs" />
     <Compile Remove="Policies/EfPolicyModelTests.cs" />
     <Compile Remove="Policies/EfPolicyStoreTests.cs" />
     <Compile Remove="Policies/EfStoreConformanceTests.cs" />
@@ -123,6 +126,8 @@
     <Compile Remove="Policies/PolicyAdminControllerTests.cs" />
     <Compile Remove="Policies/DemoApi350Tests.cs" />
     <Compile Remove="Policies/PolicyEndpoint350Tests.cs" />
+    <Compile Remove="Policies/PolicyEndpointJoinTests.cs" />
+    <Compile Remove="Policies/JoinWebApiTests.cs" />
     <!-- Kept off the floor leg: the mapping probes map an owned type with ToJson and a primitive
          collection, neither of which EF Core 6 has. What they rule out — that the refusal reads no
          mapping shape wrongly — is an EF Core 8 question in the first place. -->

@@ -1,3 +1,4 @@
+using DynamicWhere.ex.Classes.Core;
 using DynamicWhere.ex.Exceptions;
 
 namespace DynamicWhere.ex.Source;
@@ -32,6 +33,64 @@ internal static class ReservedNames
     {
         "new", "iif", "np", "isnull", "is", "as", "cast", "true", "false", "null",
     };
+
+    /// <summary>The words the parser reads as operators, whatever their letter case.</summary>
+    private static readonly HashSet<string> Operators = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "and", "andalso", "or", "orelse", "not", "mod",
+        "eq", "equal", "ne", "neq", "notequal",
+        "lt", "lessthan", "le", "lessthanequal", "gt", "greaterthan", "ge", "greaterthanequal",
+    };
+
+    /// <summary>True when any segment of a path is a word the parser reads as an operator.</summary>
+    /// <remarks>
+    /// Unlike <see cref="All"/>, these are operators wherever an identifier can stand: after a dot, and after
+    /// the <c>as</c> that names a column. So a member of such a name cannot be reached by any clause written as
+    /// text, and no column can be given it.
+    /// </remarks>
+    /// <param name="path">A path, or a single name.</param>
+    internal static bool HoldsOperator(string? path) =>
+        path is not null && path.Split('.').Any(segment => Operators.Contains(segment.Trim()));
+
+    /// <summary>Refuses a path that holds an operator word, for a clause the parser reads.</summary>
+    /// <remarks>
+    /// Asked by those clauses and not where every path is validated, because a typed projection is built
+    /// without the parser and reads such a member.
+    /// </remarks>
+    /// <param name="path">The path, already validated.</param>
+    /// <exception cref="LogicException">
+    /// Thrown with <c>FieldPath[{path}]StartsWithReservedName</c>. <c>LogicException.Subject</c> carries the word.
+    /// </exception>
+    internal static void RefuseOperator(string? path)
+    {
+        if (HoldsOperator(path))
+        {
+            throw new LogicException(
+                ErrorCode.StartsWithReservedName(path!.Trim()),
+                path.Split('.').Select(segment => segment.Trim()).First(Operators.Contains));
+        }
+    }
+
+    /// <summary>Refuses a condition group any of whose fields holds an operator word.</summary>
+    internal static void RefuseOperators(ConditionGroup group)
+    {
+        foreach (Condition condition in group.Conditions ?? Enumerable.Empty<Condition>())
+        {
+            RefuseOperator(condition.Field);
+        }
+
+        foreach (ConditionGroup sub in group.SubConditionGroups ?? Enumerable.Empty<ConditionGroup>())
+        {
+            RefuseOperators(sub);
+        }
+    }
+
+    /// <summary>Refuses a grouping any of whose fields holds an operator word.</summary>
+    internal static void RefuseOperators(GroupBy groupBy)
+    {
+        groupBy.Fields.ForEach(RefuseOperator);
+        groupBy.AggregateBy.ForEach(aggregate => RefuseOperator(aggregate.Field));
+    }
 
     /// <summary>True when a path begins with a name the parser keeps for itself.</summary>
     /// <param name="propertyPath">The path as the caller wrote it.</param>

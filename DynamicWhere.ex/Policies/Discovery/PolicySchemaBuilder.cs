@@ -36,7 +36,8 @@ public static class PolicySchemaBuilder
         PolicyFeature.Order,
         PolicyFeature.Group,
         PolicyFeature.Aggregate,
-        PolicyFeature.Segment
+        PolicyFeature.Segment,
+        PolicyFeature.Join
     };
 
     /// <summary>
@@ -152,7 +153,8 @@ public static class PolicySchemaBuilder
             walker.Fields,
             walker.Nodes)
         {
-            RefusesSelects = SelectsRefusal.Declared(entityType)
+            RefusesSelects = SelectsRefusal.Declared(entityType),
+            RefusesJoins = JoinsRefusal.Declared(entityType)
         };
     }
 
@@ -443,6 +445,7 @@ public static class PolicySchemaBuilder
     private sealed class Walker
     {
         private readonly Type _root;
+        private readonly bool _takesNoJoins;
         private readonly DwEntityCatalog _catalogue;
         private readonly HashSet<string> _seenFields = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _seenNodes = new(StringComparer.OrdinalIgnoreCase);
@@ -455,6 +458,7 @@ public static class PolicySchemaBuilder
             PolicyResolver resolver)
         {
             _root = root;
+            _takesNoJoins = JoinsRefusal.Declared(root);
             _catalogue = catalogue;
             Context = context;
             Options = options;
@@ -715,7 +719,10 @@ public static class PolicySchemaBuilder
                 policy.Label,
                 policy.Description,
                 policy.Group,
-                policy.Order);
+                policy.Order)
+            {
+                InClosedEntity = _takesNoJoins
+            };
         }
     }
 }

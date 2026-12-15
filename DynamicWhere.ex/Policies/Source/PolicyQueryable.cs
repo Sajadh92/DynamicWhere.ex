@@ -96,7 +96,29 @@ public sealed class PolicyQueryable<T> where T : class
 
         foreach (Masking.GraphWalker.UnnamedRead read in unnamed)
         {
-            RecordUnnamed(read, trace, segment);
+            RecordUnnamed(typeof(T), read, trace, segment);
+        }
+    }
+
+    /// <summary>Transforms the dynamic rows of a joined filter result across root and joined entities.</summary>
+    private void OutboundJoinedDynamic(
+        List<dynamic> rows,
+        FilterSanitizer.SanitizedJoinPlan<Filter> plan,
+        PolicyTrace trace)
+    {
+        IReadOnlyList<ResultTransformer.JoinedUnnamedRead> unnamed = ResultTransformer.RowsJoinedDynamic(
+            rows,
+            typeof(T),
+            plan,
+            _context,
+            _options,
+            trace,
+            _resolver.ReadsAttributes,
+            PastTheWalk(plan.RootProjectedPaths));
+
+        foreach (ResultTransformer.JoinedUnnamedRead entry in unnamed)
+        {
+            RecordUnnamed(entry.EntityType, entry.Read, trace, segment: false);
         }
     }
 
@@ -112,13 +134,13 @@ public sealed class PolicyQueryable<T> where T : class
     /// is what it does at the cap: fail closed, with the field refusal where the tier hides existence,
     /// since only a real, audited member can reach it. The rows are withheld with the refusal.
     /// </remarks>
-    private void RecordUnnamed(Masking.GraphWalker.UnnamedRead read, PolicyTrace trace, bool segment)
+    private void RecordUnnamed(Type entityType, Masking.GraphWalker.UnnamedRead read, PolicyTrace trace, bool segment)
     {
         bool dryRun = _options.DryRun || _context.DryRun;
 
         DwAuditEvent recorded = new(
             DateTimeOffset.UtcNow,
-            typeof(T).FullName ?? typeof(T).Name,
+            entityType.FullName ?? entityType.Name,
             read.Path,
             PolicyFeature.Select,
             read.Effect,
@@ -171,7 +193,7 @@ public sealed class PolicyQueryable<T> where T : class
     /// beside the type's list, which applies it by path whatever the row is, a generated one included,
     /// where no member carries an attribute to find it by.
     /// </remarks>
-    private IReadOnlyDictionary<string, ValueTransform>? PastTheWalk(List<string>? projected)
+    private IReadOnlyDictionary<string, ValueTransform>? PastTheWalk(IReadOnlyCollection<string>? projected)
     {
         if (projected is null)
         {
@@ -403,34 +425,41 @@ public sealed class PolicyQueryable<T> where T : class
 
             Summary sanitized = Sanitize(summary, trace);
 
-            using (PolicyScope.Enter(_context, LastTrace))
+            CallerNames? names = CallerNames.For(sanitized, TypePolicy);
+
+            sanitized = names?.Stand(sanitized) ?? sanitized;
+
+            return CallerNames.Run(names, trace, () =>
             {
-                SummaryResult result = Guarded().ToList(sanitized, getQueryString);
+                using (PolicyScope.Enter(_context, LastTrace))
+                {
+                    SummaryResult result = Guarded().ToList(sanitized, getQueryString);
 
-                // First of the three, and the order matters. A group below the floor is one the caller
-                // may not see at all, so nothing downstream should form an opinion about it: transformed
-                // second, two suppressed groups whose keys collided once rounded refused the whole
-                // summary, denying a result because of rows that were never going to be returned.
-                //
-                // It reads a column this library added and nothing has transformed, so running first
-                // costs it nothing.
-                int floor = GroupFloor.For(sanitized, typeof(T), TypePolicy, _options);
+                    // First of the three, and the order matters. A group below the floor is one the caller
+                    // may not see at all, so nothing downstream should form an opinion about it: transformed
+                    // second, two suppressed groups whose keys collided once rounded refused the whole
+                    // summary, denying a result because of rows that were never going to be returned.
+                    //
+                    // It reads a column this library added and nothing has transformed, so running first
+                    // costs it nothing.
+                    int floor = GroupFloor.For(sanitized, typeof(T), TypePolicy, _options);
 
-                ResultTransformer.Suppress(
-                    result, floor, _options.DryRun || _context.DryRun, trace);
+                    ResultTransformer.Suppress(
+                        result, floor, _options.DryRun || _context.DryRun, trace);
 
-                ResultTransformer.Summary(result, sanitized, typeof(T), TypePolicy, _context, _options, trace);
+                    ResultTransformer.Summary(result, sanitized, typeof(T), TypePolicy, _context, _options, trace);
 
-                // After the collision check, which reads the real column names. A summary key is a
-                // generated column like any other, so it follows the same vocabulary the schema
-                // advertises — and the same pass drops the group-size count the floor added for itself.
-                ResultTransformer.Rename(
-                    result.Data, TypePolicy, trace, floor > 1 ? GroupFloor.SizeAlias : null);
+                    // After the collision check, which reads the real column names. A summary key is a
+                    // generated column like any other, so it follows the same vocabulary the schema
+                    // advertises — and the same pass drops the group-size count the floor added for itself.
+                    ResultTransformer.Rename(
+                        result.Data, TypePolicy, trace, floor > 1 ? GroupFloor.SizeAlias : null);
 
-                result.Policy = _options.TraceInResult ? trace : null;
+                    result.Policy = _options.TraceInResult ? trace : null;
 
-                return result;
-            }
+                    return result;
+                }
+            }, result => result.Data);
         }
         catch (PolicyException refusal) when (Refused(refusal))
         {
@@ -472,34 +501,41 @@ public sealed class PolicyQueryable<T> where T : class
 
             Summary sanitized = Sanitize(summary, trace);
 
-            using (PolicyScope.Enter(_context, LastTrace))
+            CallerNames? names = CallerNames.For(sanitized, TypePolicy);
+
+            sanitized = names?.Stand(sanitized) ?? sanitized;
+
+            return await CallerNames.RunAsync(names, trace, async () =>
             {
-                SummaryResult result = await Guarded().ToListAsync(sanitized, getQueryString, cancellationToken);
+                using (PolicyScope.Enter(_context, LastTrace))
+                {
+                    SummaryResult result = await Guarded().ToListAsync(sanitized, getQueryString, cancellationToken);
 
-                // First of the three, and the order matters. A group below the floor is one the caller
-                // may not see at all, so nothing downstream should form an opinion about it: transformed
-                // second, two suppressed groups whose keys collided once rounded refused the whole
-                // summary, denying a result because of rows that were never going to be returned.
-                //
-                // It reads a column this library added and nothing has transformed, so running first
-                // costs it nothing.
-                int floor = GroupFloor.For(sanitized, typeof(T), TypePolicy, _options);
+                    // First of the three, and the order matters. A group below the floor is one the caller
+                    // may not see at all, so nothing downstream should form an opinion about it: transformed
+                    // second, two suppressed groups whose keys collided once rounded refused the whole
+                    // summary, denying a result because of rows that were never going to be returned.
+                    //
+                    // It reads a column this library added and nothing has transformed, so running first
+                    // costs it nothing.
+                    int floor = GroupFloor.For(sanitized, typeof(T), TypePolicy, _options);
 
-                ResultTransformer.Suppress(
-                    result, floor, _options.DryRun || _context.DryRun, trace);
+                    ResultTransformer.Suppress(
+                        result, floor, _options.DryRun || _context.DryRun, trace);
 
-                ResultTransformer.Summary(result, sanitized, typeof(T), TypePolicy, _context, _options, trace);
+                    ResultTransformer.Summary(result, sanitized, typeof(T), TypePolicy, _context, _options, trace);
 
-                // After the collision check, which reads the real column names. A summary key is a
-                // generated column like any other, so it follows the same vocabulary the schema
-                // advertises — and the same pass drops the group-size count the floor added for itself.
-                ResultTransformer.Rename(
-                    result.Data, TypePolicy, trace, floor > 1 ? GroupFloor.SizeAlias : null);
+                    // After the collision check, which reads the real column names. A summary key is a
+                    // generated column like any other, so it follows the same vocabulary the schema
+                    // advertises — and the same pass drops the group-size count the floor added for itself.
+                    ResultTransformer.Rename(
+                        result.Data, TypePolicy, trace, floor > 1 ? GroupFloor.SizeAlias : null);
 
-                result.Policy = _options.TraceInResult ? trace : null;
+                    result.Policy = _options.TraceInResult ? trace : null;
 
-                return result;
-            }
+                    return result;
+                }
+            }, result => result.Data);
         }
         catch (PolicyException refusal) when (Refused(refusal))
         {
@@ -815,6 +851,491 @@ public sealed class PolicyQueryable<T> where T : class
         }
     }
 
+    // --------------------------------------------------------- dynamic joins (terminal & composable)
+
+    /// <summary>Applies a filter carrying dynamic joins and returns the matching page of root entities.</summary>
+    /// <param name="filter">The caller's filter. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <param name="getQueryString">When true, includes the generated SQL in the result.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="filter"/> or <paramref name="joinSources"/> is null.</exception>
+    /// <exception cref="PolicyException">Thrown when the policy refuses part of the filter or its joins.</exception>
+    public FilterResult<T> ToList(
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString = false)
+    {
+        if (joinSources is null)
+        {
+            throw new ArgumentNullException(nameof(joinSources));
+        }
+
+        try
+        {
+            PolicyTrace trace = NewTrace();
+            GuardQueryString(getQueryString, trace);
+
+            FilterSanitizer.SanitizedJoinPlan<Filter> plan = SanitizeJoined(
+                filter, joinSources, trace, isTypedRootProjection: true);
+
+            using (PolicyScope.Enter(_context, LastTrace))
+            {
+                IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
+                FilterResult<T> result = JoinQueryEngine.ToListTyped(
+                    Guarded(), plan.Clause, joinSources, getQueryString, overrides);
+
+                Outbound(result.Data, plan.Clause.Selects, trace);
+                result.Policy = _options.TraceInResult ? trace : null;
+                return result;
+            }
+        }
+        catch (PolicyException refusal) when (Refused(refusal))
+        {
+            throw;
+        }
+    }
+
+    /// <summary>Applies a filter carrying dynamic joins asynchronously and returns the matching page of root entities.</summary>
+    /// <param name="filter">The caller's filter. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <param name="getQueryString">When true, includes the generated SQL in the result.</param>
+    public Task<FilterResult<T>> ToListAsync(
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString = false) =>
+        ToListAsync(filter, joinSources, getQueryString, CancellationToken.None);
+
+    /// <summary>Applies a filter carrying dynamic joins asynchronously and returns the matching page of root entities.</summary>
+    /// <param name="filter">The caller's filter. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <param name="cancellationToken">Cancels the count and the read.</param>
+    public Task<FilterResult<T>> ToListAsync(
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        CancellationToken cancellationToken) =>
+        ToListAsync(filter, joinSources, false, cancellationToken);
+
+    /// <summary>Applies a filter carrying dynamic joins asynchronously and returns the matching page of root entities.</summary>
+    /// <param name="filter">The caller's filter. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <param name="getQueryString">When true, includes the generated SQL in the result.</param>
+    /// <param name="cancellationToken">Cancels the count and the read.</param>
+    public async Task<FilterResult<T>> ToListAsync(
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString,
+        CancellationToken cancellationToken)
+    {
+        if (joinSources is null)
+        {
+            throw new ArgumentNullException(nameof(joinSources));
+        }
+
+        try
+        {
+            PolicyTrace trace = NewTrace();
+            GuardQueryString(getQueryString, trace);
+
+            FilterSanitizer.SanitizedJoinPlan<Filter> plan = SanitizeJoined(
+                filter, joinSources, trace, isTypedRootProjection: true);
+
+            using (PolicyScope.Enter(_context, LastTrace))
+            {
+                IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
+                FilterResult<T> result = await JoinQueryEngine.ToListTypedAsync(
+                    Guarded(), plan.Clause, joinSources, getQueryString, cancellationToken, overrides);
+
+                Outbound(result.Data, plan.Clause.Selects, trace);
+                result.Policy = _options.TraceInResult ? trace : null;
+                return result;
+            }
+        }
+        catch (PolicyException refusal) when (Refused(refusal))
+        {
+            throw;
+        }
+    }
+
+    /// <summary>Applies a filter carrying dynamic joins and returns the matching page as dynamic objects.</summary>
+    /// <param name="filter">The caller's filter. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <param name="getQueryString">When true, includes the generated SQL in the result.</param>
+    public FilterResult<dynamic> ToListDynamic(
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString = false)
+    {
+        if (joinSources is null)
+        {
+            throw new ArgumentNullException(nameof(joinSources));
+        }
+
+        try
+        {
+            PolicyTrace trace = NewTrace();
+            GuardQueryString(getQueryString, trace);
+
+            FilterSanitizer.SanitizedJoinPlan<Filter> plan = SanitizeJoined(
+                filter, joinSources, trace, isTypedRootProjection: false);
+
+            CallerNames? names = CallerNames.For(plan.Clause);
+
+            plan = names?.Stand(plan, names.Stand(plan.Clause)) ?? plan;
+
+            return CallerNames.Run(names, trace, () =>
+            {
+                using (PolicyScope.Enter(_context, LastTrace))
+                {
+                    if (plan.JoinedEntities.Count == 0)
+                    {
+                        FilterResult<dynamic> plainResult = Guarded().ToListDynamic(plan.Clause, getQueryString);
+                        Outbound(plainResult.Data, plan.Clause.Selects, trace);
+                        ResultTransformer.Rename(plainResult.Data, TypePolicy, trace);
+                        plainResult.Policy = _options.TraceInResult ? trace : null;
+                        return plainResult;
+                    }
+
+                    IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
+                    FilterResult<dynamic> result = JoinQueryEngine.ToListDynamic(
+                        Guarded(), plan.Clause, joinSources, getQueryString, overrides);
+
+                    OutboundJoinedDynamic(result.Data, plan, trace);
+                    ResultTransformer.RenameJoinedDynamic(result.Data, plan, trace);
+
+                    result.Policy = _options.TraceInResult ? trace : null;
+                    return result;
+                }
+            }, result => result.Data);
+        }
+        catch (PolicyException refusal) when (Refused(refusal))
+        {
+            throw;
+        }
+    }
+
+    /// <summary>Applies a filter carrying dynamic joins asynchronously and returns the matching page as dynamic objects.</summary>
+    /// <param name="filter">The caller's filter. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <param name="getQueryString">When true, includes the generated SQL in the result.</param>
+    public Task<FilterResult<dynamic>> ToListAsyncDynamic(
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString = false) =>
+        ToListAsyncDynamic(filter, joinSources, getQueryString, CancellationToken.None);
+
+    /// <summary>Applies a filter carrying dynamic joins asynchronously and returns the matching page as dynamic objects.</summary>
+    /// <param name="filter">The caller's filter. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <param name="cancellationToken">Cancels the count and the read.</param>
+    public Task<FilterResult<dynamic>> ToListAsyncDynamic(
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        CancellationToken cancellationToken) =>
+        ToListAsyncDynamic(filter, joinSources, false, cancellationToken);
+
+    /// <summary>Applies a filter carrying dynamic joins asynchronously and returns the matching page as dynamic objects.</summary>
+    /// <param name="filter">The caller's filter. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <param name="getQueryString">When true, includes the generated SQL in the result.</param>
+    /// <param name="cancellationToken">Cancels the count and the read.</param>
+    public async Task<FilterResult<dynamic>> ToListAsyncDynamic(
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString,
+        CancellationToken cancellationToken)
+    {
+        if (joinSources is null)
+        {
+            throw new ArgumentNullException(nameof(joinSources));
+        }
+
+        try
+        {
+            PolicyTrace trace = NewTrace();
+            GuardQueryString(getQueryString, trace);
+
+            FilterSanitizer.SanitizedJoinPlan<Filter> plan = SanitizeJoined(
+                filter, joinSources, trace, isTypedRootProjection: false);
+
+            CallerNames? names = CallerNames.For(plan.Clause);
+
+            plan = names?.Stand(plan, names.Stand(plan.Clause)) ?? plan;
+
+            return await CallerNames.RunAsync(names, trace, async () =>
+            {
+                using (PolicyScope.Enter(_context, LastTrace))
+                {
+                    if (plan.JoinedEntities.Count == 0)
+                    {
+                        FilterResult<dynamic> plainResult = await Guarded().ToListAsyncDynamic(
+                            plan.Clause, getQueryString, cancellationToken);
+                        Outbound(plainResult.Data, plan.Clause.Selects, trace);
+                        ResultTransformer.Rename(plainResult.Data, TypePolicy, trace);
+                        plainResult.Policy = _options.TraceInResult ? trace : null;
+                        return plainResult;
+                    }
+
+                    IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
+                    FilterResult<dynamic> result = await JoinQueryEngine.ToListDynamicAsync(
+                        Guarded(), plan.Clause, joinSources, getQueryString, cancellationToken, overrides);
+
+                    OutboundJoinedDynamic(result.Data, plan, trace);
+                    ResultTransformer.RenameJoinedDynamic(result.Data, plan, trace);
+
+                    result.Policy = _options.TraceInResult ? trace : null;
+                    return result;
+                }
+            }, result => result.Data);
+        }
+        catch (PolicyException refusal) when (Refused(refusal))
+        {
+            throw;
+        }
+    }
+
+    /// <summary>Applies a summary carrying dynamic joins and returns the grouped page.</summary>
+    /// <param name="summary">The caller's summary. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <param name="getQueryString">When true, includes the generated SQL in the result.</param>
+    public SummaryResult ToList(
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString = false)
+    {
+        if (joinSources is null)
+        {
+            throw new ArgumentNullException(nameof(joinSources));
+        }
+
+        try
+        {
+            PolicyTrace trace = NewTrace();
+            GuardQueryString(getQueryString, trace);
+
+            FilterSanitizer.SanitizedJoinPlan<Summary> plan = SanitizeJoined(summary, joinSources, trace);
+
+            CallerNames? names = CallerNames.For(plan.Clause, plan.JoinedEntities.Select(joined => joined.TypePolicy).Append(plan.RootPolicy).ToArray());
+
+            plan = names?.Stand(plan, names.Stand(plan.Clause)) ?? plan;
+
+            return CallerNames.Run(names, trace, () =>
+            {
+                using (PolicyScope.Enter(_context, LastTrace))
+                {
+                    if (plan.JoinedEntities.Count == 0)
+                    {
+                        SummaryResult plainResult = Guarded().ToList(plan.Clause, getQueryString);
+                        int plainFloor = GroupFloor.For(plan.Clause, typeof(T), TypePolicy, _options);
+                        ResultTransformer.Suppress(plainResult, plainFloor, _options.DryRun || _context.DryRun, trace);
+                        ResultTransformer.Summary(plainResult, plan.Clause, typeof(T), TypePolicy, _context, _options, trace);
+                        ResultTransformer.Rename(plainResult.Data, TypePolicy, trace, plainFloor > 1 ? GroupFloor.SizeAlias : null);
+                        plainResult.Policy = _options.TraceInResult ? trace : null;
+                        return plainResult;
+                    }
+
+                    IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
+                    SummaryResult result = JoinQueryEngine.ToListSummary(
+                        Guarded(), plan.Clause, joinSources, getQueryString, overrides);
+
+                    ResultTransformer.SuppressJoined(result, plan.Floors, _options.DryRun || _context.DryRun, trace);
+                    ResultTransformer.SummaryJoined(result, plan.Clause, typeof(T), plan, _context, _options, trace);
+                    ResultTransformer.RenameJoinedSummary(
+                        result.Data, plan, trace, plan.Floors.SelectMany(floor => floor.Columns).ToList());
+
+                    result.Policy = _options.TraceInResult ? trace : null;
+                    return result;
+                }
+            }, result => result.Data);
+        }
+        catch (PolicyException refusal) when (Refused(refusal))
+        {
+            throw;
+        }
+    }
+
+    /// <summary>Applies a summary carrying dynamic joins asynchronously and returns the grouped page.</summary>
+    /// <param name="summary">The caller's summary. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <param name="getQueryString">When true, includes the generated SQL in the result.</param>
+    public Task<SummaryResult> ToListAsync(
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString = false) =>
+        ToListAsync(summary, joinSources, getQueryString, CancellationToken.None);
+
+    /// <summary>Applies a summary carrying dynamic joins asynchronously and returns the grouped page.</summary>
+    /// <param name="summary">The caller's summary. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <param name="cancellationToken">Cancels the count and the read.</param>
+    public Task<SummaryResult> ToListAsync(
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        CancellationToken cancellationToken) =>
+        ToListAsync(summary, joinSources, false, cancellationToken);
+
+    /// <summary>Applies a summary carrying dynamic joins asynchronously and returns the grouped page.</summary>
+    /// <param name="summary">The caller's summary. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <param name="getQueryString">When true, includes the generated SQL in the result.</param>
+    /// <param name="cancellationToken">Cancels the count and the read.</param>
+    public async Task<SummaryResult> ToListAsync(
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString,
+        CancellationToken cancellationToken)
+    {
+        if (joinSources is null)
+        {
+            throw new ArgumentNullException(nameof(joinSources));
+        }
+
+        try
+        {
+            PolicyTrace trace = NewTrace();
+            GuardQueryString(getQueryString, trace);
+
+            FilterSanitizer.SanitizedJoinPlan<Summary> plan = SanitizeJoined(summary, joinSources, trace);
+
+            CallerNames? names = CallerNames.For(plan.Clause, plan.JoinedEntities.Select(joined => joined.TypePolicy).Append(plan.RootPolicy).ToArray());
+
+            plan = names?.Stand(plan, names.Stand(plan.Clause)) ?? plan;
+
+            return await CallerNames.RunAsync(names, trace, async () =>
+            {
+                using (PolicyScope.Enter(_context, LastTrace))
+                {
+                    if (plan.JoinedEntities.Count == 0)
+                    {
+                        SummaryResult plainResult = await Guarded().ToListAsync(plan.Clause, getQueryString, cancellationToken);
+                        int plainFloor = GroupFloor.For(plan.Clause, typeof(T), TypePolicy, _options);
+                        ResultTransformer.Suppress(plainResult, plainFloor, _options.DryRun || _context.DryRun, trace);
+                        ResultTransformer.Summary(plainResult, plan.Clause, typeof(T), TypePolicy, _context, _options, trace);
+                        ResultTransformer.Rename(plainResult.Data, TypePolicy, trace, plainFloor > 1 ? GroupFloor.SizeAlias : null);
+                        plainResult.Policy = _options.TraceInResult ? trace : null;
+                        return plainResult;
+                    }
+
+                    IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
+                    SummaryResult result = await JoinQueryEngine.ToListSummaryAsync(
+                        Guarded(), plan.Clause, joinSources, getQueryString, cancellationToken, overrides);
+
+                    ResultTransformer.SuppressJoined(result, plan.Floors, _options.DryRun || _context.DryRun, trace);
+                    ResultTransformer.SummaryJoined(result, plan.Clause, typeof(T), plan, _context, _options, trace);
+                    ResultTransformer.RenameJoinedSummary(
+                        result.Data, plan, trace, plan.Floors.SelectMany(floor => floor.Columns).ToList());
+
+                    result.Policy = _options.TraceInResult ? trace : null;
+                    return result;
+                }
+            }, result => result.Data);
+        }
+        catch (PolicyException refusal) when (Refused(refusal))
+        {
+            throw;
+        }
+    }
+
+    /// <summary>Applies a filter carrying dynamic joins and returns the guarded root query without executing it.</summary>
+    /// <param name="filter">The caller's filter. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    public PolicyQueryable<T> Filter(
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources)
+    {
+        if (joinSources is null)
+        {
+            throw new ArgumentNullException(nameof(joinSources));
+        }
+
+        try
+        {
+            PolicyTrace trace = NewTrace();
+            FilterSanitizer.SanitizedJoinPlan<Filter> plan = SanitizeJoined(
+                filter, joinSources, trace, isTypedRootProjection: true);
+
+            using (PolicyScope.Enter(_context, LastTrace))
+            {
+                IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
+                return Chain(
+                    JoinQueryEngine.FilterTyped(Guarded(), plan.Clause, joinSources, overrides),
+                    ordered: filter.Orders is { Count: > 0 },
+                    projected: plan.Clause.Selects is not null);
+            }
+        }
+        catch (PolicyException refusal) when (Refused(refusal))
+        {
+            throw;
+        }
+    }
+
+    /// <summary>Applies a filter carrying dynamic joins and returns a dynamic query without executing it.</summary>
+    /// <param name="filter">The caller's filter. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    public IQueryable FilterDynamic(
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources)
+    {
+        if (joinSources is null)
+        {
+            throw new ArgumentNullException(nameof(joinSources));
+        }
+
+        try
+        {
+            RefuseUnmaterialized(nameof(FilterDynamic), nameof(ToListDynamic));
+
+            PolicyTrace trace = NewTrace();
+            FilterSanitizer.SanitizedJoinPlan<Filter> plan = SanitizeJoined(
+                filter, joinSources, trace, isTypedRootProjection: false);
+
+            RefuseUnmaterializedJoined(plan.JoinedEntities, nameof(FilterDynamic), nameof(ToListDynamic));
+
+            using (PolicyScope.Enter(_context, LastTrace))
+            {
+                IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
+                return JoinQueryEngine.FilterDynamic(Guarded(), plan.Clause, joinSources, overrides);
+            }
+        }
+        catch (PolicyException refusal) when (Refused(refusal))
+        {
+            throw;
+        }
+    }
+
+    /// <summary>Applies a summary carrying dynamic joins and returns the grouped query without executing it.</summary>
+    /// <param name="summary">The caller's summary. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    public IQueryable Summary(
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources)
+    {
+        if (joinSources is null)
+        {
+            throw new ArgumentNullException(nameof(joinSources));
+        }
+
+        try
+        {
+            RefuseUnmaterialized(nameof(Summary), "ToList(Summary, joinSources)");
+
+            PolicyTrace trace = NewTrace();
+            FilterSanitizer.SanitizedJoinPlan<Summary> plan = SanitizeJoined(summary, joinSources, trace);
+
+            RefuseUnmaterializedJoined(plan.JoinedEntities, nameof(Summary), "ToList(Summary, joinSources)");
+
+            using (PolicyScope.Enter(_context, LastTrace))
+            {
+                IReadOnlyDictionary<int, IQueryable>? overrides = PrepareJoinedSources(plan.JoinedEntities);
+                return WithoutGroupSize(
+                    JoinQueryEngine.SummaryQuery(Guarded(), plan.Clause, joinSources, overrides),
+                    plan.Clause);
+            }
+        }
+        catch (PolicyException refusal) when (Refused(refusal))
+        {
+            throw;
+        }
+    }
+
     /// <summary>
     /// Projects the group floor's own count back out of a composable result.
     /// </summary>
@@ -843,10 +1364,11 @@ public sealed class PolicyQueryable<T> where T : class
                 .Where(aggregate => !IsGroupSize(aggregate))
                 .Select(aggregate => aggregate.Alias!));
 
-        return grouped.Select(DynamicLinq.Config, $"new ({string.Join(", ", columns)})");
+        return grouped.Project($"new ({string.Join(", ", columns.Select(column => $"{column} as {column}"))})");
 
         static bool IsGroupSize(AggregateBy aggregate) =>
-            string.Equals(aggregate.Alias, GroupFloor.SizeAlias, StringComparison.OrdinalIgnoreCase);
+            aggregate is GroupFloor.SizeColumn
+            || string.Equals(aggregate.Alias, GroupFloor.SizeAlias, StringComparison.OrdinalIgnoreCase);
     }
 
     // ------------------------------------------------------------------------ internals
@@ -885,6 +1407,138 @@ public sealed class PolicyQueryable<T> where T : class
         .GetMethods()
         .Single(method => method.Name == nameof(EntityFrameworkQueryableExtensions.AsNoTracking)
                           && method.GetParameters().Length == 1);
+
+    private static readonly MethodInfo ExtensionWhereGroupMethod = typeof(DynamicWhere.ex.Source.Extension)
+        .GetMethods(BindingFlags.Public | BindingFlags.Static)
+        .Single(method => method.Name == nameof(DynamicWhere.ex.Source.Extension.Where)
+                          && method.IsGenericMethodDefinition
+                          && method.GetParameters().Length == 2
+                          && method.GetParameters()[1].ParameterType == typeof(ConditionGroup));
+
+    private static IQueryable UntrackUntyped(IQueryable source, Type elementType)
+    {
+        MethodInfo closed = AsNoTrackingMethod.MakeGenericMethod(elementType);
+        IQueryable untracked = (IQueryable)closed.Invoke(null, new object[] { source })!;
+
+        if (!ReferenceEquals(untracked, source) || QueryRoot.Model(source.Expression) is null)
+        {
+            return untracked;
+        }
+
+        return source.Provider.CreateQuery(
+            Expression.Call(null, closed, source.Expression));
+    }
+
+    private static IQueryable ApplyForcedWhereUntyped(IQueryable source, Type elementType, ConditionGroup forced)
+    {
+        MethodInfo closed = ExtensionWhereGroupMethod.MakeGenericMethod(elementType);
+        return (IQueryable)closed.Invoke(null, new object[] { source, forced })!;
+    }
+
+    private static IReadOnlyDictionary<int, IQueryable>? PrepareJoinedSources(
+        IReadOnlyList<FilterSanitizer.SanitizedJoinedEntity> joinedEntities)
+    {
+        if (joinedEntities.Count == 0)
+        {
+            return null;
+        }
+
+        Dictionary<int, IQueryable> overrides = new(joinedEntities.Count);
+
+        foreach (FilterSanitizer.SanitizedJoinedEntity entry in joinedEntities)
+        {
+            if (entry.Source is null)
+            {
+                continue;
+            }
+
+            IQueryable prepared = UntrackUntyped(entry.Source, entry.TargetType);
+
+            if (entry.ForcedInnerGroup is not null)
+            {
+                prepared = ApplyForcedWhereUntyped(prepared, entry.TargetType, entry.ForcedInnerGroup);
+            }
+
+            overrides[entry.Index] = prepared;
+        }
+
+        return overrides;
+    }
+
+    private void RefuseUnmaterializedJoined(
+        IReadOnlyList<FilterSanitizer.SanitizedJoinedEntity> joinedEntities,
+        string method,
+        string instead)
+    {
+        foreach (FilterSanitizer.SanitizedJoinedEntity joined in joinedEntities)
+        {
+            bool unnamed = _resolver.ReadsAttributes && Masking.GraphWalker.HoldsTransform(joined.TargetType);
+
+            if (joined.TypePolicy.Transforms.Count == 0 && !unnamed)
+            {
+                continue;
+            }
+
+            string named = joined.TypePolicy.Transforms.Count == 0
+                ? "*"
+                : string.Join(", ", joined.TypePolicy.Transforms.Keys.Select(k => $"{joined.Alias}.{k}"));
+
+            throw new PolicyException(
+                PolicyErrorCode.TransformRequiresMaterialization,
+                _options.Tier == DwTier.Strict && !_options.DryRun && !_context.DryRun
+                    ? "*"
+                    : named,
+                PolicyFeature.Select,
+                _options.Tier)
+            {
+                AuditPath = named,
+                SourceOrigin =
+                    $"{method} returns a query for the caller to run, and a transformed value only " +
+                    $"exists once the library has materialized it. Use {instead}, or " +
+                    "AsUnguardedQueryable() to leave the guarded path deliberately."
+            };
+        }
+    }
+
+    private FilterSanitizer.SanitizedJoinPlan<Filter> SanitizeJoined(
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        PolicyTrace trace,
+        bool isTypedRootProjection)
+    {
+        LastTrace = trace;
+
+        return FilterSanitizer.SanitizeWithJoins<T>(
+            filter,
+            joinSources,
+            _resolver,
+            _context,
+            _options,
+            trace,
+            isTypedRootProjection: isTypedRootProjection,
+            applyDefaultOrder: TakesDefaultOrder,
+            rootRows: RowShape.Of(_source),
+            tiebreak: TakesTiebreak,
+            rootQuery: _source);
+    }
+
+    private FilterSanitizer.SanitizedJoinPlan<Summary> SanitizeJoined(
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        PolicyTrace trace)
+    {
+        LastTrace = trace;
+
+        return FilterSanitizer.SanitizeWithJoins<T>(
+            summary,
+            joinSources,
+            _resolver,
+            _context,
+            _options,
+            trace,
+            rootRows: RowShape.Of(_source),
+            rootQuery: _source);
+    }
 
     /// <summary>
     /// Returns the query as a plain <see cref="IQueryable{T}"/>, outside the guard.

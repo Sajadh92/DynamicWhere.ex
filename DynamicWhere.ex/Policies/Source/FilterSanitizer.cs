@@ -32,7 +32,7 @@ namespace DynamicWhere.ex.Policies.Source;
 /// canonical form, produced by one function.
 /// </para>
 /// </remarks>
-internal static class FilterSanitizer
+internal static partial class FilterSanitizer
 {
     /// <summary>
     /// The field path reported when a refusal concerns a whole clause rather than one field.
@@ -133,6 +133,7 @@ internal static class FilterSanitizer
         // Before any name is resolved. Counting needs no name, and resolving every name of an
         // oversized request is exactly the work the caps exist to refuse.
         EnforceCaps(working, gate);
+        JoinQueryEngine.RefuseUnexpectedJoins(working.Joins);
 
         Canonicalize<T>(working, gate);
 
@@ -254,6 +255,7 @@ internal static class FilterSanitizer
         Gate gate = new(typeof(T), resolver, context, options, trace) { Rows = rows ?? RowShape.Unknown };
 
         EnforceCaps(working, gate);
+        JoinQueryEngine.RefuseUnexpectedJoins(working.Joins);
 
         if (working.ConditionGroup is not null)
         {
@@ -2316,8 +2318,12 @@ internal static class FilterSanitizer
     /// <param name="group">The group being walked.</param>
     /// <param name="ancestorsBind">False once any ancestor group has been found to disjoin.</param>
     /// <param name="binding">The accumulator.</param>
+    /// <param name="skipRoots">True to leave out what the policy wrote against the root of a joined query.</param>
     private static void CollectBinding(
-        ConditionGroup? group, bool ancestorsBind, Dictionary<string, List<Operator>> binding)
+        ConditionGroup? group,
+        bool ancestorsBind,
+        Dictionary<string, List<Operator>> binding,
+        bool skipRoots = false)
     {
         if (group is null)
         {
@@ -2330,7 +2336,7 @@ internal static class FilterSanitizer
         {
             foreach (Condition condition in group.Conditions)
             {
-                if (string.IsNullOrWhiteSpace(condition.Field))
+                if (string.IsNullOrWhiteSpace(condition.Field) || (skipRoots && condition is RootCondition))
                 {
                     continue;
                 }
@@ -2349,7 +2355,7 @@ internal static class FilterSanitizer
         {
             foreach (ConditionGroup sub in group.SubConditionGroups)
             {
-                CollectBinding(sub, binds, binding);
+                CollectBinding(sub, binds, binding, skipRoots);
             }
         }
     }
@@ -2485,7 +2491,10 @@ internal static class FilterSanitizer
     /// that keeps the query plan simple. A path through a navigation can always be null, because the
     /// navigation can be absent.
     /// </remarks>
-    private static bool Widens<T>(ForcedPredicate predicate, string path) where T : class
+    private static bool Widens<T>(ForcedPredicate predicate, string path) where T : class =>
+        WidensForType(typeof(T), predicate, path);
+
+    private static bool WidensForType(Type entityType, ForcedPredicate predicate, string path)
     {
         // A null check compares against nothing, and widening one would test the field for null and for
         // not null at once: no filter at all. Refused where the predicate is built; never widened here.
@@ -2499,7 +2508,7 @@ internal static class FilterSanitizer
             return true;
         }
 
-        Type? type = CacheReflection.FindProperty(typeof(T), path)?.PropertyType;
+        Type? type = CacheReflection.FindProperty(entityType, path)?.PropertyType;
 
         return type is null || !type.IsValueType || Nullable.GetUnderlyingType(type) is not null;
     }
@@ -4071,6 +4080,110 @@ internal static class FilterSanitizer
             };
         }
 
+        /// <summary>
+        /// Refuses the joins the caller wrote, when the type queried declares it takes none.
+        /// </summary>
+        /// <remarks>
+        /// Raised in both tiers, since dropping a join widens the result, and before any name in one is read. A
+        /// dry run records the decision and leaves the joins as the caller wrote them.
+        /// </remarks>
+        internal void CheckJoinsTaken()
+        {
+            if (!JoinsRefusal.Declared(_entityType))
+            {
+                return;
+            }
+
+            _trace.Add(new PolicyDecision(
+                WholeClause, PolicyFeature.Join, PolicyAction.Denied, JoinsRefusal.Origin));
+
+            if (IsDryRun)
+            {
+                return;
+            }
+
+            throw new PolicyException(
+                PolicyErrorCode.JoinsRefused, WholeClause, PolicyFeature.Join, _options.Tier)
+            {
+                SourceOrigin = JoinsRefusal.Origin
+            };
+        }
+
+        /// <summary>Refuses a query composing more dynamic joins than the budget allows.</summary>
+        internal void CheckJoinCount(int count)
+        {
+            if (count > _options.Caps.MaxJoins)
+            {
+                Raise(Cap("MaxJoins", _options.Caps.MaxJoins, count, WholeClause));
+            }
+        }
+
+        /// <summary>
+        /// Refuses a field as a join key, when its policy does not allow everything a key discloses.
+        /// </summary>
+        /// <remarks>
+        /// A key is more than a place two sources meet. The join keeps the rows where the two sides are equal,
+        /// which is a filter, and the other side's column then holds the same value, which the caller may read
+        /// and group by under that column's own policy. So a field withheld from filtering or from the result,
+        /// or only handed back transformed, would be read in full by joining it to a table that lists its
+        /// values. Refused in both tiers: dropping a key widens the join.
+        /// </remarks>
+        internal void RequireJoinKey(string fieldPath)
+        {
+            FieldPolicy policy = PolicyFor(fieldPath, PolicyFeature.Join);
+
+            if (!policy.Allows(PolicyFeature.Join))
+            {
+                Deny(fieldPath, PolicyFeature.Join, PolicyErrorCode.FieldDeniedForJoin, policy);
+
+                return;
+            }
+
+            string? reason = !policy.Allows(PolicyFeature.Where) || !policy.AllowsOperator(Operator.Equal)
+                ? "a join compares its key for equality, which this caller may not filter the field by"
+                : !policy.Allows(PolicyFeature.Select)
+                    ? "the other side of a join holds the same value, and the field is denied for projection"
+                    : policy.IsTransformed
+                        ? "the other side of a join holds the stored value, and the field is only handed back transformed"
+                        : null;
+
+            if (reason is null)
+            {
+                return;
+            }
+
+            _trace.Add(new PolicyDecision(fieldPath, PolicyFeature.Join, PolicyAction.Denied, reason));
+
+            if (!IsDryRun)
+            {
+                throw Exception(fieldPath, PolicyFeature.Join, PolicyErrorCode.FieldDeniedForJoin, policy);
+            }
+        }
+
+        /// <summary>Refuses a join whose key repeats on both sides, unless the host allows one.</summary>
+        internal void CheckManyToMany(string alias)
+        {
+            if (_options.Caps.AllowManyToManyJoins)
+            {
+                return;
+            }
+
+            string origin =
+                $"join '{alias}' matches on a key that repeats on both sides, which multiplies the rows; "
+                + "AllowManyToManyJoins is off";
+
+            _trace.Add(new PolicyDecision(WholeClause, PolicyFeature.None, PolicyAction.Denied, origin));
+
+            if (!IsDryRun)
+            {
+                throw new PolicyException(
+                    PolicyErrorCode.CapExceeded, WholeClause, PolicyFeature.None, _options.Tier)
+                {
+                    SourceOrigin = origin
+                };
+            }
+        }
+
         /// <summary>Refuses a filter holding more conditions than the budget allows.</summary>
         internal void CheckConditionCount(int count)
         {
@@ -4246,11 +4359,14 @@ internal static class FilterSanitizer
         /// Thrown when the predicate names a field that does not exist on <typeparamref name="T"/>.
         /// That is a misconfiguration rather than a policy decision, and it fails loudly.
         /// </exception>
-        internal Condition? Materialize<T>(ForcedPredicate predicate, int sort) where T : class
+        internal Condition? Materialize<T>(ForcedPredicate predicate, int sort) where T : class =>
+            MaterializeForType(typeof(T), predicate, sort);
+
+        internal Condition? MaterializeForType(Type entityType, ForcedPredicate predicate, int sort)
         {
-            // Validated against T because a predicate from a runtime rule carries whatever field
+            // Validated against entityType because a predicate from a runtime rule carries whatever field
             // path the rule was written with, and the pipeline only accepts canonical ones.
-            string path = predicate.FieldPath.Validate<T>();
+            string path = CacheReflection.ValidatePropertyPath(entityType, predicate.FieldPath);
 
             List<object> values = new();
 
@@ -4294,7 +4410,7 @@ internal static class FilterSanitizer
                 values.Add(predicate.Value!);
             }
 
-            RecordInjected(path, predicate.Operator, Widens<T>(predicate, path));
+            RecordInjected(path, predicate.Operator, WidensForType(entityType, predicate, path));
 
             if (IsDryRun)
             {
@@ -4558,6 +4674,7 @@ internal static class FilterSanitizer
             PolicyFeature.Group => PolicyErrorCode.FieldDeniedForGroup,
             PolicyFeature.Aggregate => PolicyErrorCode.FieldDeniedForAggregate,
             PolicyFeature.Segment => PolicyErrorCode.FieldDeniedForSegment,
+            PolicyFeature.Join => PolicyErrorCode.FieldDeniedForJoin,
             _ => PolicyErrorCode.FieldDeniedForWhere
         };
 
@@ -4687,7 +4804,16 @@ internal static class FilterSanitizer
                 or PolicyErrorCode.FieldDeniedForOrder
                 or PolicyErrorCode.FieldDeniedForGroup
                 or PolicyErrorCode.FieldDeniedForAggregate
-                or PolicyErrorCode.FieldDeniedForSegment;
+                or PolicyErrorCode.FieldDeniedForSegment
+                or PolicyErrorCode.FieldDeniedForJoin;
+
+        /// <summary>True when the caller may use a field in no clause at all, as they may not an unknown name.</summary>
+        internal bool DeniesEverything(string fieldPath)
+        {
+            FieldPolicy policy = PolicyFor(fieldPath, PolicyFeature.None);
+
+            return DeniedEverything.Keys.All(feature => !policy.Allows(feature));
+        }
 
         /// <summary>Every feature denied, which is how an unknown name is gated under the strict tier.</summary>
         private static readonly IReadOnlyDictionary<PolicyFeature, PolicyEffect> DeniedEverything =
@@ -4698,7 +4824,8 @@ internal static class FilterSanitizer
                 [PolicyFeature.Order] = PolicyEffect.Deny,
                 [PolicyFeature.Group] = PolicyEffect.Deny,
                 [PolicyFeature.Aggregate] = PolicyEffect.Deny,
-                [PolicyFeature.Segment] = PolicyEffect.Deny
+                [PolicyFeature.Segment] = PolicyEffect.Deny,
+                [PolicyFeature.Join] = PolicyEffect.Deny
             };
 
         /// <summary>Names every source that contributed, for the trace.</summary>

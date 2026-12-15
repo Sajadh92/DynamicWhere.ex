@@ -67,7 +67,63 @@ internal static class Validator
         // Validate and normalize the field name against the specified type using cache.
         condition.Field = condition.Field.Validate<T>();
 
-        // Handle validation based on the operator type.
+        ValidateValues(condition, typeof(T), condition.Field);
+    }
+
+    /// <summary>
+    /// Checks a condition's values against its operator and its data type, over a field already resolved.
+    /// </summary>
+    /// <remarks>
+    /// Takes the owner as a type rather than a type parameter, so a condition on a joined source, whose type
+    /// is only known at run time, is held to the same rules as one on the query's own entity.
+    /// </remarks>
+    /// <param name="condition">The condition, whose <see cref="Condition.Values"/> is not null.</param>
+    /// <param name="ownerType">The type the field is a member of.</param>
+    /// <param name="path">The normalized path of the field on <paramref name="ownerType"/>.</param>
+    /// <exception cref="LogicException">
+    /// Thrown when the value count does not match the <see cref="Operator"/>, or a value is not in a valid
+    /// format for the <see cref="DataType"/>.
+    /// </exception>
+    internal static void ValidateValues(Condition condition, Type ownerType, string path)
+    {
+        ValidateValueCount(condition);
+
+        // Normalize raw object values into canonical strings for format validation.
+        // Supports heterogeneous JSON input (raw numbers/booleans alongside quoted strings).
+        var normalized = Normalizer.Normalize(condition.Values);
+
+        switch (condition.DataType)
+        {
+            case DataType.Number:
+                // Read exactly as the predicate builder will write it — a literal of the expression
+                // parser, in the invariant culture, compared with the member's own type — so
+                // validation cannot accept a value the parser then refuses. This used to check the
+                // host's culture.
+                NumberValue.Read(normalized, ownerType, path, condition.Operator);
+                break;
+
+            case DataType.Date:
+            case DataType.DateTime:
+                // Read exactly as the predicate builder will read it — the invariant culture, and
+                // the member's own date type — so validation cannot accept a value the builder then
+                // refuses, or refuse one it could build. This used to check the host's culture.
+                Type memberType = CacheReflection.GetFieldType(ownerType, path);
+
+                foreach (string value in normalized)
+                {
+                    DateValue.Read(value, memberType, condition.Field!);
+                }
+                break;
+
+            default:
+                ValidateValueFormat(condition.DataType, normalized);
+                break;
+        }
+    }
+
+    /// <summary>Checks that a condition carries as many values as its operator takes.</summary>
+    private static void ValidateValueCount(Condition condition)
+    {
         switch (condition.Operator)
         {
             case Operator.Between:
@@ -107,50 +163,25 @@ internal static class Validator
                 }
                 break;
         }
+    }
 
-        // Normalize raw object values into canonical strings for format validation.
-        // Supports heterogeneous JSON input (raw numbers/booleans alongside quoted strings).
-        var normalized = Normalizer.Normalize(condition.Values);
-
-        // Validate the values format based on the declared logical data type.
-        switch (condition.DataType)
+    /// <summary>Checks the values of the data types whose format does not depend on the field.</summary>
+    private static void ValidateValueFormat(DataType dataType, IReadOnlyCollection<string> normalized)
+    {
+        bool valid = dataType switch
         {
-            case DataType.Guid:
-                // For GUID fields, each value must be a valid GUID format.
-                if (normalized.Any(value => !Guid.TryParse(value, out _)))
-                {
-                    throw new LogicException(ErrorCode.InvalidFormat);
-                }
-                break;
+            // For GUID fields, each value must be a valid GUID format.
+            DataType.Guid => normalized.All(value => Guid.TryParse(value, out _)),
 
-            case DataType.Number:
-                // Read exactly as the predicate builder will write it — a literal of the expression
-                // parser, in the invariant culture, compared with the member's own type — so
-                // validation cannot accept a value the parser then refuses. This used to check the
-                // host's culture.
-                NumberValue.Read(normalized, typeof(T), condition.Field, condition.Operator);
-                break;
+            // For boolean fields, each value must be a valid boolean format.
+            DataType.Boolean => normalized.All(value => bool.TryParse(value, out _)),
 
-            case DataType.Boolean:
-                // For boolean fields, each value must be a valid boolean format.
-                if (normalized.Any(value => !bool.TryParse(value, out _)))
-                {
-                    throw new LogicException(ErrorCode.InvalidFormat);
-                }
-                break;
+            _ => true
+        };
 
-            case DataType.Date:
-            case DataType.DateTime:
-                // Read exactly as the predicate builder will read it — the invariant culture, and
-                // the member's own date type — so validation cannot accept a value the builder then
-                // refuses, or refuse one it could build. This used to check the host's culture.
-                Type memberType = CacheReflection.GetFieldType(typeof(T), condition.Field);
-
-                foreach (string value in normalized)
-                {
-                    DateValue.Read(value, memberType, condition.Field);
-                }
-                break;
+        if (!valid)
+        {
+            throw new LogicException(ErrorCode.InvalidFormat);
         }
     }
 
@@ -274,7 +305,7 @@ internal static class Validator
     /// </remarks>
     /// <param name="name">The name to check.</param>
     /// <returns><see langword="true"/> when every character is legal in an identifier.</returns>
-    private static bool IsIdentifier(string? name)
+    internal static bool IsIdentifier(string? name)
     {
         if (string.IsNullOrEmpty(name) || !(char.IsLetter(name[0]) || name[0] == '_'))
         {
@@ -290,7 +321,7 @@ internal static class Validator
     /// <param name="aggregator">The aggregator to validate.</param>
     /// <param name="fieldType">The field type to validate against.</param>
     /// <exception cref="LogicException">Thrown when the aggregator is not supported for the field type.</exception>
-    private static void ValidateAggregatorForType(Aggregator aggregator, Type? fieldType)
+    internal static void ValidateAggregatorForType(Aggregator aggregator, Type? fieldType)
     {
         // Unwrap nullable types to get the underlying type
         Type? underlyingType = fieldType == null ? null :
@@ -371,6 +402,9 @@ internal static class Validator
         var normalizedFields = new List<string>();
         var normalizedFieldsSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        // The columns the fields become, their dots removed. CategoryName and Category.Name are one column.
+        var columns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         for (int i = 0; i < groupBy.Fields.Count; i++)
         {
             var field = groupBy.Fields[i];
@@ -385,7 +419,7 @@ internal static class Validator
             var normalizedField = field.Validate<T>();
 
             // Check for duplicate fields (case-insensitive)
-            if (!normalizedFieldsSet.Add(normalizedField))
+            if (!normalizedFieldsSet.Add(normalizedField) || !columns.Add(normalizedField.Replace(".", string.Empty)))
             {
                 throw new LogicException(ErrorCode.GroupByFieldsMustBeUnique);
             }
@@ -421,8 +455,8 @@ internal static class Validator
                 // Validate the aggregation using the existing validation method
                 aggregate.Validate<T>();
 
-                // Check if the aggregation alias is in the GroupBy fields list
-                if (normalizedFieldsSet.Contains(aggregate.Alias!))
+                // Check if the aggregation alias is in the GroupBy fields list, or is the column one of them becomes
+                if (normalizedFieldsSet.Contains(aggregate.Alias!) || columns.Contains(aggregate.Alias!))
                 {
                     throw new LogicException(ErrorCode.AggregationAliasCannotBeGroupByField(aggregate.Alias!));
                 }
@@ -575,7 +609,7 @@ internal static class Validator
     /// </summary>
     /// <param name="group">The <see cref="ConditionGroup"/> to validate.</param>
     /// <param name="validAliases">Every valid aggregate-by alias, with the type it stands for.</param>
-    private static void ValidateHavingConditionGroup(
+    internal static void ValidateHavingConditionGroup(
         ConditionGroup group, IReadOnlyDictionary<string, Type?> validAliases)
     {
         // Validate structure (duplicate sort values, etc.).
@@ -621,42 +655,7 @@ internal static class Validator
             throw new LogicException(ErrorCode.HavingFieldMustExistInAggregateByAlias(condition.Field));
         }
 
-        // Validate value counts based on operator.
-        switch (condition.Operator)
-        {
-            case Operator.Between:
-            case Operator.NotBetween:
-                if (condition.Values.Count != 2)
-                {
-                    throw new LogicException(ErrorCode.RequiredTwoValue);
-                }
-                break;
-
-            case Operator.In:
-            case Operator.NotIn:
-            case Operator.IIn:
-            case Operator.INotIn:
-                if (condition.Values.Count == 0)
-                {
-                    throw new LogicException(ErrorCode.RequiredValues);
-                }
-                break;
-
-            case Operator.IsNull:
-            case Operator.IsNotNull:
-                if (condition.Values.Count != 0)
-                {
-                    throw new LogicException(ErrorCode.NotRequiredValues);
-                }
-                break;
-
-            default:
-                if (condition.Values.Count != 1)
-                {
-                    throw new LogicException(ErrorCode.RequiredOneValue(condition.Operator.ToString()));
-                }
-                break;
-        }
+        ValidateValueCount(condition);
 
         // Normalize raw object values into canonical strings for format validation.
         var normalized = Normalizer.Normalize(condition.Values);
@@ -664,24 +663,10 @@ internal static class Validator
         // Validate value format based on data type.
         switch (condition.DataType)
         {
-            case DataType.Guid:
-                if (normalized.Any(v => !Guid.TryParse(v, out _)))
-                {
-                    throw new LogicException(ErrorCode.InvalidFormat);
-                }
-                break;
-
             case DataType.Number:
                 // The reader the WHERE clause uses. An alias carries no type a comparison could be
                 // asked about, so only the parser's grammar for a number is checked here.
                 NumberValue.Read(normalized);
-                break;
-
-            case DataType.Boolean:
-                if (normalized.Any(v => !bool.TryParse(v, out _)))
-                {
-                    throw new LogicException(ErrorCode.InvalidFormat);
-                }
                 break;
 
             case DataType.Date:
@@ -691,6 +676,10 @@ internal static class Validator
                 {
                     DateValue.Read(value, aliasType, condition.Field);
                 }
+                break;
+
+            default:
+                ValidateValueFormat(condition.DataType, normalized);
                 break;
         }
     }

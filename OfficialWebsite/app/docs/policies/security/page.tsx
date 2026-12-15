@@ -94,6 +94,13 @@ new DwPolicyOptions { Caps = { MinGroupSize = 10 } }  // stricter`}</Code>
         The floor <strong>suppresses rows</strong>; it does not refuse the query.
         A summary whose every group is a singleton returns nothing.
       </p>
+      <p>
+        A join would lift a group over the floor without adding anyone to it: one
+        person joined to their twelve shifts is twelve rows. Over{" "}
+        <Link href="/docs/classes/join-by#policy">joins</Link> (3.6.0) the floor
+        therefore counts the distinct records of the root, and of every joined
+        source one of whose fields is aggregated, each against its own floor.
+      </p>
 
       <h2 id="count">3. TotalCount cardinality disclosure</h2>
       <p>
@@ -633,6 +640,7 @@ true order. Add [DwNoOrder] unless that is intended.`}</Code>
         <li>Put <code>[DwEntity(RequirePolicy = true)]</code> on anything sensitive, so a DynamicWhere call that forgets <code>ApplyPolicy</code> fails loudly.</li>
         <li>Refuse a caller&apos;s projection of a row type meant to be read whole with <code>[DwEntity(RequirePolicy = true, RefuseSelects = true)]</code> (3.5.0) rather than in the endpoint. The gate checks the names first, so a probe for a denied member is refused and recorded under its own path, and its own refusal is traced, audited and simulated. See <Link href="/docs/policies/attributes#refuse-selects">Attributes</Link>.</li>
         <li>Prefer <code>[DwOperators]</code> over allowing free filtering on a protected field.</li>
+        <li>Guard every endpoint that takes <code>joins</code> (3.6.0), and list in <code>joinSources</code> only what that endpoint&apos;s callers may combine. Without <code>ApplyPolicy</code> nothing bounds the rows a join multiplies and nothing keeps a hidden column from being a key. Close a type no caller may combine with another with <Link href="/docs/policies/attributes#refuse-joins"><code>[DwEntity(RequirePolicy = true, RefuseJoins = true)]</code></Link>.</li>
         <li>Hold a policed type in a list, never in a dictionary, another framework generic or a member typed <code>object</code>. The policy has no paths into any of them.</li>
         <li>Scope a list&apos;s elements where the row is built. A forced scope on the element type filters the rows that hold the list, never the elements.</li>
         <li>Set <code>DwCaps.DefaultPageSize</code> if the API does not page for itself. It ships off, and the request <code>MaxPageSize</code> never bounded is the one that sent no page at all.</li>

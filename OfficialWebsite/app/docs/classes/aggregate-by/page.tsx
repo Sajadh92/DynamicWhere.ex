@@ -74,9 +74,14 @@ export default function Page() {
             throws <code>AggregationMustHasValidAlias</code>{" "}
             <em>(tightened in 2.1.4; see{" "}
             <Link href="/docs/breaking-changes#alias-identifier">breaking changes</Link>)</em>.
+            So does a word the expression parser reads as an{" "}
+            <Link href="/docs/breaking-changes#operator-names">operator</Link>, such as{" "}
+            <code>and</code>, <code>not</code> or <code>mod</code> <em>(3.6.0)</em>.
           </li>
           <li>
-            <code>Alias</code> must not collide with any field name in <code>GroupBy.Fields</code>.
+            <code>Alias</code> must not collide with any field name in <code>GroupBy.Fields</code>,
+            with its dots or without them: <code>CategoryName</code> collides with{" "}
+            <code>Category.Name</code> <em>(3.6.0)</em>.
           </li>
           <li>
             <code>Field</code> is required for every aggregator <em>except</em> <code>Count</code>.

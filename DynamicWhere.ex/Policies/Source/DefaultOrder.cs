@@ -342,7 +342,7 @@ internal static class DefaultOrder
             {
                 malformed.Add(part.Trim());
             }
-            else if (ReservedNames.Starts(field))
+            else if (ReservedNames.Starts(field) || ReservedNames.HoldsOperator(field))
             {
                 // Before the path is validated, which refuses such a field without saying why: the type
                 // may well have the member, and the reason no query can reach it is the parser's.
@@ -368,6 +368,7 @@ internal static class DefaultOrder
         foreach (string part in Parts(type))
         {
             if (!TryParse(part, out string field, out Direction direction)
+                || ReservedNames.HoldsOperator(field)
                 || Canonical(type, field) is not { } canonical
                 || !Orderable(type, canonical)
                 || entries.Exists(entry => string.Equals(entry.Field, canonical, StringComparison.OrdinalIgnoreCase)))

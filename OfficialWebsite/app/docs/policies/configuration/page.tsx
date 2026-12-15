@@ -6,7 +6,7 @@ import Callout from "@/components/Callout";
 
 export const metadata: Metadata = {
   title: "Policy Configuration — options, caps, tiers and defaults",
-  description: "Every DynamicWhere.ex policy option and cap with its default: tiers, what a denied field does to a projection, dry run, the trace on a result, refusal auditing, hash salt, store failure modes, query cost budget, MinGroupSize, plus startup validation and the twenty-two error codes.",
+  description: "Every DynamicWhere.ex policy option and cap with its default: tiers, what a denied field does to a projection, dry run, the trace on a result, refusal auditing, hash salt, store failure modes, query cost budget, MinGroupSize, plus startup validation and the twenty-six error codes.",
   keywords: ["DwPolicyOptions", "DwCaps", "DwPageCaps", "MaxQueryCost", "MinGroupSize", "policy configuration"],
   alternates: { canonical: "https://doc.dynamicwhere.com/docs/policies/configuration/" },
 };
@@ -606,6 +606,8 @@ PolicyTrace? trace = guarded.LastTrace;`}</Code>
           <tr><td><code>MaxConditionValues</code></td><td>1000</td><td>Values in any one condition, such as the list of an <code>In</code>.</td></tr>
           <tr><td><code>MaxAggregates</code></td><td>50</td><td>Aggregates one summary computes.</td></tr>
           <tr><td><code>MaxOrderFields</code></td><td>10</td><td>Order fields in one query.</td></tr>
+          <tr><td><code>MaxJoins</code></td><td>5</td><td>Dynamic <code>JoinBy</code> steps in one <code>Filter</code> or <code>Summary</code> (3.6.0).</td></tr>
+          <tr><td><code>AllowManyToManyJoins</code></td><td><code>false</code></td><td>Whether a join may run on a key that repeats on both sides, which multiplies the rows (3.6.0). Refused with <code>CapExceeded</code> while it is off. See <Link href="/docs/classes/join-by#policy">Joins under a policy</Link>.</td></tr>
           <tr><td><code>MaxNavigationDepth</code></td><td>4</td><td>How deep a field path may reach. Also the depth the attribute walk reads to: raised above 4, a request can name a path no fragment of that walk reached, and the member at the end of such a path is read for its own attributes (3.3.0). See <Link href="/docs/breaking-changes#past-the-walk">breaking point 40</Link>.</td></tr>
           <tr><td><code>MaxQueryCost</code></td><td>1000</td><td>Budget consumed by <code>[DwCost]</code> weights.</td></tr>
           <tr><td><code>DefaultFieldCost</code></td><td>1</td><td>Charged for an unweighted field, and for an aggregate with no field.</td></tr>
@@ -613,7 +615,7 @@ PolicyTrace? trace = guarded.LastTrace;`}</Code>
           <tr><td><code>SchemaDepth</code></td><td>2</td><td>Levels a schema request walks when it names no depth.</td></tr>
           <tr><td><code>SchemaCycleLimit</code></td><td>2</td><td>Times one type may appear on one path.</td></tr>
           <tr><td><code>MaxSchemaFields</code></td><td>2000</td><td>Fields one schema response may carry before it truncates.</td></tr>
-          <tr><td><code>MinGroupSize</code></td><td><strong>5</strong></td><td><strong>On by default.</strong> A guarded summary drops every group with fewer than five rows, and nothing in the answer says so. Set 1 to switch it off. See <Link href="/docs/policies/security">Security</Link>.</td></tr>
+          <tr><td><code>MinGroupSize</code></td><td><strong>5</strong></td><td><strong>On by default.</strong> A guarded summary drops every group with fewer than five rows, and nothing in the answer says so. Set 1 to switch it off. Over a join it counts distinct records, not the rows that repeat them (3.6.0). See <Link href="/docs/policies/security">Security</Link>.</td></tr>
         </tbody>
       </table>
       <p>
@@ -631,7 +633,7 @@ PolicyTrace? trace = guarded.LastTrace;`}</Code>
         <code>MaxPageSize</code>, <code>MaxConditions</code>,{" "}
         <code>MaxConditionDepth</code>, <code>MaxConditionSets</code>,{" "}
         <code>MaxConditionValues</code>, <code>MaxAggregates</code>,{" "}
-        <code>MaxOrderFields</code>,{" "}
+        <code>MaxOrderFields</code>, <code>MaxJoins</code>,{" "}
         <code>MaxNavigationDepth</code> and <code>MaxAuditEvents</code> share{" "}
         <code>CapExceeded</code>, naming the cap in <code>SourceOrigin</code>.
         Under the <code>Convenience</code> tier <code>MaxNavigationDepth</code>{" "}
@@ -1054,6 +1056,11 @@ Ticket: DefaultOrder names 'Region', which its attributes deny for segments, so 
       </p>
       <Code lang="text">{`TicketRow: RefuseSelects is set without RequirePolicy, so a query that does not apply a policy still honours Selects.`}</Code>
       <p>
+        <Link href="/docs/policies/attributes#refuse-joins"><code>[DwEntity(RefuseJoins = true)]</code></Link>{" "}
+        without <code>RequirePolicy</code> is warned of for the same reason (3.6.0):
+      </p>
+      <Code lang="text">{`Payslip: RefuseJoins is set without RequirePolicy, so a query that does not apply a policy still joins it.`}</Code>
+      <p>
         It also warns when{" "}
         <Link href="/docs/policies/attributes#default-order-tiebreak"><code>[DwEntity(DefaultOrderAsTiebreak = true)]</code></Link>,
         declared or inherited, sits on a type whose <code>DefaultOrder</code>{" "}
@@ -1272,7 +1279,7 @@ Ticket: DefaultOrder names 'Region', which its attributes deny for segments, so 
   -- --filter "*PolicyBenchmarks*" --job medium`}</Code>
 
       <h2 id="errors">Error codes</h2>
-      <p><code>PolicyException.ErrorCode</code>, values 1 to 23:</p>
+      <p><code>PolicyException.ErrorCode</code>, values 1 to 26:</p>
       <table>
         <thead><tr><th>Code</th><th>Raised when</th></tr></thead>
         <tbody>
@@ -1294,6 +1301,9 @@ Ticket: DefaultOrder names 'Region', which its attributes deny for segments, so 
           <tr><td><code>MissingHashSalt</code> (21)</td><td>A field masks to a hash and no salt was configured.</td></tr>
           <tr><td><code>MissingTokenVault</code> (22)</td><td>A field masks to a token and no vault was configured.</td></tr>
           <tr><td><code>SelectsRefused</code> (23)</td><td>New in 3.5.0. A non-empty <code>Selects</code> for a type declaring <Link href="/docs/policies/attributes#refuse-selects"><code>[DwEntity(RefuseSelects = true)]</code></Link>, once every name has been gated. Both tiers; <code>FieldPath</code> <code>&quot;*&quot;</code> and <code>SourceOrigin</code> <code>DwEntityAttribute(RefuseSelects = true)</code> in both. A dry run records it and runs the projection as written.</td></tr>
+          <tr><td><code>FieldDeniedForJoin</code> (24)</td><td>A field denied for <code>PolicyFeature.Join</code> (such as <code>[DwNoJoin]</code>) was referenced as a <code>LeftField</code> or <code>RightField</code> in <code>JoinBy.On</code>. Throws in both tiers; under <code>Strict</code> an unknown join key path carries the same code and <code>FieldPath</code> <code>&quot;*&quot;</code>.</td></tr>
+          <tr><td><code>JoinTargetDenied</code> (25)</td><td>Under the <code>Strict</code> tier, a <code>JoinBy.Target</code> did not match any allowlisted or exposed join source (anti-oracle parity with <code>FieldPath</code> <code>&quot;*&quot;</code> so unexposed and non-existent target names cannot be distinguished). Under both tiers, the target&apos;s type declares <Link href="/docs/policies/attributes#refuse-joins"><code>[DwEntity(RefuseJoins = true)]</code></Link>.</td></tr>
+          <tr><td><code>JoinsRefused</code> (26)</td><td>New in 3.6.0. A query on a type declaring <Link href="/docs/policies/attributes#refuse-joins"><code>[DwEntity(RefuseJoins = true)]</code></Link> carries <code>Joins</code>. Both tiers; <code>FieldPath</code> <code>&quot;*&quot;</code> and <code>SourceOrigin</code> <code>DwEntityAttribute(RefuseJoins = true)</code> in both. A dry run records it and runs the joins.</td></tr>
         </tbody>
       </table>
     </DocPage>

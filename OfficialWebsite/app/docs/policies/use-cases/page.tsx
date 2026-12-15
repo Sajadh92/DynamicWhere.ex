@@ -529,6 +529,11 @@ IQueryable<TenantRow> rows = db.Tenants.Select(t => new TenantRow
             <td><code>RequirePolicy</code></td>
             <td>an unguarded query honours <code>Selects</code> and returns the partial row the flag exists to refuse</td>
           </tr>
+          <tr>
+            <td><code>[DwEntity(RefuseJoins = true)]</code> (3.6.0)</td>
+            <td><code>RequirePolicy</code></td>
+            <td>an unguarded query joins the type to whatever the request names</td>
+          </tr>
         </tbody>
       </table>
 

@@ -68,6 +68,10 @@ internal static class GraphWalker
     /// The chains of members the projection names past the attribute walk's depth, keyed by path, or
     /// null. Applied by path beside the type's own, so a generated row is reached as any other is.
     /// </param>
+    /// <param name="skipRootMembers">
+    /// Top-level property names on generated outer rows (such as joined alias slots) that belong to
+    /// another entity's walk and must be skipped at depth zero.
+    /// </param>
     /// <returns>
     /// Each audited member the rows hand back where no path names it, once per path, for the caller to
     /// record: the gate records a use by path before the query runs, and these have none it could ask
@@ -86,7 +90,8 @@ internal static class GraphWalker
         DwPolicyOptions options,
         PolicyTrace trace,
         bool attributes = true,
-        IReadOnlyDictionary<string, ValueTransform>? past = null)
+        IReadOnlyDictionary<string, ValueTransform>? past = null,
+        HashSet<string>? skipRootMembers = null)
     {
         // Whether anything a row of this type can hold declares a transform at all. False for a model
         // with no transform attribute, which then pays nothing for the second pass below, and for a
@@ -149,7 +154,7 @@ internal static class GraphWalker
         }
 
         return unwalked
-            ? ApplyUnwalked(roots, entityType, projected, context, options, trace, done!)
+            ? ApplyUnwalked(roots, entityType, projected, context, options, trace, done!, skipRootMembers)
             : Array.Empty<UnnamedRead>();
     }
 
@@ -512,7 +517,8 @@ internal static class GraphWalker
         DwPolicyContext context,
         DwPolicyOptions options,
         PolicyTrace trace,
-        HashSet<(object Owner, string Member)> done)
+        HashSet<(object Owner, string Member)> done,
+        HashSet<string>? skipRootMembers = null)
     {
         HashSet<object> seen = new(ReferenceComparer.Instance);
         Stack<Visit> pending = new();
@@ -535,6 +541,13 @@ internal static class GraphWalker
 
             foreach (Member member in Members(visit.Node.GetType()))
             {
+                if (visit.Depth == 0
+                    && skipRootMembers is not null
+                    && skipRootMembers.Contains(member.Property.Name))
+                {
+                    continue;
+                }
+
                 string path = visit.Path.Length == 0
                     ? member.Property.Name
                     : visit.Path + "." + member.Property.Name;

@@ -32,7 +32,8 @@ public class PolicyPrecedenceMatrixTests
     private static readonly PolicyFeature[] Features =
     {
         PolicyFeature.Where, PolicyFeature.Select, PolicyFeature.Order,
-        PolicyFeature.Group, PolicyFeature.Aggregate, PolicyFeature.Segment
+        PolicyFeature.Group, PolicyFeature.Aggregate, PolicyFeature.Segment,
+        PolicyFeature.Join
     };
 
     private static FieldPolicy Resolve(FakePolicyProvider provider) =>

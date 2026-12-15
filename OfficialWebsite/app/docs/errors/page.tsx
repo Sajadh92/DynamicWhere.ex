@@ -18,7 +18,7 @@ export default function Page() {
       <p>
         Every validation failure in DynamicWhere.ex throws a{" "}
         <code>LogicException</code> (which inherits from <code>Exception</code>).
-        The <code>Message</code> property carries one of the 31 stable error strings
+        The <code>Message</code> property carries one of the 48 stable error strings
         listed below, so you can pattern‑match them in middleware and surface
         meaningful problems to API callers.
       </p>
@@ -99,7 +99,7 @@ export default function Page() {
 });`}</Code>
       </Callout>
 
-      <h2 id="all-errors">All 31 error codes</h2>
+      <h2 id="all-errors">All 48 error codes</h2>
       <p>
         Codes wrapped in <code>(parens)</code> are parameterized — the bracketed
         token in the message is replaced at runtime with the offending operator,
@@ -154,6 +154,10 @@ export default function Page() {
         <code>InvalidOperationException</code>, and <code>Null</code> was read as
         the null literal, so the query returned no rows and no error. See{" "}
         <Link href="/docs/breaking-changes#root-it-parent-members">breaking changes</Link>.
+        Since <strong>3.6.0</strong> the words the parser reads as operators, such as{" "}
+        <code>and</code>, <code>not</code>, <code>mod</code> and <code>equal</code>, give the same
+        code as any segment of a path, where they raised <code>ParseException</code>. See{" "}
+        <Link href="/docs/breaking-changes#operator-names">point 59</Link>.
       </Callout>
 
       <Callout tone="danger" title="Changed in 3.1.0: an unknown field under a strict policy">
@@ -219,8 +223,10 @@ export default function Page() {
               <code>GroupBy.Fields</code>, <code>AggregateBy.Field</code> and the
               member a <code>[DwAlias]</code> stands for all answer alike. A{" "}
               <code>DefaultOrder</code> entry naming one is skipped, and reported by
-              the startup scan. Only the first segment counts: <code>Owner.New</code> names the member. The
-              segment, trimmed, is on <code>Subject</code>. On a strict-tier
+              the startup scan. Only the first segment counts: <code>Owner.New</code> names the member. Since
+              3.6.0 also a path any segment of which is a word the parser reads as an{" "}
+              <Link href="/docs/breaking-changes#operator-names">operator</Link>, in every
+              clause but a typed <code>Selects</code>. The segment, trimmed, is on <code>Subject</code>. On a strict-tier
               guarded query it arrives as that clause&apos;s{" "}
               <code>FieldDeniedFor*</code> instead
             </td>
@@ -304,7 +310,7 @@ export default function Page() {
           <tr>
             <td><code>InvalidAlias</code></td>
             <td><code>AggregationMustHasValidAlias</code></td>
-            <td>Alias is not a plain identifier — empty, starting with a digit, or carrying any character that is not a letter, digit, or underscore</td>
+            <td>Alias is not a plain identifier — empty, starting with a digit, or carrying any character that is not a letter, digit, or underscore — or one of the operator words <code>InvalidJoinAlias</code> lists from <code>and</code> on; or, where <code>Having</code> or <code>Orders</code> reads it, one of the others (3.6.0)</td>
           </tr>
           <tr>
             <td><code>GroupByMustHaveFields</code></td>
@@ -314,7 +320,7 @@ export default function Page() {
           <tr>
             <td><code>GroupByFieldsMustBeUnique</code></td>
             <td><code>GroupByFieldsMustBeUnique</code></td>
-            <td>Duplicate <code>GroupBy</code> fields</td>
+            <td>Duplicate <code>GroupBy</code> fields, or two that become one column without their dots (3.6.0)</td>
           </tr>
           <tr>
             <td><code>GroupByFieldCannotBeComplexType</code></td>
@@ -344,7 +350,7 @@ export default function Page() {
           <tr>
             <td><code>AggregationAliasCannotBeGroupByField(alias)</code></td>
             <td><code>{`AggregationAlias[{alias}]CannotBeUsedInGroupByFields`}</code></td>
-            <td>Alias clashes with a <code>GroupBy</code> field</td>
+            <td>Alias clashes with a <code>GroupBy</code> field, or with the column it becomes without its dots (3.6.0)</td>
           </tr>
           <tr>
             <td><code>UnsupportedAggregatorForType(agg, type)</code></td>
@@ -386,13 +392,112 @@ export default function Page() {
             <td>
               A list of the request shape holds a <code>null</code> entry —{" "}
               <code>Conditions</code>, <code>SubConditionGroups</code>,{" "}
-              <code>ConditionSets</code>, <code>Orders</code> or{" "}
-              <code>AggregateBy</code>, spelled as the shape declares it. New in{" "}
+              <code>ConditionSets</code>, <code>Orders</code>,{" "}
+              <code>AggregateBy</code>, <code>Joins</code> or <code>On</code>, spelled as the shape declares it. New in{" "}
               <strong>3.3.0</strong>: such an entry used to surface as a{" "}
               <code>NullReferenceException</code> from wherever it was first
               touched. See{" "}
               <Link href="/docs/breaking-changes#null-entries">breaking point 45</Link>
             </td>
+          </tr>
+          <tr>
+            <td><code>JoinsUniqueSort</code></td>
+            <td><code>ListOfJoinsMustHasUniqueSortValue</code></td>
+            <td>Duplicate <code>Sort</code> values across <code>Joins</code></td>
+          </tr>
+          <tr>
+            <td><code>InvalidJoinAlias</code></td>
+            <td><code>JoinMustHasValidAlias</code></td>
+            <td>
+              <code>JoinBy.Alias</code> is empty, not a valid C# identifier, or a word the expression
+              parser keeps for itself, whatever the letter case: <code>new</code>, <code>iif</code>,{" "}
+              <code>np</code>, <code>isnull</code>, <code>is</code>, <code>as</code>, <code>cast</code>,{" "}
+              <code>true</code>, <code>false</code>, <code>null</code>, <code>and</code>,{" "}
+              <code>andalso</code>, <code>or</code>, <code>orelse</code>, <code>not</code>,{" "}
+              <code>mod</code>, <code>eq</code>, <code>equal</code>, <code>ne</code>, <code>neq</code>,{" "}
+              <code>notequal</code>, <code>lt</code>, <code>lessthan</code>, <code>le</code>,{" "}
+              <code>lessthanequal</code>, <code>gt</code>, <code>greaterthan</code>, <code>ge</code>,{" "}
+              <code>greaterthanequal</code>
+            </td>
+          </tr>
+          <tr>
+            <td><code>DuplicateJoinAlias(alias)</code></td>
+            <td><code>{`JoinAlias[{alias}]MustBeUnique`}</code></td>
+            <td>Two <code>JoinBy</code> steps declare the same <code>Alias</code> (case-insensitive)</td>
+          </tr>
+          <tr>
+            <td><code>JoinAliasCollidesWithRootMember(alias)</code></td>
+            <td><code>{`JoinAlias[{alias}]CollidesWithRootMember`}</code></td>
+            <td>
+              <code>JoinBy.Alias</code> matches an existing property (or <code>[DwAlias]</code>) on the root
+              entity. Under <code>DwTier.Strict</code> an alias matching a value the caller may use in no
+              clause is taken like any other, since refusing it would confirm the name
+            </td>
+          </tr>
+          <tr>
+            <td><code>InvalidJoinTarget</code></td>
+            <td><code>JoinMustHasValidTarget</code></td>
+            <td><code>JoinBy.Target</code> is null or whitespace</td>
+          </tr>
+          <tr>
+            <td><code>JoinTargetNotFound(target)</code></td>
+            <td><code>{`JoinTarget[{target}]NotFound`}</code></td>
+            <td><code>JoinBy.Target</code> is absent from <code>joinSources</code> (or matches multiple keys ambiguously by case)</td>
+          </tr>
+          <tr>
+            <td><code>JoinSourcesRequired</code></td>
+            <td><code>JoinSourcesRequiredWhenJoinsAreSpecified</code></td>
+            <td>Request specifies non-empty <code>Joins</code>, but the caller invoked an overload without <code>joinSources</code></td>
+          </tr>
+          <tr>
+            <td><code>JoinMustHaveConditions</code></td>
+            <td><code>JoinMustHasAtLeastOneOnCondition</code></td>
+            <td><code>JoinBy.On</code> is null or empty</td>
+          </tr>
+          <tr>
+            <td><code>JoinFieldCannotBeCollection</code></td>
+            <td><code>JoinConditionFieldCannotCrossCollection</code></td>
+            <td><code>LeftField</code> or <code>RightField</code> in <code>JoinBy.On</code> traverses a collection navigation</td>
+          </tr>
+          <tr>
+            <td><code>JoinFieldMustBeComparable</code></td>
+            <td><code>JoinConditionFieldMustBeComparableType</code></td>
+            <td><code>LeftField</code> or <code>RightField</code> ends on a complex entity/object rather than a comparable scalar</td>
+          </tr>
+          <tr>
+            <td><code>IncompatibleJoinKeyTypes(...)</code></td>
+            <td><code>{`JoinKeyTypes[{left}:{lType}]And[{right}:{rType}]AreIncompatible`}</code></td>
+            <td><code>LeftField</code> and <code>RightField</code> types cannot be unified via nullable lifting or integral numeric widening</td>
+          </tr>
+          <tr>
+            <td><code>TypedSelectCannotProjectJoinedField(f)</code></td>
+            <td><code>{`TypedSelectField[{f}]CannotReferenceJoinedAlias`}</code></td>
+            <td>Strongly-typed <code>Filter&lt;T&gt;</code> / <code>ToList&lt;T&gt;</code> / <code>ToListAsync&lt;T&gt;</code> names a joined alias in <code>Selects</code></td>
+          </tr>
+          <tr>
+            <td><code>JoinSourceMustBeClassType(target)</code></td>
+            <td><code>{`JoinSource[{target}]ElementTypeMustBeReferenceType`}</code></td>
+            <td>A target <code>IQueryable</code> in <code>joinSources</code> has a value-type element instead of a reference type</td>
+          </tr>
+          <tr>
+            <td><code>JoinProviderMismatch(target)</code></td>
+            <td><code>{`JoinSource[{target}]QueryProviderMismatch`}</code></td>
+            <td>Mixes an in-memory <code>EnumerableQuery</code> source with an EF Core database <code>IQueryable</code></td>
+          </tr>
+          <tr>
+            <td><code>JoinQueryFiltersMismatch(target)</code></td>
+            <td><code>{`JoinSource[{target}]QueryFiltersMismatch`}</code></td>
+            <td>Some of the joined queries call <code>IgnoreQueryFilters()</code> and some do not. EF Core would apply it to all of them</td>
+          </tr>
+          <tr>
+            <td><code>InvalidJoinType</code></td>
+            <td><code>JoinMustHasValidType</code></td>
+            <td><code>JoinBy.Type</code> is a number naming neither <code>Inner</code> nor <code>Left</code></td>
+          </tr>
+          <tr>
+            <td><code>JoinHasTooManyConditions(most)</code></td>
+            <td><code>JoinMustHasAtMost[8]OnConditions</code></td>
+            <td><code>JoinBy.On</code> holds more than eight conditions</td>
           </tr>
         </tbody>
       </table>

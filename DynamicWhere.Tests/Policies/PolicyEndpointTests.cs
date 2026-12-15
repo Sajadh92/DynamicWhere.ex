@@ -533,7 +533,7 @@ public class PolicyEndpointTests
         JsonElement field = Assert.Single(body.EnumerateArray());
 
         Assert.Equal("Department", field.GetProperty("field").GetString());
-        Assert.Equal(6, field.GetProperty("features").GetArrayLength());
+        Assert.Equal(7, field.GetProperty("features").GetArrayLength());
     }
 
     [Fact]

@@ -135,11 +135,12 @@ var result = await db.Employees.ApplyPolicy(caller).ToListAsync(filter, cancella
         token, or a named argument.
       </Callout>
 
-      <h2 id="features">Six features, per field</h2>
+      <h2 id="features">Seven features, per field</h2>
       <p>
         Every decision is made for one field and one feature:{" "}
         <code>Where</code>, <code>Select</code>, <code>Order</code>,{" "}
-        <code>Group</code>, <code>Aggregate</code>, <code>Segment</code>.
+        <code>Group</code>, <code>Aggregate</code>, <code>Segment</code>,{" "}
+        <code>Join</code>.
       </p>
       <p>
         <code>Segment</code> is its own flag rather than a combination of{" "}
@@ -147,10 +148,17 @@ var result = await db.Employees.ApplyPolicy(caller).ToListAsync(filter, cancella
         reconstruct a hidden field from membership alone — see{" "}
         <Link href="/docs/policies/security">Security</Link>.
       </p>
+      <p>
+        <code>Join</code> (3.6.0) is the one that needs others beside it. A join
+        compares its key and hands the same value back from the other side, so a
+        field is a join key only when the caller may join on it, filter it with{" "}
+        <code>Equal</code> and select it unchanged — see{" "}
+        <Link href="/docs/classes/join-by#policy">Joins under a policy</Link>.
+      </p>
 
       <h2 id="where">Where to go next</h2>
       <ul>
-        <li><Link href="/docs/policies/attributes">Attributes</Link> — all twenty-two, with what each one does</li>
+        <li><Link href="/docs/policies/attributes">Attributes</Link> — all twenty-three, with what each one does</li>
         <li><Link href="/docs/policies/precedence">Precedence</Link> — six levels, and why attributes are sealed by default</li>
         <li><Link href="/docs/policies/transforms">Transforms &amp; masking</Link> — nine mask strategies and five other transforms</li>
         <li><Link href="/docs/policies/store">Dynamic store</Link> — rules without a redeploy</li>

@@ -145,13 +145,13 @@ Console.WriteLine(result.QueryString);`}</Code>
       <h2 id="next">What's next?</h2>
       <ul>
         <li>
-          <Link href="/docs/classes/filter">Filter →</Link> all four options in detail.
+          <Link href="/docs/classes/filter">Filter →</Link> every option in detail, joins included.
         </li>
         <li>
           <Link href="/docs/enums/operator">Operator reference →</Link> every supported comparison.
         </li>
         <li>
-          <Link href="/docs/examples">JSON Cookbook →</Link> 12 copy-pasteable examples covering the core extension methods.
+          <Link href="/docs/examples">JSON Cookbook →</Link> 13 copy-pasteable examples covering the core extension methods.
         </li>
         <li>
           <Link href="/docs/classes/segment">Segment →</Link> when you need UNION / INTERSECT / EXCEPT.

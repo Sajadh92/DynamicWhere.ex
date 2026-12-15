@@ -42,7 +42,10 @@ export default function Page() {
               <code>iif</code>, <code>np</code>, <code>isnull</code>,{" "}
               <code>is</code>, <code>as</code>, <code>cast</code>,{" "}
               <code>true</code>, <code>false</code>, <code>null</code>, in any
-              letter case
+              letter case. Since 3.6.0 no segment may be a word it reads as an{" "}
+              <Link href="/docs/breaking-changes#operator-names">operator</Link>, such
+              as <code>and</code>, <code>not</code>, <code>mod</code> or{" "}
+              <code>equal</code>
             </td>
             <td><code>{`FieldPath[{path}]StartsWithReservedName`}</code></td>
           </tr>

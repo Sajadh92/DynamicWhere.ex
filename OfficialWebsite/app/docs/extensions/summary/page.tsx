@@ -33,7 +33,21 @@ export default function Page() {
 
       <h2 id="signature">Signature</h2>
       <Code lang="csharp">{`public static IQueryable Summary<T>(this IQueryable<T> query, Summary summary)
+    where T : class
+
+// Dynamic JOIN overload, 3.6.0
+public static IQueryable Summary<T>(
+    this IQueryable<T> query,
+    Summary summary,
+    IReadOnlyDictionary<string, IQueryable> joinSources)
     where T : class`}</Code>
+
+      <p>
+        A summary that carries{" "}
+        <Link href="/docs/classes/join-by"><code>Joins</code></Link> needs the{" "}
+        <code>joinSources</code> overload; the other one refuses it with{" "}
+        <code>JoinSourcesRequiredWhenJoinsAreSpecified</code>.
+      </p>
 
       <table>
         <thead>

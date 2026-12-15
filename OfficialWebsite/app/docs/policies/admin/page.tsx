@@ -15,7 +15,7 @@ export default function Page() {
   return (
     <DocPage pathname="/docs/policies/admin">
       <h1>Admin API</h1>
-      <Code lang="bash">{`dotnet add package DynamicWhere.ex.Policies.AspNetCore --version 3.5.0`}</Code>
+      <Code lang="bash">{`dotnet add package DynamicWhere.ex.Policies.AspNetCore --version 3.6.0`}</Code>
       <Code lang="csharp">{`app.MapDwPolicyAdmin(options =>
 {
     options.RoutePrefix  = "/dw-policies";    // the default; mount it anywhere
@@ -80,7 +80,7 @@ export default function Page() {
       </p>
       <Code lang="json">{`{
   "entity": "employee",
-  "roots": ["Manager"], "depth": 2, "maxDepth": 4, "truncated": false, "refusesSelects": false,
+  "roots": ["Manager"], "depth": 2, "maxDepth": 4, "truncated": false, "refusesSelects": false, "refusesJoins": false,
   "fields": [ { "path": "Manager.FirstName", "parent": "Manager", ... } ],
   "nodes":  [ { "path": "Manager.Address", "parent": "Manager", "entity": "address",
                 "depth": 3, "expanded": false, "remainingDepth": 0 } ]
@@ -132,7 +132,9 @@ export default function Page() {
         <code>paths</code> the request roots it at. Each field&apos;s{" "}
         <code>canSelect</code> keeps meaning whether its value comes back, so a
         front end offers no column picker for such an entity rather than hiding
-        its columns.
+        its columns. <code>refusesJoins</code> (3.6.0) is true when it declares{" "}
+        <Link href="/docs/policies/attributes#refuse-joins"><code>[DwEntity(RefuseJoins = true)]</code></Link>,
+        and each field&apos;s <code>canJoin</code> is then false.
       </p>
 
       <h2 id="explain">Explain</h2>
@@ -153,8 +155,17 @@ export default function Page() {
   }
 ]`}</Code>
       <p>
-        <code>features</code> holds all six, so a feature nothing spoke about
-        comes back as <code>Allow</code> with a null <code>decidedBy</code>.{" "}
+        <code>features</code> holds all seven (<code>Where</code>,{" "}
+        <code>Select</code>, <code>Order</code>, <code>Group</code>,{" "}
+        <code>Aggregate</code>, <code>Segment</code>, <code>Join</code>), so a feature nothing spoke about
+        comes back as <code>Allow</code> with a null <code>decidedBy</code>. Each field in{" "}
+        <code>POST /schema</code> likewise carries <code>canJoin</code> alongside{" "}
+        <code>canWhere</code>, <code>canSelect</code>, <code>canOrder</code>,{" "}
+        <code>canGroup</code>, <code>canAggregate</code> and{" "}
+        <code>canSegment</code>. <code>canJoin</code> is the whole answer, where the{" "}
+        <code>Join</code> entry here is one feature&apos;s: a field{" "}
+        <code>[DwNoWhere]</code> or <code>[DwNoSelect]</code> covers is no join key
+        even where <code>Join</code> itself reads <code>Allow</code>.{" "}
         <code>isSealed</code> says an attribute decided at least one feature
         absolutely. A source renders as{" "}
         <code>Rule {"{id}"} [Kind:Key]</code>, or as the attribute&apos;s type
@@ -207,6 +218,18 @@ export default function Page() {
       </p>
       <Code lang="json">{`"refusal": { "code": "SelectsRefused", "field": "*", "feature": "Select",
              "reason": "DwEntityAttribute(RefuseSelects = true)" }`}</Code>
+      <p>
+        When the simulated <code>Filter</code> carries <code>joins</code>,{" "}
+        <code>POST /simulate</code> resolves each <code>JoinBy.Target</code>{" "}
+        against <code>DwPolicy.Options.Entities</code>, enforces{" "}
+        <code>DwCaps.MaxJoins</code> and <code>[DwNoJoin]</code>, canonicalizes{" "}
+        <code>&lt;alias&gt;.&lt;PublicAlias&gt;</code> paths across all clauses,
+        and drops denied joined fields — turning malformed join shapes into a{" "}
+        <code>400 Bad Request</code> and policy refusals into{" "}
+        <code>wouldRun: false</code>. A simulation holds no query, so it cannot see
+        whether a join key repeats on both sides; the query itself can still be
+        refused for that, with <code>CapExceeded</code>.
+      </p>
 
       <h2 id="claims">From a ClaimsPrincipal</h2>
       <Code lang="csharp">{`var caller = await httpContext.GetPolicyContextAsync(claimsOptions);

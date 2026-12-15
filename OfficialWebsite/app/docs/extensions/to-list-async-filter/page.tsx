@@ -44,6 +44,29 @@ public static Task<FilterResult<T>> ToListAsync<T>(
     Filter filter,
     bool getQueryString,
     CancellationToken cancellationToken)
+    where T : class
+
+// Dynamic JOIN overloads (filter & sort by joined tables, return typed T)
+public static Task<FilterResult<T>> ToListAsync<T>(
+    this IQueryable<T> query,
+    Filter filter,
+    IReadOnlyDictionary<string, IQueryable> joinSources,
+    bool getQueryString = false)
+    where T : class
+
+public static Task<FilterResult<T>> ToListAsync<T>(
+    this IQueryable<T> query,
+    Filter filter,
+    IReadOnlyDictionary<string, IQueryable> joinSources,
+    CancellationToken cancellationToken)
+    where T : class
+
+public static Task<FilterResult<T>> ToListAsync<T>(
+    this IQueryable<T> query,
+    Filter filter,
+    IReadOnlyDictionary<string, IQueryable> joinSources,
+    bool getQueryString,
+    CancellationToken cancellationToken)
     where T : class`}</Code>
 
       <table>

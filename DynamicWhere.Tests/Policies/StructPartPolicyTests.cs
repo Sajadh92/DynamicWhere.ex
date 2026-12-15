@@ -115,7 +115,8 @@ namespace DynamicWhere.Tests.Policies
         private static readonly PolicyFeature[] Every =
         {
             PolicyFeature.Where, PolicyFeature.Select, PolicyFeature.Order,
-            PolicyFeature.Group, PolicyFeature.Aggregate, PolicyFeature.Segment
+            PolicyFeature.Group, PolicyFeature.Aggregate, PolicyFeature.Segment,
+            PolicyFeature.Join
         };
 
         // ---- the resolver ----------------------------------------------------------------------------

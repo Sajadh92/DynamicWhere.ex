@@ -127,4 +127,28 @@ public sealed class DwEntityAttribute : Attribute
     /// </para>
     /// </remarks>
     public bool RefuseSelects { get; set; }
+
+    /// <summary>
+    /// When true, a guarded query takes no dynamic join with this type on either side of it.
+    /// </summary>
+    /// <remarks>
+    /// For a type no caller may combine with another, whatever its fields allow. A guarded query on it that
+    /// sends <c>Joins</c> is refused with <c>PolicyException</c> and <c>JoinsRefused</c>, and a guarded query
+    /// on any other type that names it as a <c>JoinBy.Target</c> is refused with <c>JoinTargetDenied</c>. Both
+    /// tiers refuse, since dropping a join widens the result. Under the strict tier a closed target is refused
+    /// exactly as one the host never listed, so a caller does not learn it is there. A dry run records the
+    /// decision and runs the query as written. The type stays readable on its own.
+    /// <para>
+    /// It closes the type for every caller. To close it for some, or to leave a few keys open, store a rule
+    /// denying <c>PolicyFeature.Join</c> on the path <c>"*"</c> instead; to withhold one key,
+    /// decorate it with <see cref="DwNoJoinAttribute"/>. The type a source hands back is the one read: a
+    /// projection into another type is that type's to declare, and a navigation to this type is not a join.
+    /// </para>
+    /// <para>
+    /// An unguarded query never reads it, so pair it with <see cref="RequirePolicy"/>;
+    /// <c>PolicyModelValidator</c> warns when it stands alone. A <c>[DwEntity]</c> on a derived type replaces
+    /// this one, so repeat it there.
+    /// </para>
+    /// </remarks>
+    public bool RefuseJoins { get; set; }
 }

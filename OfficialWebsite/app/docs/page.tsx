@@ -24,13 +24,13 @@ export default function Page() {
       <h1>Introduction</h1>
       <p>
         <strong>DynamicWhere.ex</strong> is a free, MIT-licensed library for
-        building <em>dynamic</em> filter, sort, paginate, group, aggregate, and
+        building <em>dynamic</em> filter, join, sort, paginate, group, aggregate, and
         set-operation queries in Entity Framework Core applications — driven by
         plain JSON objects from any front-end or API consumer.
       </p>
 
       <p>
-        Version <strong>3.5.0</strong>. Target framework <strong>.NET 6+</strong>.
+        Version <strong>3.6.0</strong>. Target framework <strong>.NET 6+</strong>.
         License <strong>MIT</strong> — free forever, for commercial and personal use.
       </p>
 
@@ -48,16 +48,16 @@ export default function Page() {
 
       <ul>
         <li>
-          <Link href="/docs/classes/filter"><code>Filter</code></Link> — where → order →
-          page → select.
+          <Link href="/docs/classes/filter"><code>Filter</code></Link> — optional joins →
+          where → order → page → select.
         </li>
         <li>
           <Link href="/docs/classes/segment"><code>Segment</code></Link> — multiple
           condition sets joined by Union / Intersect / Except.
         </li>
         <li>
-          <Link href="/docs/classes/summary"><code>Summary</code></Link> — where → group →
-          having → order → page for aggregate reporting.
+          <Link href="/docs/classes/summary"><code>Summary</code></Link> — optional joins →
+          where → group → having → order → page for aggregate reporting.
         </li>
       </ul>
 
@@ -83,7 +83,7 @@ export default function Page() {
 
       <h2 id="thirty-second-tour">30-second tour</h2>
       <p>Install the package:</p>
-      <Code lang="bash">{`dotnet add package DynamicWhere.ex --version 3.5.0`}</Code>
+      <Code lang="bash">{`dotnet add package DynamicWhere.ex --version 3.6.0`}</Code>
 
       <p>Build a filter from a JSON body and apply it to a DbSet:</p>
       <Code lang="csharp">{`using DynamicWhere.ex.Source;

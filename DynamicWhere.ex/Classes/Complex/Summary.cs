@@ -8,6 +8,11 @@ namespace DynamicWhere.ex.Classes.Complex;
 public class Summary
 { 
     /// <summary>
+    /// Represents an optional list of dynamic joins to compose onto the query before filtering, grouping, and aggregating.
+    /// </summary>
+    public List<JoinBy>? Joins { get; set; }
+
+    /// <summary>
     /// Represents a condition group containing a list of conditions and a logical operator.
     /// </summary>
     public ConditionGroup? ConditionGroup { get; set; }
@@ -53,6 +58,7 @@ public class Summary
     /// </remarks>
     public Summary Clone() => new()
     {
+        Joins = Joins?.ConvertAll(j => j?.Clone()!),
         ConditionGroup = ConditionGroup?.Clone(),
         GroupBy = GroupBy?.Clone(),
         Having = Having?.Clone(),

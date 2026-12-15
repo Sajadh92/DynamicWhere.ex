@@ -8,6 +8,11 @@ namespace DynamicWhere.ex.Classes.Complex;
 public class Filter
 {
     /// <summary>
+    /// Represents an optional list of dynamic joins to compose onto the query before filtering, projecting, and sorting.
+    /// </summary>
+    public List<JoinBy>? Joins { get; set; }
+
+    /// <summary>
     /// Represents a condition group containing a list of conditions and a logical operator.
     /// </summary>
     public ConditionGroup? ConditionGroup { get; set; }
@@ -59,6 +64,7 @@ public class Filter
     /// </remarks>
     public Filter Clone() => new()
     {
+        Joins = Joins?.ConvertAll(j => j?.Clone()!),
         ConditionGroup = ConditionGroup?.Clone(),
         Selects = Selects is null ? null : new List<string>(Selects),
         Orders = Orders?.ConvertAll(o => o?.Clone()!),

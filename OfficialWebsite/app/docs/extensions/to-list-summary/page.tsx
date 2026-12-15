@@ -50,6 +50,28 @@ export default function Page() {
     bool getQueryString = false)
     where T : class`}</Code>
 
+      <h2 id="joins">Dynamic join overloads</h2>
+      <p>
+        New in <strong>3.6.0</strong>. A summary that carries{" "}
+        <Link href="/docs/classes/join-by"><code>Joins</code></Link> needs the
+        sources it may join; the overloads above refuse it with{" "}
+        <code>JoinSourcesRequiredWhenJoinsAreSpecified</code>. Over rows in memory,
+        every source has to be in memory too.
+      </p>
+      <Code lang="csharp">{`public static SummaryResult ToList<T>(
+    this IQueryable<T> query,
+    Summary summary,
+    IReadOnlyDictionary<string, IQueryable> joinSources,
+    bool getQueryString = false)
+    where T : class
+
+public static SummaryResult ToList<T>(
+    this IEnumerable<T> query,
+    Summary summary,
+    IReadOnlyDictionary<string, IQueryable> joinSources,
+    bool getQueryString = false)
+    where T : class`}</Code>
+
       <table>
         <thead>
           <tr>

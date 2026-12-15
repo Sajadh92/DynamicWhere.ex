@@ -27,6 +27,12 @@ namespace DynamicWhere.Tests.Policies
         /// <summary>The name the 3.5.0 endpoint suite addresses <c>EpQueueRow</c> by.</summary>
         internal const string QueueRowName = "queue-row";
 
+        /// <summary>The name the join endpoint suite addresses <c>EpJoinInvoice</c> by.</summary>
+        internal const string JoinInvoiceName = "join-invoice";
+
+        /// <summary>The name the join endpoint suite addresses <c>EpJoinUpload</c> by.</summary>
+        internal const string JoinUploadName = "join-upload";
+
         /// <summary>Configures the posture, or confirms the one already in force is it.</summary>
         internal static void Ensure()
         {
@@ -36,11 +42,18 @@ namespace DynamicWhere.Tests.Policies
                 .Expose<Staff>(StaffName)
                 .Expose<Person>()
                 .Expose<EpCardRow>(CardRowName)
-                .Expose<EpQueueRow>(QueueRowName);
+                .Expose<EpQueueRow>(QueueRowName)
+                .Expose<EpJoinInvoice>(JoinInvoiceName)
+                .Expose<EpJoinUpload>(JoinUploadName);
 
             if (Type.GetType("DynamicWhere.API.Models.Employee, DynamicWhere.API") is { } employee)
             {
                 options.Entities.Expose(employee, "Employee");
+            }
+
+            if (Type.GetType("DynamicWhere.API.Models.EmployeeDirectoryRow, DynamicWhere.API") is { } directory)
+            {
+                options.Entities.Expose(directory, "EmployeeDirectory");
             }
 
             DwPolicy.Configure(options);

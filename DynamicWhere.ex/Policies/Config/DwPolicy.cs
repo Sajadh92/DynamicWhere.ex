@@ -193,6 +193,8 @@ public static class DwPolicy
     private static bool SameCaps(DwCaps inForce, DwCaps asked) =>
         inForce.MaxPageSize == asked.MaxPageSize
         && inForce.DefaultPageSize == asked.DefaultPageSize
+        && inForce.MaxJoins == asked.MaxJoins
+        && inForce.AllowManyToManyJoins == asked.AllowManyToManyJoins
         && inForce.MaxConditions == asked.MaxConditions
         && inForce.MaxConditionDepth == asked.MaxConditionDepth
         && inForce.MaxConditionSets == asked.MaxConditionSets

@@ -100,6 +100,16 @@ export default function Page() {
             </td>
             <td>Positive page number and page size.</td>
           </tr>
+          <tr>
+            <td><code>JoinBy</code> / <code>JoinCondition</code></td>
+            <td>
+              <Link href="/docs/classes/join-by">Join rules</Link>
+            </td>
+            <td>
+              Unique sort, allowlisted target, valid non-colliding C# alias, scalar compatible{" "}
+              <code>On</code> keys, same query provider, and root-only typed <code>Selects</code>.
+            </td>
+          </tr>
         </tbody>
       </table>
 

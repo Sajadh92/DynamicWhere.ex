@@ -132,7 +132,7 @@ export function faqJsonLd(items: Faq[]) {
 export const HOME_FAQ: Faq[] = [
   {
     q: "What is DynamicWhere.ex?",
-    a: "DynamicWhere.ex is a free, open-source .NET library that turns JSON filter objects into safe, validated, native Entity Framework Core LINQ queries. It handles where, order, paging, projection, group-by, aggregation, having, and UNION / INTERSECT / EXCEPT set operations.",
+    a: "DynamicWhere.ex is a free, open-source .NET library that turns JSON filter objects into safe, validated, native Entity Framework Core LINQ queries. It handles where, joins, order, paging, projection, group-by, aggregation, having, and UNION / INTERSECT / EXCEPT set operations.",
   },
   {
     q: "Which .NET and EF Core versions are supported?",

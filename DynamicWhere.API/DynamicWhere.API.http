@@ -1,6 +1,91 @@
 @DynamicWhere.API_HostAddress = http://localhost:5167
 
-GET {{DynamicWhere.API_HostAddress}}/weatherforecast/
+### Run all unguarded dynamic JOIN self-verifying scenarios
+GET {{DynamicWhere.API_HostAddress}}/api/JoinTest/run-all
 Accept: application/json
 
-###
+### Live dynamic Filter with Left Join (Orders -> Customers, including owned ContactInfo.Email)
+# JoinType: 0 = Inner, 1 = Left | Direction: 0 = Ascending, 1 = Descending
+POST {{DynamicWhere.API_HostAddress}}/api/JoinTest/orders/filter-dynamic?getQueryString=true
+Content-Type: application/json
+
+{
+  "joins": [
+    {
+      "sort": 1,
+      "type": 1,
+      "target": "Customers",
+      "alias": "cust",
+      "on": [
+        { "leftField": "CustomerId", "rightField": "Id" }
+      ]
+    }
+  ],
+  "selects": [
+    "OrderNumber",
+    "TotalAmount",
+    "cust.FirstName",
+    "cust.ContactInfo.Email"
+  ],
+  "orders": [
+    { "sort": 1, "field": "TotalAmount", "direction": 1 }
+  ],
+  "page": { "pageNumber": 1, "pageSize": 5 }
+}
+
+### Live Summary across Inner Join (Orders grouped by Customer Tier)
+# JoinType: 0 = Inner | Aggregator: 0 = Count, 2 = Sumation | Direction: 1 = Descending
+POST {{DynamicWhere.API_HostAddress}}/api/JoinTest/orders/summary?getQueryString=true
+Content-Type: application/json
+
+{
+  "joins": [
+    {
+      "sort": 1,
+      "type": 0,
+      "target": "Customers",
+      "alias": "cust",
+      "on": [
+        { "leftField": "CustomerId", "rightField": "Id" }
+      ]
+    }
+  ],
+  "groupBy": {
+    "fields": [ "cust.Tier" ],
+    "aggregateBy": [
+      { "alias": "OrdersCount", "aggregator": 0 },
+      { "field": "TotalAmount", "alias": "Revenue", "aggregator": 2 }
+    ]
+  },
+  "orders": [
+    { "sort": 1, "field": "Revenue", "direction": 1 }
+  ]
+}
+
+### Guarded Policy Join: Self-join with masking and forced predicate
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/self-join-masked-and-scoped
+Accept: application/json
+
+### Guarded Policy Join: Restricted [DwNoJoin] key refusal
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/restricted-join-key-refused
+Accept: application/json
+
+### Guarded Policy Join: DwCaps.MaxJoins cap refusal
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/max-joins-cap-exceeded
+Accept: application/json
+
+### Guarded Policy Join: a field hidden from the result is no join key
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/hidden-join-key-refused
+Accept: application/json
+
+### Guarded Policy Join: a key repeating on both sides is refused
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/many-to-many-refused
+Accept: application/json
+
+### Guarded Policy Join: a type closed to joins is no target
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/closed-type-refused
+Accept: application/json
+
+### Guarded Policy Join: the group floor counts people, not joined rows
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/group-floor-counts-people
+Accept: application/json

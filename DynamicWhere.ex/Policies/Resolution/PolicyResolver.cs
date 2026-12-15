@@ -19,7 +19,7 @@ public sealed class PolicyResolver
     private static readonly PolicyFeature[] Features =
     {
         PolicyFeature.Where, PolicyFeature.Select, PolicyFeature.Order,
-        PolicyFeature.Group, PolicyFeature.Aggregate, PolicyFeature.Segment
+        PolicyFeature.Group, PolicyFeature.Aggregate, PolicyFeature.Segment, PolicyFeature.Join
     };
 
     private readonly IReadOnlyList<IDwPolicyProvider> _providers;

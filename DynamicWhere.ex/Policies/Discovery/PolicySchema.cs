@@ -119,6 +119,15 @@ public sealed class PolicySchema
     /// </remarks>
     public bool RefusesSelects { get; init; }
 
+    /// <summary>
+    /// True when the entity declares <c>[DwEntity(RefuseJoins = true)]</c>: a guarded query for it refuses any
+    /// <c>Joins</c> the caller sends, and no guarded query may name it as a join target.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="PolicySchemaField.CanJoin"/> is false for every field of such an entity.
+    /// </remarks>
+    public bool RefusesJoins { get; init; }
+
     /// <summary>The fields this caller may use, grouped and ordered as declared.</summary>
     public IReadOnlyList<PolicySchemaField> Fields { get; }
 
@@ -318,6 +327,23 @@ public sealed class PolicySchemaField
 
     /// <summary>True when the caller may use this field in a set operation.</summary>
     public bool CanSegment => Can(Enums.PolicyFeature.Segment);
+
+    /// <summary>True when the caller may use this field as a key in a dynamic join.</summary>
+    /// <remarks>
+    /// A key is compared for equality and its value can be read from the other side of the join, so a field
+    /// the caller may not join on, filter by equality, read, or read unchanged is not one. Nor is any field of
+    /// an entity that takes no joins, <see cref="PolicySchema.RefusesJoins"/>.
+    /// </remarks>
+    public bool CanJoin =>
+        !InClosedEntity
+        && Can(Enums.PolicyFeature.Join)
+        && CanWhere
+        && CanSelect
+        && !IsMasked
+        && (AllowedOperators is null || AllowedOperators.Contains(Operator.Equal));
+
+    /// <summary>True when the entity described takes no joins, whatever this field allows.</summary>
+    internal bool InClosedEntity { get; init; }
 
     /// <summary>
     /// True when the value is transformed on its way out.

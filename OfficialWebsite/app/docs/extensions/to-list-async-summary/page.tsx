@@ -55,6 +55,29 @@ public static Task<SummaryResult> ToListAsync<T>(
     Summary summary,
     bool getQueryString,
     CancellationToken cancellationToken)
+    where T : class
+
+// Dynamic JOIN overloads (GroupBy & AggregateBy across root and joined tables)
+public static Task<SummaryResult> ToListAsync<T>(
+    this IQueryable<T> query,
+    Summary summary,
+    IReadOnlyDictionary<string, IQueryable> joinSources,
+    bool getQueryString = false)
+    where T : class
+
+public static Task<SummaryResult> ToListAsync<T>(
+    this IQueryable<T> query,
+    Summary summary,
+    IReadOnlyDictionary<string, IQueryable> joinSources,
+    CancellationToken cancellationToken)
+    where T : class
+
+public static Task<SummaryResult> ToListAsync<T>(
+    this IQueryable<T> query,
+    Summary summary,
+    IReadOnlyDictionary<string, IQueryable> joinSources,
+    bool getQueryString,
+    CancellationToken cancellationToken)
     where T : class`}</Code>
 
       <table>

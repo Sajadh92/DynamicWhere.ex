@@ -88,6 +88,43 @@ internal static class PolicyScope
     }
 
     /// <summary>
+    /// Refuses to read a runtime-resolved type (such as a joined target entity) that requires a policy
+    /// context when none is in force.
+    /// </summary>
+    internal static void Require(Type type)
+    {
+        if (Ambient.Value is not null)
+        {
+            return;
+        }
+
+        if (!RuntimeRequirementCache.IsRequired(type))
+        {
+            return;
+        }
+
+        throw new PolicyException(
+            PolicyErrorCode.PolicyRequired,
+            type.Name,
+            PolicyFeature.None,
+            DwTier.Strict)
+        {
+            SourceOrigin = "DwEntityAttribute(RequirePolicy = true)"
+        };
+    }
+
+    private static class RuntimeRequirementCache
+    {
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, bool> Cache = new();
+
+        internal static bool IsRequired(Type type) =>
+            Cache.GetOrAdd(
+                type,
+                static candidate => Attribute.GetCustomAttribute(candidate, typeof(DwEntityAttribute))
+                    is DwEntityAttribute { RequirePolicy: true });
+    }
+
+    /// <summary>
     /// Reads the requirement once per type.
     /// </summary>
     /// <remarks>

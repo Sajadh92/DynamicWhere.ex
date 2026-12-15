@@ -20,7 +20,7 @@ export default function Page() {
         <Link href="/docs/classes/filter"><code>Filter</code></Link> and returns
         a{" "}
         <Link href="/docs/classes/filter-result"><code>FilterResult&lt;T&gt;</code></Link>{" "}
-        with pagination metadata. Two overloads are available — one for{" "}
+        with pagination metadata. Two overloads take no joins — one for{" "}
         <code>IQueryable&lt;T&gt;</code> (typical EF Core usage) and one for{" "}
         <code>IEnumerable&lt;T&gt;</code> (in-memory pipelines and tests).
       </p>
@@ -40,6 +40,28 @@ export default function Page() {
       <Code lang="csharp">{`public static FilterResult<T> ToList<T>(
     this IEnumerable<T> query,
     Filter filter,
+    bool getQueryString = false)
+    where T : class`}</Code>
+
+      <h2 id="joins">Dynamic join overloads</h2>
+      <p>
+        New in <strong>3.6.0</strong>. A filter that carries{" "}
+        <Link href="/docs/classes/join-by"><code>Joins</code></Link> needs the
+        sources it may join; the overloads above refuse it with{" "}
+        <code>JoinSourcesRequiredWhenJoinsAreSpecified</code>. Over rows in memory,
+        every source has to be in memory too.
+      </p>
+      <Code lang="csharp">{`public static FilterResult<T> ToList<T>(
+    this IQueryable<T> query,
+    Filter filter,
+    IReadOnlyDictionary<string, IQueryable> joinSources,
+    bool getQueryString = false)
+    where T : class
+
+public static FilterResult<T> ToList<T>(
+    this IEnumerable<T> query,
+    Filter filter,
+    IReadOnlyDictionary<string, IQueryable> joinSources,
     bool getQueryString = false)
     where T : class`}</Code>
 

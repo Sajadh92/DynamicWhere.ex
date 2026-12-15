@@ -9,7 +9,7 @@ import { HOME_FAQ, breadcrumbJsonLd, faqJsonLd } from "@/lib/seo";
 
 const HOME_TITLE = `${SITE.name} — JSON Dynamic LINQ Filter for Entity Framework Core (.NET 6/7/8/9/10)`;
 const HOME_DESC =
-  "Free open-source .NET library for dynamic, JSON-driven LINQ queries on EF Core. Filter, sort, paginate, project, group, aggregate, and run UNION / INTERSECT / EXCEPT — all from a JSON body. Works with ASP.NET Core on .NET 6, 7, 8, 9.";
+  "Free open-source .NET library for dynamic, JSON-driven LINQ queries on EF Core. Filter, join, sort, paginate, project, group, aggregate, and run UNION / INTERSECT / EXCEPT — all from a JSON body. Works with ASP.NET Core on .NET 6, 7, 8, 9.";
 
 export const metadata: Metadata = {
   title: HOME_TITLE,
@@ -47,6 +47,13 @@ const FEATURES: Feature[] = [
     badge: "New in 3.0",
   },
   {
+    title: "Joins without navigations",
+    desc: "Inner and Left joins from JSON, across only the sources your endpoint allows, each held to its own policy.",
+    icon: "join",
+    href: "/docs/examples/joins",
+    badge: "New in 3.6",
+  },
+  {
     title: "JSON-driven filters",
     desc: "Pass a Condition / ConditionGroup straight from your front-end. No expression trees, no string LINQ.",
     icon: "filter",
@@ -73,7 +80,7 @@ const FEATURES: Feature[] = [
   },
   {
     title: "Reflection cache",
-    desc: "Built-in thread-safe cache with FIFO / LRU / LFU eviction and six tuned presets.",
+    desc: "Built-in thread-safe cache with FIFO / LRU / LFU eviction and five tuned presets.",
     icon: "cpu",
   },
 ];
@@ -151,7 +158,7 @@ export default function HomePage() {
               v
             </span>
             <span>
-              {SITE.version} released · field-level policies, masking, tokenization
+              {SITE.version} released · joins from JSON, under field-level policies
             </span>
             <span className="text-[var(--color-fg-3)]">→</span>
           </a>
@@ -166,7 +173,7 @@ export default function HomePage() {
           <p className="mx-auto mt-6 max-w-[680px] text-pretty text-[16px] leading-relaxed text-[var(--color-fg-2)] sm:text-[17px]">
             <strong className="text-white">DynamicWhere.ex</strong> is a free,
             open-source .NET library that turns JSON filter objects into safe,
-            validated, EF Core-native LINQ queries — filter, sort, paginate,
+            validated, EF Core-native LINQ queries — filter, join, sort, paginate,
             project, group, aggregate, and run UNION / INTERSECT / EXCEPT
             without writing a single expression tree. Works with ASP.NET Core
             on .NET 6, 7, 8, 9, and 10.
@@ -315,7 +322,7 @@ export default function HomePage() {
               { title: "Classes Reference", desc: "Condition → Filter → Result.", href: "/docs/classes" },
               { title: "Field-Level Policies", desc: "Who may query what, and see what.", href: "/docs/policies" },
               { title: "Masking & Tokenization", desc: "Nine ways to hide a value.", href: "/docs/policies/transforms" },
-              { title: "Cache Tuning", desc: "Six tuned presets.", href: "/docs/cache/presets" },
+              { title: "Cache Tuning", desc: "Five tuned presets.", href: "/docs/cache/presets" },
               { title: "Error Codes", desc: "Every LogicException explained.", href: "/docs/errors" },
             ].map((c) => (
               <Link
@@ -407,6 +414,7 @@ function FeatureIcon({ kind }: { kind: string }) {
     case "layers": return <svg {...props}><polygon points="12 2 2 7 12 12 22 7 12 2" /><polyline points="2 17 12 22 22 17" /><polyline points="2 12 12 17 22 12" /></svg>;
     case "chart": return <svg {...props}><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>;
     case "merge": return <svg {...props}><circle cx="18" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><path d="M6 21V9a9 9 0 0 0 9 9" /></svg>;
+    case "join": return <svg {...props}><circle cx="9" cy="12" r="6" /><circle cx="15" cy="12" r="6" /></svg>;
     case "tree": return <svg {...props}><path d="M12 2v6M12 8l-4 4M12 8l4 4M8 12v6M16 12v6M8 18h.01M16 18h.01M12 22h.01" /></svg>;
     case "cpu": return <svg {...props}><rect x="4" y="4" width="16" height="16" rx="2" /><rect x="9" y="9" width="6" height="6" /><line x1="9" y1="1" x2="9" y2="4" /><line x1="15" y1="1" x2="15" y2="4" /><line x1="9" y1="20" x2="9" y2="23" /><line x1="15" y1="20" x2="15" y2="23" /><line x1="20" y1="9" x2="23" y2="9" /><line x1="20" y1="14" x2="23" y2="14" /><line x1="1" y1="9" x2="4" y2="9" /><line x1="1" y1="14" x2="4" y2="14" /></svg>;
     case "shield": return <svg {...props}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="M9 12h6" /></svg>;

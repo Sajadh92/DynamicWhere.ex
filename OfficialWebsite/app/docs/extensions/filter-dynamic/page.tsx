@@ -24,7 +24,21 @@ export default function Page() {
 
       <h2 id="signature">Signature</h2>
       <Code lang="csharp">{`public static IQueryable FilterDynamic<T>(this IQueryable<T> query, Filter filter)
+    where T : class
+
+// Dynamic JOIN overload, 3.6.0
+public static IQueryable FilterDynamic<T>(
+    this IQueryable<T> query,
+    Filter filter,
+    IReadOnlyDictionary<string, IQueryable> joinSources)
     where T : class`}</Code>
+
+      <p>
+        A filter that carries{" "}
+        <Link href="/docs/classes/join-by"><code>Joins</code></Link> needs the{" "}
+        <code>joinSources</code> overload; the other one refuses it with{" "}
+        <code>JoinSourcesRequiredWhenJoinsAreSpecified</code>.
+      </p>
 
       <table>
         <thead>

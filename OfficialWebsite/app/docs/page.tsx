@@ -24,7 +24,7 @@ export default function Page() {
       <h1>Introduction</h1>
       <p>
         <strong>DynamicWhere.ex</strong> is a free, MIT-licensed library for
-        building <em>dynamic</em> filter, sort, paginate, group, aggregate, and
+        building <em>dynamic</em> filter, join, sort, paginate, group, aggregate, and
         set-operation queries in Entity Framework Core applications — driven by
         plain JSON objects from any front-end or API consumer.
       </p>
@@ -48,16 +48,16 @@ export default function Page() {
 
       <ul>
         <li>
-          <Link href="/docs/classes/filter"><code>Filter</code></Link> — where → order →
-          page → select.
+          <Link href="/docs/classes/filter"><code>Filter</code></Link> — optional joins →
+          where → order → page → select.
         </li>
         <li>
           <Link href="/docs/classes/segment"><code>Segment</code></Link> — multiple
           condition sets joined by Union / Intersect / Except.
         </li>
         <li>
-          <Link href="/docs/classes/summary"><code>Summary</code></Link> — where → group →
-          having → order → page for aggregate reporting.
+          <Link href="/docs/classes/summary"><code>Summary</code></Link> — optional joins →
+          where → group → having → order → page for aggregate reporting.
         </li>
       </ul>
 

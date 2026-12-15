@@ -35,7 +35,11 @@ export default function Page() {
             <td><code>GroupByMustHaveFields</code></td>
           </tr>
           <tr>
-            <td>Fields must be unique (case-insensitive)</td>
+            <td>
+              Fields must be unique (case-insensitive), and so must the columns they
+              become without their dots: <code>CategoryName</code> and{" "}
+              <code>Category.Name</code> are one (3.6.0)
+            </td>
             <td><code>GroupByFieldsMustBeUnique</code></td>
           </tr>
           <tr>
@@ -56,14 +60,22 @@ export default function Page() {
               <code>new</code>, <code>iif</code>, <code>np</code>,{" "}
               <code>isnull</code>, <code>is</code>, <code>as</code>,{" "}
               <code>cast</code>, <code>true</code>, <code>false</code>,{" "}
-              <code>null</code>, in any letter case. Only the first segment counts
+              <code>null</code>, in any letter case. Only the first segment counts. Since
+              3.6.0 no segment may be a word it reads as an{" "}
+              <Link href="/docs/breaking-changes#operator-names">operator</Link>, such
+              as <code>and</code>, <code>not</code>, <code>mod</code> or{" "}
+              <code>equal</code>
             </td>
             <td><code>{`FieldPath[{path}]StartsWithReservedName`}</code></td>
           </tr>
           <tr>
             <td>
               Aggregation alias must be a plain identifier — a leading letter
-              (any script) or underscore, then letters, digits, or underscores
+              (any script) or underscore, then letters, digits, or underscores. Since
+              3.6.0 it is not a word the parser reads as an{" "}
+              <Link href="/docs/breaking-changes#operator-names">operator</Link> either,
+              nor, where <code>Having</code> or <code>Orders</code> reads it, one of the
+              words in the row above
             </td>
             <td><code>InvalidAlias</code></td>
           </tr>
@@ -72,7 +84,10 @@ export default function Page() {
             <td><code>AggregationAliasesMustBeUnique</code></td>
           </tr>
           <tr>
-            <td>Aggregation alias cannot match a GroupBy field</td>
+            <td>
+              Aggregation alias cannot match a GroupBy field, with its dots or without
+              them (3.6.0)
+            </td>
             <td>
               <code>AggregationAliasCannotBeGroupByField(&#123;alias&#125;)</code>
             </td>

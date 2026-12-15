@@ -1275,7 +1275,9 @@ FieldPath[<path>]StartsWithReservedName                                a Conditi
                                                                        words — new, iif, np, isnull, is, as, cast, true, false, null,
                                                                        whatever the letter case. Subject = that segment, trimmed. Not a
                                                                        member of ErrorCode: the string is built where the path is
-                                                                       validated. 3.1.0, section 5
+                                                                       validated. 3.1.0, section 5. Since 3.6.0 also any segment that is
+                                                                       a word the parser reads as an operator (and, not, mod, equal,
+                                                                       ...), in every clause but a typed Selects
 ConditionWithOperator[<Operator>]MustHasOnlyOneValue                   an operator other than those below has 0 or 2+ values
 ConditionWithOperator[Between-NotBetween]MustHasOnlyTwoValues          Between / NotBetween without exactly 2 values
 ConditionWithOperator[In-IIn-NotIn-INotIn]MustHasOneOrMoreValues       an In-family operator with no values

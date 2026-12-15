@@ -928,7 +928,7 @@ Under `ApplyPolicy`, `DwCaps.MaxJoins` (default `5`) bounds the number of joins 
 | Rule | Error Code |
 |------|------------|
 | `Field` must be non-empty and exist on `T` | `InvalidField` |
-| `Field`'s first segment must not be a word the expression parser keeps — `new`, `iif`, `np`, `isnull`, `is`, `as`, `cast`, `true`, `false`, `null` | `FieldPath[{path}]StartsWithReservedName` — no `ErrorCode` member (3.1.0) |
+| `Field`'s first segment must not be a word the expression parser keeps — `new`, `iif`, `np`, `isnull`, `is`, `as`, `cast`, `true`, `false`, `null` — and no segment a word it reads as an operator, such as `and`, `not`, `mod` or `equal` (3.6.0) | `FieldPath[{path}]StartsWithReservedName` — no `ErrorCode` member (3.1.0) |
 | `Between` / `NotBetween` require exactly 2 values | `RequiredTwoValue` |
 | `In` / `IIn` / `NotIn` / `INotIn` require 1+ values | `RequiredValues` |
 | `IsNull` / `IsNotNull` require 0 values | `NotRequiredValues` |

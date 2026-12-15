@@ -223,8 +223,10 @@ export default function Page() {
               <code>GroupBy.Fields</code>, <code>AggregateBy.Field</code> and the
               member a <code>[DwAlias]</code> stands for all answer alike. A{" "}
               <code>DefaultOrder</code> entry naming one is skipped, and reported by
-              the startup scan. Only the first segment counts: <code>Owner.New</code> names the member. The
-              segment, trimmed, is on <code>Subject</code>. On a strict-tier
+              the startup scan. Only the first segment counts: <code>Owner.New</code> names the member. Since
+              3.6.0 also a path any segment of which is a word the parser reads as an{" "}
+              <Link href="/docs/breaking-changes#operator-names">operator</Link>, in every
+              clause but a typed <code>Selects</code>. The segment, trimmed, is on <code>Subject</code>. On a strict-tier
               guarded query it arrives as that clause&apos;s{" "}
               <code>FieldDeniedFor*</code> instead
             </td>

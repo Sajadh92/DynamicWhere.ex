@@ -105,7 +105,7 @@ DynamicWhere.ex code. It is the complete API surface.`}</Code>
           parameters, the six precedence levels, enforcement tier by tier, the
           transform chain with the exact output of every mask and generalize mode,
           the group floor, dynamic rules and stores, the admin API, and all
-          twenty-five policy error codes.
+          twenty-six policy error codes.
         </li>
         <li>
           <strong>The reflection cache.</strong> Every <code>CacheExpose</code>{" "}

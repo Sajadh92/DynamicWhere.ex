@@ -99,7 +99,11 @@ export default function Page() {
           <code>{`FieldPath[{path}]StartsWithReservedName`}</code>. The same check
           covers <code>Orders</code>, <code>Selects</code>,{" "}
           <code>GroupBy.Fields</code> and <code>AggregateBy.Field</code>; only the
-          first segment counts, so <code>Owner.New</code> names the member.
+          first segment counts, so <code>Owner.New</code> names the member. Since 3.6.0 a
+          word the parser reads as an{" "}
+          <Link href="/docs/breaking-changes#operator-names">operator</Link>, such as{" "}
+          <code>and</code>, <code>not</code> or <code>mod</code>, is refused the same
+          way in any segment.
         </li>
         <li>
           <code>Between</code> / <code>NotBetween</code> require exactly 2

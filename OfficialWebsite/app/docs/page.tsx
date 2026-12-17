@@ -52,12 +52,12 @@ export default function Page() {
           where → order → page → select.
         </li>
         <li>
-          <Link href="/docs/classes/segment"><code>Segment</code></Link> — multiple
-          condition sets joined by Union / Intersect / Except.
-        </li>
-        <li>
           <Link href="/docs/classes/summary"><code>Summary</code></Link> — optional joins →
           where → group → having → order → page for aggregate reporting.
+        </li>
+        <li>
+          <Link href="/docs/classes/segment"><code>Segment</code></Link> — multiple
+          condition sets joined by Union / Intersect / Except.
         </li>
       </ul>
 
@@ -146,7 +146,7 @@ FilterResult<Customer> result = await dbContext.Customers.ToListAsync(filter);`}
           before a query is built.
         </li>
         <li>
-          <strong>JSON Cookbook</strong> — 12 copy-pasteable end-to-end examples.
+          <strong>JSON Cookbook</strong> — 13 copy-pasteable end-to-end examples.
         </li>
         <li>
           <strong>Field-Level Policies</strong> — the opt-in layer that decides

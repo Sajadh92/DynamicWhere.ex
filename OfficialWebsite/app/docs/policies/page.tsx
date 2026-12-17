@@ -173,13 +173,14 @@ var result = await db.Employees.ApplyPolicy(caller).ToListAsync(filter, cancella
       <h2 id="where">Where to go next</h2>
       <ul>
         <li><Link href="/docs/policies/attributes">Attributes</Link> — all twenty-three, with what each one does</li>
-        <li><Link href="/docs/policies/precedence">Precedence</Link> — six levels, and why attributes are sealed by default</li>
         <li><Link href="/docs/policies/transforms">Transforms &amp; masking</Link> — nine mask strategies and five other transforms</li>
+        <li><Link href="/docs/policies/precedence">Precedence</Link> — six levels, and why attributes are sealed by default</li>
+        <li><Link href="/docs/policies/configuration">Configuration</Link> — options, caps and defaults</li>
         <li><Link href="/docs/policies/store">Dynamic store</Link> — rules without a redeploy</li>
         <li><Link href="/docs/policies/providers">Store providers</Link> — Redis and Entity Framework Core</li>
         <li><Link href="/docs/policies/admin">Admin API</Link> — schema, rules, explain, simulate, health</li>
-        <li><Link href="/docs/policies/security">Security &amp; k-anonymity</Link> — eight inference channels and three bypasses</li>
-        <li><Link href="/docs/policies/configuration">Configuration</Link> — options, caps and defaults</li>
+        <li><Link href="/docs/policies/security">Security &amp; k-anonymity</Link> — eight inference channels and five bypasses</li>
+        <li><Link href="/docs/policies/use-cases">Use cases</Link> — real requirements, and the pair of attributes each one needs</li>
       </ul>
 
       <h2 id="packages">The four packages</h2>

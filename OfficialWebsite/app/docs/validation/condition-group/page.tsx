@@ -35,6 +35,16 @@ export default function Page() {
         </thead>
         <tbody>
           <tr>
+            <td>
+              Neither <code>Conditions</code> nor <code>SubConditionGroups</code>{" "}
+              may hold a null entry (3.3.0)
+            </td>
+            <td>
+              <code>NullEntry(Conditions)</code> /{" "}
+              <code>NullEntry(SubConditionGroups)</code>
+            </td>
+          </tr>
+          <tr>
             <td><code>Conditions</code> Sort values must be unique</td>
             <td><code>ConditionsUniqueSort</code></td>
           </tr>
@@ -50,7 +60,8 @@ export default function Page() {
       <Callout tone="info">
         The two lists are validated independently — a <code>Condition</code>{" "}
         with <code>Sort = 1</code> and a <code>SubConditionGroup</code> with{" "}
-        <code>Sort = 1</code> in the same group is valid.
+        <code>Sort = 1</code> in the same group is valid. An
+        empty group is valid too, and filters nothing.
       </Callout>
 
       <h2 id="related">Related</h2>

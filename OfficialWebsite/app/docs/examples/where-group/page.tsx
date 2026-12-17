@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <DocPage pathname="/docs/examples/where-group">
-      <h1>Example 3: Where (ConditionGroup)</h1>
+      <h1>Where (ConditionGroup)</h1>
       <p>
         A <Link href="/docs/classes/condition-group">
           <code>ConditionGroup</code>

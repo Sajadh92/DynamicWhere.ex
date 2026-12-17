@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <DocPage pathname="/docs/examples/segment">
-      <h1>Example 9: Segment — Set Operations</h1>
+      <h1>Segment — Set Operations</h1>
       <p>
         A <Link href="/docs/classes/segment"><code>Segment</code></Link>{" "}
         combines multiple <Link href="/docs/classes/condition-set">

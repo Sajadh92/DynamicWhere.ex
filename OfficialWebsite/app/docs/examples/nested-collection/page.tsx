@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <DocPage pathname="/docs/examples/nested-collection">
-      <h1>Example 13: Nested Collection Navigation</h1>
+      <h1>Nested Collection Navigation</h1>
       <p>
         When a field path traverses a collection property (e.g.{" "}
         <code>Orders.OrderItems.ProductName</code>), the library automatically

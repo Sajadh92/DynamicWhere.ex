@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <DocPage pathname="/docs/examples/filter">
-      <h1>Example 7: Filter — Typed</h1>
+      <h1>Filter — Typed</h1>
       <p>
         A <Link href="/docs/classes/filter"><code>Filter</code></Link>{" "}
         bundles a where group, a select list, ordering, and pagination — then

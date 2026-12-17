@@ -19,7 +19,7 @@ namespace DynamicWhere.Tests.Policies
     // Round 7, documentation review of 3.3.0 at 893cadc.
     //
     // Claim 3: "A blank name fails a guarded query exactly as it fails an unguarded one, in every
-    //           clause."   (DOC.md, breaking-changes page)
+    //           clause."   (breaking-changes page)
     // Claim 4: "An alias spelled like another member of the same type is a ValidateModel error, and
     //           a generated row keeps both columns under their own names."
     //

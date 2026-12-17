@@ -84,6 +84,11 @@ public PolicyJoinedQuery<T> Join(List<JoinBy> joins, IReadOnlyDictionary<string,
         immutable, have no public constructor, and are not an{" "}
         <code>IQueryable</code>.
       </p>
+      <p>
+        LINQ&apos;s own <code>Queryable.Join</code> takes an inner sequence and
+        three selectors, so calls to it, and the <code>join</code> of a query
+        expression, bind as before.
+      </p>
 
       <h2 id="why">Why a type of its own</h2>
       <p>
@@ -517,6 +522,9 @@ PolicyTrace? trace = guarded.LastTrace;`}</Code>
         <li>
           <Link href="/docs/extensions#in-memory">The <code>joinSources</code> overloads</Link>,
           which take the joins inside the request.
+        </li>
+        <li>
+          <Link href="/docs/validation/join">Join validation</Link>, every rule and its error code.
         </li>
       </ul>
     </DocPage>

@@ -278,6 +278,9 @@ export default function Page() {
         <li>
           <Link href="/docs/examples/select">JSON Cookbook: Select</Link>.
         </li>
+        <li>
+          <Link href="/docs/validation/select">Select validation</Link>.
+        </li>
       </ul>
     </DocPage>
   );

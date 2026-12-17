@@ -106,6 +106,16 @@ export default function Page() {
               otherwise <code>InvalidFormat</code>
             </td>
           </tr>
+          <tr>
+            <td>
+              The <code>Operator</code> must be one the <code>DataType</code>{" "}
+              takes. See the{" "}
+              <Link href="/docs/enums/data-type">matrix</Link>
+            </td>
+            <td>
+              <code>{`Unsupported combination of DataType '{type}' and Operator '{op}'.`}</code>
+            </td>
+          </tr>
         </tbody>
       </table>
 

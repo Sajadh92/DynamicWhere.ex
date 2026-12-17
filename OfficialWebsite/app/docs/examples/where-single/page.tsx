@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <DocPage pathname="/docs/examples/where-single">
-      <h1>Example 2: Where (single Condition)</h1>
+      <h1>Where (single Condition)</h1>
       <p>
         A single{" "}
         <Link href="/docs/classes/condition"><code>Condition</code></Link>{" "}

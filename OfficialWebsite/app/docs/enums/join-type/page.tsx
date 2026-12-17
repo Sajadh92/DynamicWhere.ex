@@ -102,6 +102,9 @@ var join = new JoinBy
           <Link href="/docs/examples/joins">Dynamic Joins cookbook →</Link> end-to-end C# and JSON
           examples for single-hop, multi-hop, composite, self-join, and guarded policy joins.
         </li>
+        <li>
+          <Link href="/docs/validation/join">Join validation →</Link> what a join step is refused for.
+        </li>
       </ul>
     </DocPage>
   );

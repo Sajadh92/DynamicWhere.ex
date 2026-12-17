@@ -205,6 +205,9 @@ page2.Page!.PageNumber = 2;          // the caller's own segment is untouched`}<
         <li>
           <Link href="/docs/examples/segment">Segment example →</Link>
         </li>
+        <li>
+          <Link href="/docs/validation/segment">Segment validation →</Link>
+        </li>
       </ul>
     </DocPage>
   );

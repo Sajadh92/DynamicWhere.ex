@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <DocPage pathname="/docs/examples/summary">
-      <h1>Example 8: Summary — Group + Aggregate + Having</h1>
+      <h1>Summary — Group + Aggregate + Having</h1>
       <p>
         A <Link href="/docs/classes/summary"><code>Summary</code></Link>{" "}
         runs <em>where → group → having → order → page</em> in one shot through{" "}

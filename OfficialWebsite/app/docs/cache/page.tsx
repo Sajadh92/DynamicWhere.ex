@@ -163,6 +163,10 @@ CacheStatistics stats = CacheExpose.GetCacheStatistics();`}</Code>
           every property, every default.
         </li>
         <li>
+          <Link href="/docs/cache/presets"><strong>Presets →</strong></Link>{" "}
+          the five built-in <code>CacheOptions</code> factories.
+        </li>
+        <li>
           <Link href="/docs/cache/configuration"><strong>Configuration →</strong></Link>{" "}
           the three configuration approaches.
         </li>
@@ -173,10 +177,6 @@ CacheStatistics stats = CacheExpose.GetCacheStatistics();`}</Code>
         <li>
           <Link href="/docs/cache/monitoring"><strong>Monitoring →</strong></Link>{" "}
           statistics, reports, health alerts, and cache management.
-        </li>
-        <li>
-          <Link href="/docs/cache/presets"><strong>Presets →</strong></Link>{" "}
-          the five built-in <code>CacheOptions</code> factories.
         </li>
       </ul>
     </DocPage>

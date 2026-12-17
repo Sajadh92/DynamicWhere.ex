@@ -5,7 +5,7 @@ import { Code } from "@/components/Code";
 import Callout from "@/components/Callout";
 
 export const metadata: Metadata = {
-  title: "13. Dynamic Joins — Filter & Summary without navigation properties",
+  title: "Example: Dynamic Joins — Filter & Summary without navigation properties",
   description:
     "End-to-end JSON and C# examples for dynamic Inner and Left joins, multi-hop joins, composite keys, self-joins, strongly-typed root filtering, Summary aggregation, guarded ApplyPolicy joins, and the Join extension.",
   alternates: { canonical: "https://doc.dynamicwhere.com/docs/examples/joins/" },
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <DocPage pathname="/docs/examples/joins">
-      <h1>13. Dynamic Joins</h1>
+      <h1>Dynamic Joins</h1>
       <p>
         Join two or more <code>IQueryable</code> sources dynamically via JSON in both{" "}
         <Link href="/docs/classes/filter"><code>Filter</code></Link> and{" "}
@@ -306,6 +306,9 @@ SummaryResult perFile = await large.ToListAsync(new Summary
         </li>
         <li>
           <Link href="/docs/policies/attributes">Policy Attributes (`[DwNoJoin]`) →</Link>
+        </li>
+        <li>
+          <Link href="/docs/validation/join">Join validation →</Link>
         </li>
       </ul>
     </DocPage>

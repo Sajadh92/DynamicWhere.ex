@@ -148,16 +148,16 @@ Console.WriteLine(result.QueryString);`}</Code>
           <Link href="/docs/classes/filter">Filter →</Link> every option in detail, joins included.
         </li>
         <li>
-          <Link href="/docs/enums/operator">Operator reference →</Link> every supported comparison.
-        </li>
-        <li>
-          <Link href="/docs/examples">JSON Cookbook →</Link> 13 copy-pasteable examples covering the core extension methods.
+          <Link href="/docs/classes/summary">Summary →</Link> when you need GROUP BY + aggregations.
         </li>
         <li>
           <Link href="/docs/classes/segment">Segment →</Link> when you need UNION / INTERSECT / EXCEPT.
         </li>
         <li>
-          <Link href="/docs/classes/summary">Summary →</Link> when you need GROUP BY + aggregations.
+          <Link href="/docs/enums/operator">Operator reference →</Link> every supported comparison.
+        </li>
+        <li>
+          <Link href="/docs/examples">JSON Cookbook →</Link> 13 copy-pasteable examples covering the core extension methods.
         </li>
       </ul>
     </DocPage>

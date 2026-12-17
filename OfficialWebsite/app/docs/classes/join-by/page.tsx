@@ -301,6 +301,9 @@ export default function Page() {
         <li>
           <Link href="/docs/extensions/join"><code>.Join&lt;T&gt;</code> →</Link>
         </li>
+        <li>
+          <Link href="/docs/validation/join">Join validation →</Link> every rule, in the order it is checked.
+        </li>
       </ul>
     </DocPage>
   );

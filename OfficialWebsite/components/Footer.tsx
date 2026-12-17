@@ -52,10 +52,10 @@ export default function Footer() {
           </div>
           <ul className="mt-3 space-y-2 text-[13px]">
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/policies">Overview</Link></li>
-            <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/policies/use-cases">Use Cases</Link></li>
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/policies/transforms">Masking &amp; Tokenization</Link></li>
-            <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/policies/security">Security &amp; k-anonymity</Link></li>
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/policies/admin">Admin API</Link></li>
+            <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/policies/security">Security &amp; k-anonymity</Link></li>
+            <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/policies/use-cases">Use Cases</Link></li>
           </ul>
         </div>
 
@@ -64,9 +64,9 @@ export default function Footer() {
             Reference
           </div>
           <ul className="mt-3 space-y-2 text-[13px]">
-            <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/extensions">Extension Methods</Link></li>
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/enums">Enums</Link></li>
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/classes">Classes</Link></li>
+            <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/extensions">Extension Methods</Link></li>
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/errors">Error Codes</Link></li>
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/breaking-changes">Breaking Changes</Link></li>
           </ul>

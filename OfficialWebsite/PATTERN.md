@@ -51,7 +51,7 @@ export default function Page() {
 3. Use `<Link href="/docs/...">` for internal cross-refs, NOT `<a>`.
 4. Use `<a target="_blank" rel="noreferrer">` for external links.
 5. Always include at least one `<h2>` after the lead `<p>`.
-6. **Cover every detail** from the DOC.md section in the agent's brief — no abbreviation, no skipping rows, no "etc."
+6. **Cover every detail** from the llms.txt section in the agent's brief — no abbreviation, no skipping rows, no "etc."
 7. Tables for any tabular data. Use `<code>` for type / property / enum value names.
 8. Use the JSX entity for `<` and `>` in generics: write `IQueryable&lt;T&gt;` not `IQueryable<T>` (the latter breaks JSX).
 9. `Callout` tones: `info` (blue), `note` (purple, default), `warn` (amber), `success` (green), `danger` (red — for breaking changes).
@@ -59,10 +59,10 @@ export default function Page() {
 
 ## Cross-reference map (for internal links)
 
-- Enums: `/docs/enums/data-type` | `/operator` | `/connector` | `/direction` | `/intersection` | `/aggregator` | `/cache-eviction-strategy` | `/cache-memory-type`
-- Classes: `/docs/classes/condition` | `/condition-group` | `/condition-set` | `/order-by` | `/group-by` | `/aggregate-by` | `/page-by` | `/filter` | `/segment` | `/summary` | `/filter-result` | `/segment-result` | `/summary-result`
-- Extensions: `/docs/extensions/select` | `/select-dynamic` | `/where` | `/group` | `/order` | `/page` | `/filter` | `/filter-dynamic` | `/to-list-filter` | `/to-list-async-filter` | `/to-list-dynamic-filter` | `/to-list-async-dynamic-filter` | `/summary` | `/to-list-summary` | `/to-list-async-summary` | `/to-list-async-segment`
-- Validation: `/docs/validation/condition` | `/condition-group` | `/group-by` | `/segment` | `/summary` | `/page`
-- Examples: `/docs/examples/select` | `/where-single` | `/where-group` | `/order` | `/page` | `/group` | `/filter` | `/summary` | `/segment` | `/select-dynamic` | `/filter-dynamic` | `/nested-collection`
-- Cache: `/docs/cache/architecture` | `/stores` | `/options` | `/configuration` | `/warmup` | `/monitoring` | `/presets`
+- Enums: `/docs/enums/join-type` | `/data-type` | `/operator` | `/connector` | `/aggregator` | `/direction` | `/intersection` | `/cache-eviction-strategy` | `/cache-memory-type`
+- Classes: `/docs/classes/join-by` | `/condition` | `/condition-group` | `/group-by` | `/aggregate-by` | `/order-by` | `/page-by` | `/condition-set` | `/filter` | `/summary` | `/segment` | `/filter-result` | `/summary-result` | `/segment-result`
+- Extensions: `/docs/extensions/select` | `/select-dynamic` | `/join` | `/where` | `/group` | `/order` | `/page` | `/filter` | `/filter-dynamic` | `/to-list-filter` | `/to-list-async-filter` | `/to-list-dynamic-filter` | `/to-list-async-dynamic-filter` | `/summary` | `/to-list-summary` | `/to-list-async-summary` | `/to-list-async-segment`
+- Validation: `/docs/validation/select` | `/join` | `/condition` | `/condition-group` | `/group-by` | `/order` | `/page` | `/summary` | `/segment`
+- Examples: `/docs/examples/select` | `/select-dynamic` | `/joins` | `/where-single` | `/where-group` | `/nested-collection` | `/group` | `/order` | `/page` | `/filter` | `/filter-dynamic` | `/summary` | `/segment`
+- Cache: `/docs/cache/architecture` | `/stores` | `/options` | `/presets` | `/configuration` | `/warmup` | `/monitoring`
 - Reference: `/docs/errors` | `/docs/breaking-changes`

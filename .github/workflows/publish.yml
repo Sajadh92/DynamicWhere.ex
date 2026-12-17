@@ -30,7 +30,7 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      # Fails the build before anything is published when the README, DOC.md, or the docs site
+      # Fails the build before anything is published when the README, llms.txt, or the docs site
       # still reference a different version than the package about to ship.
       - name: Check documented versions
         shell: pwsh

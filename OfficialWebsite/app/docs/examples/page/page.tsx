@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <DocPage pathname="/docs/examples/page">
-      <h1>Example 5: Page — Pagination</h1>
+      <h1>Page — Pagination</h1>
       <p>
         A <Link href="/docs/classes/page-by"><code>PageBy</code></Link>{" "}
         passed to <Link href="/docs/extensions/page"><code>Page&lt;T&gt;</code></Link>

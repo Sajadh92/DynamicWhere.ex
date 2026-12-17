@@ -139,20 +139,20 @@ That's the whole loop. Full walk-through in **[Quick Start](https://doc.dynamicw
 | Shape | Pipeline | Use when |
 |-------|----------|----------|
 | **[`Filter`](https://doc.dynamicwhere.com/docs/classes/filter)** | join → where → order → page → select | Standard list / search / detail endpoints |
-| **[`Segment`](https://doc.dynamicwhere.com/docs/classes/segment)** | set1 ∪/∩/∖ set2 ∪/∩/∖ set3 → order → page | UNION / INTERSECT / EXCEPT across multiple condition sets |
 | **[`Summary`](https://doc.dynamicwhere.com/docs/classes/summary)** | join → where → group → having → order → page | Aggregate reporting (`GROUP BY` + `SUM` / `AVG` / `COUNT` …) |
+| **[`Segment`](https://doc.dynamicwhere.com/docs/classes/segment)** | set1 ∪/∩/∖ set2 ∪/∩/∖ set3 → order → page | UNION / INTERSECT / EXCEPT across multiple condition sets |
 
 ### Forty-eight extension methods
 
-Projection, filtering, composition, and materialization on `IQueryable<T>` and `IEnumerable<T>`:
+Projection, joining, filtering, composition, and materialization on `IQueryable<T>` and `IEnumerable<T>`:
 
 | Group | Methods |
 |-------|---------|
 | **Projection** | `.Select<T>(fields)` · `.SelectDynamic<T>(fields)` |
-| **Filtering** | `.Where<T>(Condition)` · `.Where<T>(ConditionGroup)` |
-| **Composition** | `.Order<T>` · `.Page<T>` · `.Group<T>` · `.Filter<T>` · `.FilterDynamic<T>` · `.Summary<T>` |
-| **Materialization** | `.ToList<T>(Filter)` · `.ToListAsync<T>(Filter)` · `.ToListDynamic<T>(Filter)` · `.ToListAsyncDynamic<T>(Filter)` · `.ToList<T>(Summary)` · `.ToListAsync<T>(Summary)` · `.ToListAsync<T>(Segment)` |
 | **Joining** | `.Join<T>(JoinBy, joinSources)` · `.Join<T>(List<JoinBy>, joinSources)`, returning a `JoinedQuery<T>` |
+| **Filtering** | `.Where<T>(Condition)` · `.Where<T>(ConditionGroup)` |
+| **Composition** | `.Group<T>` · `.Order<T>` · `.Page<T>` · `.Filter<T>` · `.FilterDynamic<T>` · `.Summary<T>` |
+| **Materialization** | `.ToList<T>(Filter)` · `.ToListAsync<T>(Filter)` · `.ToListDynamic<T>(Filter)` · `.ToListAsyncDynamic<T>(Filter)` · `.ToList<T>(Summary)` · `.ToListAsync<T>(Summary)` · `.ToListAsync<T>(Segment)` |
 
 Every async terminal also has overloads that take a `CancellationToken`, which reaches the count and the read. `ToList(Filter)`, `ToListDynamic(Filter)` and `ToList(Summary)` also run on an `IEnumerable<T>`. Every `Filter` and `Summary` method also has an overload that takes `joinSources`.
 
@@ -422,10 +422,10 @@ The complete reference — every enum, class, extension method, validation rule,
 | Section | What's there |
 |---------|--------------|
 | [Getting Started](https://doc.dynamicwhere.com/docs)              | Introduction, installation, quick start |
-| [Enums](https://doc.dynamicwhere.com/docs/enums)                  | Every DataType, Operator, Connector, Direction, Intersection, Aggregator, JoinType, Cache enum |
-| [Classes](https://doc.dynamicwhere.com/docs/classes)              | Condition, ConditionGroup, ConditionSet, OrderBy, GroupBy, AggregateBy, PageBy, JoinBy, JoinCondition, Filter, Segment, Summary, Result types |
+| [Enums](https://doc.dynamicwhere.com/docs/enums)                  | Every JoinType, DataType, Operator, Connector, Aggregator, Direction, Intersection, Cache enum |
+| [Classes](https://doc.dynamicwhere.com/docs/classes)              | JoinBy, JoinCondition, Condition, ConditionGroup, GroupBy, AggregateBy, OrderBy, PageBy, ConditionSet, Filter, Summary, Segment, Result types |
 | [Extension Methods](https://doc.dynamicwhere.com/docs/extensions) | All extension methods (including `joinSources` overloads) with signatures, validations, examples |
-| [Validation Rules](https://doc.dynamicwhere.com/docs/validation)  | What's checked and what throws |
+| [Validation Rules](https://doc.dynamicwhere.com/docs/validation)  | What's checked and what throws, one page per shape |
 | [JSON Cookbook](https://doc.dynamicwhere.com/docs/examples)       | 13 copy-pasteable end-to-end examples |
 | [Field-Level Policies](https://doc.dynamicwhere.com/docs/policies) | Attributes, precedence, masking, dynamic rules, admin API, k-anonymity |
 | [Cache & Optimization](https://doc.dynamicwhere.com/docs/cache)   | Architecture, stores, options, presets, monitoring |

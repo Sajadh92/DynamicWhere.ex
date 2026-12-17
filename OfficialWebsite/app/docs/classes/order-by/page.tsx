@@ -101,6 +101,9 @@ export default function Page() {
         <li>
           <Link href="/docs/examples/order">Order example →</Link>
         </li>
+        <li>
+          <Link href="/docs/validation/order">Order validation →</Link>
+        </li>
       </ul>
     </DocPage>
   );

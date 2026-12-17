@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <DocPage pathname="/docs/examples/select">
-      <h1>Example 1: Select — Field Projection</h1>
+      <h1>Select — Field Projection</h1>
       <p>
         The <Link href="/docs/extensions/select"><code>Select&lt;T&gt;</code></Link>{" "}
         extension takes a list of field paths. The body is a bare JSON array of
@@ -70,6 +70,9 @@ export default function Page() {
         <li>
           <Link href="/docs/examples/select-dynamic">SelectDynamic example</Link>{" "}
           — same paths, dynamic return type.
+        </li>
+        <li>
+          <Link href="/docs/validation/select">Select validation rules</Link>
         </li>
       </ul>
     </DocPage>

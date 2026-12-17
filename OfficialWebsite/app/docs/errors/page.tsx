@@ -568,6 +568,33 @@ export default function Page() {
       </p>
       <ul>
         <li>
+          <Link href="/docs/validation/select">Select validation →</Link>{" "}
+          <code>MustHaveFields</code>, for an empty <code>Select</code>,{" "}
+          <code>SelectDynamic</code>, or <code>Filter.Selects</code> list, and{" "}
+          <code>SelectTypeMustHaveParameterlessConstructor</code>, for a typed{" "}
+          <code>Select&lt;T&gt;</code> the projection cannot construct, and{" "}
+          <code>TypedSelectCannotProjectJoinedField(f)</code>.
+        </li>
+        <li>
+          <Link href="/docs/validation/join">Join validation →</Link>{" "}
+          <code>JoinsUniqueSort</code>, <code>InvalidJoinType</code>,{" "}
+          <code>JoinSourcesRequired</code>, the alias codes{" "}
+          <code>InvalidJoinAlias</code>,{" "}
+          <code>JoinAliasCollidesWithRootMember(alias)</code> and{" "}
+          <code>DuplicateJoinAlias(alias)</code>, the target codes{" "}
+          <code>InvalidJoinTarget</code>, <code>JoinTargetNotFound(target)</code>,{" "}
+          <code>JoinSourceMustBeClassType(target)</code>,{" "}
+          <code>JoinProviderMismatch(target)</code> and{" "}
+          <code>JoinQueryFiltersMismatch(target)</code>, the key codes{" "}
+          <code>JoinMustHaveConditions</code>,{" "}
+          <code>JoinHasTooManyConditions(most)</code>,{" "}
+          <code>JoinFieldCannotBeCollection</code>,{" "}
+          <code>JoinFieldMustBeComparable</code> and{" "}
+          <code>IncompatibleJoinKeyTypes(...)</code>, and the codes of a{" "}
+          <code>Join</code> chain, <code>JoinSourceMustBeOneQuery(target)</code>,{" "}
+          <code>JoinedQueryAlreadyPaged</code> and <code>JoinsBelongInJoin</code>.
+        </li>
+        <li>
           <Link href="/docs/validation/condition">Condition validation →</Link>{" "}
           <code>InvalidField</code> (also raised for any other blank or
           unresolvable field path — <code>OrderBy</code>, <code>GroupBy</code>,{" "}
@@ -588,10 +615,6 @@ export default function Page() {
           <code>SubConditionsGroupsUniqueSort</code>.
         </li>
         <li>
-          <Link href="/docs/validation/page">Page validation →</Link>{" "}
-          <code>InvalidPageNumber</code>, <code>InvalidPageSize</code>.
-        </li>
-        <li>
           <Link href="/docs/validation/group-by">GroupBy validation →</Link>{" "}
           <code>GroupByMustHaveFields</code>,{" "}
           <code>GroupByFieldsMustBeUnique</code>,{" "}
@@ -607,6 +630,15 @@ export default function Page() {
           as well as through <code>Summary</code>.
         </li>
         <li>
+          <Link href="/docs/validation/order">Order validation →</Link>{" "}
+          <code>OrderFieldCannotEndOnComplexCollection(f)</code>, when an order
+          path ends on a collection of entities.
+        </li>
+        <li>
+          <Link href="/docs/validation/page">Page validation →</Link>{" "}
+          <code>InvalidPageNumber</code>, <code>InvalidPageSize</code>.
+        </li>
+        <li>
           <Link href="/docs/validation/summary">Summary validation →</Link>{" "}
           <code>SummaryOrderFieldMustExistInGroupByOrAggregate(f)</code>,{" "}
           <code>HavingFieldMustExistInAggregateByAlias(f)</code>, plus every
@@ -618,18 +650,6 @@ export default function Page() {
           the <code>ConditionGroup</code> errors of each set and the{" "}
           <code>Selects</code>, <code>OrderBy</code> and <code>Page</code> errors of
           the segment itself.
-        </li>
-        <li>
-          <Link href="/docs/extensions/select">Select / SelectDynamic →</Link>{" "}
-          <code>MustHaveFields</code>, for an empty <code>Select</code>,{" "}
-          <code>SelectDynamic</code>, or <code>Filter.Selects</code> list, and{" "}
-          <code>SelectTypeMustHaveParameterlessConstructor</code>, for a typed{" "}
-          <code>Select&lt;T&gt;</code> the projection cannot construct.
-        </li>
-        <li>
-          <Link href="/docs/extensions/order">Order →</Link>{" "}
-          <code>OrderFieldCannotEndOnComplexCollection(f)</code>, when an order
-          path ends on a collection of entities.
         </li>
       </ul>
 

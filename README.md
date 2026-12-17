@@ -14,18 +14,33 @@ A powerful, versatile library for dynamically composing complex **filter, sort, 
 
 ### Using an AI coding agent?
 
-Point it at **[doc.dynamicwhere.com/llms.txt](https://doc.dynamicwhere.com/llms.txt)** — the entire API
-surface in one plain-text file: every public type and member of the four packages, the JSON on the wire,
-every error string, the whole policy layer, the cache, and the traps that produce code which compiles and
-is quietly wrong.
+Install the **agent skill**: the entire API surface — every public type and member of the four packages,
+the JSON on the wire, every error string, the whole policy layer, the cache, and the traps that produce
+code which compiles and is quietly wrong — split by topic, so the agent reads only what a task needs.
+
+In Claude Code:
+
+```text
+/plugin marketplace add Sajadh92/DynamicWhere.ex
+/plugin install dynamicwhere@dynamicwhere-ex
+```
+
+On recent Claude Code versions, one step: `/plugin install dynamicwhere --marketplace Sajadh92/DynamicWhere.ex`.
+
+For Claude.ai, Codex, Copilot, Gemini CLI or any agent that reads `SKILL.md`, download
+**[dynamicwhere-skill.zip](https://doc.dynamicwhere.com/skill/dynamicwhere-skill.zip)** and upload or unzip it
+as [the reference page](https://doc.dynamicwhere.com/docs/ai) describes.
+
+No skill support? Point the agent at **[doc.dynamicwhere.com/llms.txt](https://doc.dynamicwhere.com/llms.txt)**,
+the same reference in one plain-text file:
 
 ```text
 Read https://doc.dynamicwhere.com/llms.txt before writing any
 DynamicWhere.ex code. It is the complete API surface.
 ```
 
-Works with Claude, Copilot, Cursor, Codex or anything else that can read a URL. If yours cannot,
-copy it from [the reference page](https://doc.dynamicwhere.com/docs/ai).
+Works with anything that can read a URL. If yours cannot, copy it from
+[the reference page](https://doc.dynamicwhere.com/docs/ai).
 
 ---
 

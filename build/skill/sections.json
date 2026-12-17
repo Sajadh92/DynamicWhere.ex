@@ -1,0 +1,219 @@
+{
+  "preambleSha256": "e7a7f1984657c7a279dede86b9dfda1ead06d160176692472ccc7f60867e60d1",
+  "sections": [
+    {
+      "title": "Packages, dependencies, namespaces",
+      "parts": [
+        { "file": "packages.md", "readWhen": "Adding a package reference or a using directive: which of the four packages holds a type, its dependencies, and every namespace." }
+      ]
+    },
+    {
+      "title": "Shapes and results",
+      "parts": [
+        { "file": "shapes-and-results.md", "readWhen": "Building or reading a Filter, Segment, Summary, Condition, ConditionGroup, OrderBy, GroupBy, AggregateBy, PageBy or JoinBy, or a FilterResult, SummaryResult or SegmentResult." }
+      ]
+    },
+    {
+      "title": "Enums — `DynamicWhere.ex.Enums`",
+      "parts": [
+        { "file": "enums.md", "readWhen": "Writing an Operator, DataType, Connector, Aggregator, Direction, Intersection or JoinType value, by name or by the number a JSON body sends." }
+      ]
+    },
+    {
+      "title": "Conditions: operators, values, generated predicates",
+      "parts": [
+        { "file": "conditions.md", "readWhen": "Writing a Condition: which Operator fits which DataType, how Values are typed and coerced, DwDates formats, DwText case-insensitive matching, and the SQL each operator generates." }
+      ]
+    },
+    {
+      "title": "Field paths",
+      "parts": [
+        { "file": "field-paths.md", "readWhen": "Writing a dotted Field path through references or collections, or debugging how a path resolves and when .Any() is wrapped." }
+      ]
+    },
+    {
+      "title": "Extension methods",
+      "parts": [
+        { "file": "extension-methods.md", "readWhen": "Calling any IQueryable extension method: the full list with signatures, the rules every method follows, and Select<T> / SelectDynamic<T>." },
+        { "file": "extension-methods-join.md", "startAt": "### Dynamic JOIN overloads (`joinSources`, 3.6.0)", "readWhen": "Joining a source with no navigation property: the joinSources overloads, JoinBy, Join<T> and JoinedQuery<T>; read extension-methods.md first." },
+        { "file": "extension-methods-query.md", "startAt": "### Where<T>", "readWhen": "Calling Where, Order, Page, Filter, FilterDynamic, ToList/ToListAsync(Filter), ToListAsync(Segment) or the IEnumerable<T> overloads; read extension-methods.md first." }
+      ]
+    },
+    {
+      "title": "Grouping and aggregation — Group<T>, Summary<T>, ToList(Summary)",
+      "parts": [
+        { "file": "grouping-and-aggregation.md", "readWhen": "Writing a Summary, GroupBy, AggregateBy or Having, or calling Group<T>, Summary<T> or ToList/ToListAsync(Summary)." }
+      ]
+    },
+    {
+      "title": "Validation and core error strings",
+      "parts": [
+        { "file": "core-errors.md", "readWhen": "A query-engine error string or exception appears, or you need the validation checks each shape runs and their order." }
+      ]
+    },
+    {
+      "title": "JSON wire format",
+      "parts": [
+        { "file": "json-wire-format.md", "readWhen": "Binding a request body to Filter, Segment or Summary, choosing enum converters and casing, or shaping the JSON a result serializes to." }
+      ]
+    },
+    {
+      "title": "JSON recipes",
+      "parts": [
+        { "file": "json-recipes.md", "readWhen": "Writing a JSON request body by hand: copy-paste recipes for select, join, where, order, page, filter, summary and segment." }
+      ]
+    },
+    {
+      "title": "Traps — query engine",
+      "parts": [
+        { "file": "traps-query-engine.md", "readWhen": "Before writing or reviewing any query code: the query-engine traps that compile, validate and return the wrong rows." }
+      ]
+    },
+    {
+      "title": "Policy lifecycle and configuration",
+      "parts": [
+        { "file": "policy-setup.md", "readWhen": "Turning the policy layer on: the lifecycle, DwPolicy.Configure, AddDwPolicies, Bind and the configuration keys." },
+        { "file": "policy-options-and-caps.md", "startAt": "### DwPolicyOptions", "readWhen": "Setting DwPolicyOptions, DwCaps, page caps per purpose (DwCaps.Purposes), DwPolicyContext or DwSubject; read policy-setup.md first." }
+      ]
+    },
+    {
+      "title": "Guarded queries",
+      "parts": [
+        { "file": "guarded-queries.md", "readWhen": "Calling ApplyPolicy, PolicyQueryable<T> or PolicyJoinedQuery<T>, or setting DwEntity DefaultOrder, DefaultOrderAsTiebreak, RequirePolicy, RefuseSelects or RefuseJoins." }
+      ]
+    },
+    {
+      "title": "Policy attributes",
+      "parts": [
+        { "file": "policy-attributes.md", "readWhen": "Putting Dw* attributes on an entity: DwEntity, the DwDeny family, DwOperators, DwAlias, DwForceWhere, DwRequireWhere, DwDescribe, DwAllowedValues, DwCost, DwAudit." }
+      ]
+    },
+    {
+      "title": "Policy enums",
+      "parts": [
+        { "file": "policy-enums.md", "readWhen": "Writing a PolicyFeature, PolicyLevel, PolicyEffect, PolicyAction, DwTier, DwSubjectKind, MaskStrategy, GeneralizeMode, TransformKind or StoreFailureMode value, in code or a stored rule." }
+      ]
+    },
+    {
+      "title": "Precedence",
+      "parts": [
+        { "file": "precedence.md", "readWhen": "Working out which rule wins when attributes and dynamic rules for a user, role, tenant or global subject disagree." }
+      ]
+    },
+    {
+      "title": "Enforcement by tier and dry run",
+      "parts": [
+        { "file": "enforcement-and-dry-run.md", "readWhen": "Predicting what the Strict or Convenience tier refuses, strips or allows in each clause, or running a policy as a dry run." }
+      ]
+    },
+    {
+      "title": "Transforms",
+      "parts": [
+        { "file": "transforms.md", "readWhen": "Masking or rewriting returned values with DwMask, DwGeneralize, DwFormat, DwTruncate, DwDefault or DwMutate, and the stage classes behind them." }
+      ]
+    },
+    {
+      "title": "Group floor and transformed summaries",
+      "parts": [
+        { "file": "group-floor.md", "readWhen": "A guarded Summary drops small groups (Caps.MinGroupSize), or a summary groups or aggregates a transformed field." }
+      ]
+    },
+    {
+      "title": "Model validation",
+      "parts": [
+        { "file": "model-validation.md", "readWhen": "Calling DwPolicy.ValidateModel or reading a PolicyModelReport's errors and warnings." }
+      ]
+    },
+    {
+      "title": "Trace, explain and custom providers",
+      "parts": [
+        { "file": "trace-explain-providers.md", "readWhen": "Reading a PolicyTrace, explaining a decision with PolicyResolver, or writing a custom IDwPolicyProvider." }
+      ]
+    },
+    {
+      "title": "Audit",
+      "parts": [
+        { "file": "audit.md", "readWhen": "Recording guarded queries with an IDwAuditSink and DwAuditEvent, or auditing refused queries with DwPolicyOptions.AuditRefusals." }
+      ]
+    },
+    {
+      "title": "Discovery: catalogue, schema, simulation",
+      "parts": [
+        { "file": "discovery.md", "readWhen": "Listing guarded entities with DwEntityCatalog, building a caller's schema with PolicySchemaBuilder, or testing a filter with PolicySimulator." }
+      ]
+    },
+    {
+      "title": "Token vaults",
+      "parts": [
+        { "file": "token-vaults.md", "readWhen": "Tokenizing values with MaskStrategy.Tokenize: IDwTokenVault, DwToken key helpers and InMemoryTokenVault." }
+      ]
+    },
+    {
+      "title": "Dynamic rules",
+      "parts": [
+        { "file": "dynamic-rules.md", "readWhen": "Creating a PolicyRule in code or a PolicyRuleDocument as JSON for a user, role, tenant, custom or global subject." }
+      ]
+    },
+    {
+      "title": "Rule stores and StorePolicyProvider",
+      "parts": [
+        { "file": "rule-stores.md", "readWhen": "Storing rules with InMemoryPolicyStore or another store, wiring StorePolicyProvider, zones, SealedFields, staleness and refresh." }
+      ]
+    },
+    {
+      "title": "Redis package — DynamicWhere.ex.Policies.Redis",
+      "parts": [
+        { "file": "package-redis.md", "readWhen": "Keeping policy rules in Redis with RedisPolicyStore, or token values with RedisTokenVault." }
+      ]
+    },
+    {
+      "title": "Entity Framework Core package — DynamicWhere.ex.Policies.EntityFrameworkCore",
+      "parts": [
+        { "file": "package-efcore.md", "readWhen": "Keeping policy rules in a relational database with EfPolicyStore and DwPolicyDbContext, or token values with EfTokenVault." }
+      ]
+    },
+    {
+      "title": "ASP.NET Core package — DynamicWhere.ex.Policies.AspNetCore",
+      "parts": [
+        { "file": "package-aspnetcore.md", "readWhen": "Exposing the admin API with MapDwPolicyAdmin, mapping a ClaimsPrincipal to a DwPolicyContext, or adding the audit middleware." }
+      ]
+    },
+    {
+      "title": "Policy error codes",
+      "parts": [
+        { "file": "policy-error-codes.md", "readWhen": "A policy error code or refusal appears, or code has to branch on one." }
+      ]
+    },
+    {
+      "title": "Policy recipes and inference channels",
+      "parts": [
+        { "file": "policy-recipes.md", "readWhen": "Choosing attributes for a common protection goal, or checking which inference channels can still leak a protected value." }
+      ]
+    },
+    {
+      "title": "Traps — policies",
+      "parts": [
+        { "file": "traps-policies.md", "readWhen": "Before writing or reviewing policy attributes, rules or guarded queries: the policy traps that compile and quietly leak or refuse." }
+      ]
+    },
+    {
+      "title": "Reflection cache",
+      "parts": [
+        { "file": "reflection-cache.md", "readWhen": "Tuning the reflection cache: CacheOptions, presets, eviction, CacheExpose members, memory figures and health monitoring." }
+      ]
+    },
+    {
+      "title": "Version history, breaking changes and limits",
+      "parts": [
+        { "file": "version-history.md", "readWhen": "Upgrading between versions, or checking which release added, changed or broke a member." },
+        { "file": "limits-by-design.md", "startAt": "### Limits by design", "readWhen": "Asked whether the library can do something it seems not to: the limits kept by design; read version-history.md first." }
+      ]
+    },
+    {
+      "title": "Worked examples (C#)",
+      "parts": [
+        { "file": "worked-examples.md", "readWhen": "Starting new code from a complete C# example: join chain, filter, summary, segment, ASP.NET Core endpoint, policy-protected entity, policy wiring, purpose export." }
+      ]
+    }
+  ]
+}

@@ -8,10 +8,12 @@ import Callout from "@/components/Callout";
 import CopyBlock from "./CopyBlock";
 
 export const metadata: Metadata = {
-  title: "For AI agents — the whole library in one file",
+  title: "For AI agents — the agent skill and llms.txt",
   description:
-    "A single plain-text reference covering every shape, enum, method, error string, policy attribute, cache setting and trap in DynamicWhere.ex, plus the JSON on the wire. Paste it into Claude, Copilot, Cursor or Codex, or point the agent at doc.dynamicwhere.com/llms.txt.",
+    "The complete DynamicWhere.ex reference for coding agents: an agent skill for Claude Code, Claude.ai, Codex, Copilot and Gemini CLI, or a single plain-text llms.txt covering every shape, enum, method, error string, policy attribute, cache setting and trap.",
   keywords: [
+    "agent skill",
+    "Claude Code plugin",
     "llms.txt",
     "AI coding agent reference",
     "DynamicWhere.ex for Copilot",
@@ -31,8 +33,19 @@ function readReference(): { text: string; lines: number } {
   return { text, lines: text.split("\n").length };
 }
 
+/**
+ * The skill is generated from that same file into ../plugins by build/skill/generate.mjs, so the
+ * number of reference files is counted here rather than written into the page.
+ */
+function countSkillReferences(): number {
+  const dir = path.join(process.cwd(), "..", "plugins", "dynamicwhere", "skills", "dynamicwhere", "references");
+
+  return fs.readdirSync(dir).filter((file) => file.endsWith(".md")).length;
+}
+
 export default function Page() {
   const { text, lines } = readReference();
+  const references = countSkillReferences();
 
   return (
     <DocPage pathname="/docs/ai">
@@ -44,15 +57,85 @@ export default function Page() {
         at once, in plain text, with the exact spellings.
       </p>
       <p>
-        So there is one file, in thirty-five sections. It carries every public type
+        So there is one reference, in thirty-five sections. It carries every public type
         and member of the four packages, the behaviour behind them, the JSON a
         client sends and receives, every error string, and the traps that produce
         code which compiles and is quietly wrong. An agent that reads it needs no
         other page here.
       </p>
+      <p>
+        It comes in two forms. The <strong>agent skill</strong> is the first
+        choice: the agent reads a short index, then only the parts a task needs.
+        Where an agent cannot load skills, <code>llms.txt</code> is the fallback:
+        the same text as one file.
+      </p>
 
-      <h2 id="use">How to use it</h2>
-      <p>Either hand it over, or let the agent fetch it.</p>
+      <h2 id="skill">Install the skill</h2>
+
+      <h3 id="claude-code">Claude Code</h3>
+      <p>
+        The skill ships as a plugin from a marketplace in the library&apos;s own
+        repository. In a Claude Code session:
+      </p>
+      <Code lang="text">{`/plugin marketplace add Sajadh92/DynamicWhere.ex
+/plugin install dynamicwhere@dynamicwhere-ex`}</Code>
+      <p>Or from a terminal:</p>
+      <Code lang="bash">{`claude plugin marketplace add Sajadh92/DynamicWhere.ex
+claude plugin install dynamicwhere@dynamicwhere-ex`}</Code>
+      <p>
+        On recent Claude Code versions, one command does both:{" "}
+        <code>/plugin install dynamicwhere --marketplace Sajadh92/DynamicWhere.ex</code>.
+        After a new release of the library, update the plugin to get the new
+        reference:
+      </p>
+      <Code lang="bash">{`claude plugin update dynamicwhere@dynamicwhere-ex`}</Code>
+
+      <h3 id="claude-ai">Claude.ai</h3>
+      <p>
+        Download{" "}
+        <a href="/skill/dynamicwhere-skill.zip" download>
+          dynamicwhere-skill.zip
+        </a>
+        , then upload it as a custom skill in Claude.ai, as Anthropic&apos;s{" "}
+        <a
+          href="https://support.claude.com/en/articles/12512198-how-to-create-custom-skills"
+          target="_blank"
+          rel="noreferrer"
+        >
+          How to create custom skills
+        </a>{" "}
+        describes. Skills need code execution to be turned on.
+      </p>
+
+      <h3 id="other-agents">Other agents that read SKILL.md</h3>
+      <p>
+        Unzip the same file into the agent&apos;s skills folder, so that the
+        folder holds <code>dynamicwhere/SKILL.md</code>.{" "}
+        <code>.agents/skills/</code> in the project works for most of them.
+      </p>
+      <table>
+        <thead>
+          <tr><th>Agent</th><th>Project skills folder</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Codex</td><td><code>.agents/skills/</code></td></tr>
+          <tr><td>VS Code and GitHub Copilot</td><td><code>.github/skills/</code></td></tr>
+          <tr><td>Gemini CLI</td><td><code>.gemini/skills/</code> or <code>.agents/skills/</code></td></tr>
+        </tbody>
+      </table>
+
+      <h3 id="how-it-loads">How it loads</h3>
+      <p>
+        The agent first reads <code>SKILL.md</code>: the hard rules, a route for
+        each common task, and a map of the {references} reference files with a
+        sentence saying when to read each. It then opens only the files the task
+        needs, one per topic. The references are cut from{" "}
+        <code>llms.txt</code> byte for byte, so the two never say different
+        things.
+      </p>
+
+      <h2 id="use">Without the skill: llms.txt</h2>
+      <p>Either hand the file over, or let the agent fetch it.</p>
       <Code lang="text">{`Read https://doc.dynamicwhere.com/llms.txt before writing any
 DynamicWhere.ex code. It is the complete API surface.`}</Code>
       <p>

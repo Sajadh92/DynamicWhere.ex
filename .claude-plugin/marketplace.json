@@ -1,0 +1,14 @@
+{
+  "name": "dynamicwhere-ex",
+  "description": "Claude Code plugins for the DynamicWhere.ex .NET library.",
+  "owner": {
+    "name": "Sajjad H. Al-Khafaji"
+  },
+  "plugins": [
+    {
+      "name": "dynamicwhere",
+      "source": "./plugins/dynamicwhere",
+      "description": "The DynamicWhere.ex API reference as an agent skill: queries, joins, summaries, segments, policies and the cache."
+    }
+  ]
+}

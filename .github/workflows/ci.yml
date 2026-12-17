@@ -25,6 +25,17 @@ jobs:
         shell: pwsh
         run: ./build/check-version.ps1
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # The agent skill under plugins/ is generated from llms.txt. An edit to llms.txt that was not
+      # regenerated would ship a skill describing the library as it was before the edit.
+      - name: Check agent skill
+        run: |
+          node build/skill/generate.mjs --check
+          node --test build/skill/skill.test.mjs
+
       - name: Restore
         run: dotnet restore DynamicWhere.ex.sln
 

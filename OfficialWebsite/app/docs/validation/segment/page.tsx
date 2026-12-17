@@ -20,7 +20,7 @@ export default function Page() {
           <code>ConditionSet</code>
         </Link>{" "}
         entries joined by <code>UNION</code> / <code>INTERSECT</code> /{" "}
-        <code>EXCEPT</code>. Two rules guarantee a deterministic, well-formed
+        <code>EXCEPT</code>. These rules guarantee a deterministic, well-formed
         set expression.
       </p>
 
@@ -33,6 +33,10 @@ export default function Page() {
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td><code>ConditionSets</code> must not hold a null entry (3.3.0)</td>
+            <td><code>NullEntry(ConditionSets)</code></td>
+          </tr>
           <tr>
             <td><code>ConditionSets</code> Sort values must be unique</td>
             <td><code>SetsUniqueSort</code></td>
@@ -51,6 +55,11 @@ export default function Page() {
         collection and has <code>Intersection = null</code>. Every subsequent
         set combines into the running result, so its <code>Intersection</code>{" "}
         is required.
+      </Callout>
+
+      <Callout tone="warn" title="A segment with no sets filters nothing">
+        An empty <code>ConditionSets</code> is not refused. The query then returns
+        every row of the source, so refuse it in your endpoint if it must not.
       </Callout>
 
       <h2 id="related">Related</h2>

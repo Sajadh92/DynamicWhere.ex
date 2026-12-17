@@ -6,7 +6,7 @@
 
 .DESCRIPTION
     The <Version> element in DynamicWhere.ex.csproj is the single source of truth. The same
-    number is repeated in the README, the packaged reference, and the docs site, and drift
+    number is repeated in the README, the agent reference, and the docs site, and drift
     there publishes a package whose own documentation points at a different release.
 
     Every reference is matched by a pattern below. A captured version that differs from the
@@ -42,10 +42,6 @@ $targets = [ordered]@{
     'README.md' = @(
         "DynamicWhere\.ex --version ($semver)",
         "DynamicWhere\.ex -Version ($semver)"
-    )
-    'DynamicWhere.ex/DOC.md' = @(
-        "\*\*Version:\*\* ($semver)",
-        "DynamicWhere\.ex --version ($semver)"
     )
     # What nuget.org shows under Release Notes. Each release adds an entry at the top headed with
     # its version, and nothing else ties that heading to <Version>: a bump that forgot the entry

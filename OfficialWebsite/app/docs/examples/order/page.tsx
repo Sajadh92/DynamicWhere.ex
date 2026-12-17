@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <DocPage pathname="/docs/examples/order">
-      <h1>Example 4: Order — Single / Multiple Ordering</h1>
+      <h1>Order — Single / Multiple Ordering</h1>
       <p>
         An <Link href="/docs/classes/order-by"><code>OrderBy</code></Link> entry
         with <code>Sort</code> + <code>Field</code> +{" "}
@@ -64,6 +64,9 @@ export default function Page() {
           <Link href="/docs/examples/nested-collection">
             Nested collection navigation
           </Link>
+        </li>
+        <li>
+          <Link href="/docs/validation/order">Order validation rules</Link>
         </li>
       </ul>
     </DocPage>

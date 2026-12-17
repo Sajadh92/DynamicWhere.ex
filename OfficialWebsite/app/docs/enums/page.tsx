@@ -25,7 +25,7 @@ export default function Page() {
       <h2 id="overview">Overview</h2>
       <p>
         The nine enums fall into three families: <strong>query</strong>{" "}
-        (describes the filter expression), <strong>shape</strong> (describes
+        (describes the joins and the filter expression), <strong>shape</strong> (describes
         the result shape), and <strong>cache</strong> (tunes the reflection
         cache).
       </p>
@@ -39,6 +39,17 @@ export default function Page() {
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td>
+              <Link href="/docs/enums/join-type"><code>JoinType</code></Link>
+            </td>
+            <td>Query</td>
+            <td>
+              Relational join mode (<code>Inner</code> / <code>Left</code>) for a{" "}
+              <code>JoinBy</code> step in <code>Filter</code> or{" "}
+              <code>Summary</code>.
+            </td>
+          </tr>
           <tr>
             <td>
               <Link href="/docs/enums/data-type"><code>DataType</code></Link>
@@ -71,6 +82,17 @@ export default function Page() {
           </tr>
           <tr>
             <td>
+              <Link href="/docs/enums/aggregator"><code>Aggregator</code></Link>
+            </td>
+            <td>Shape</td>
+            <td>
+              Aggregation function (<code>Count</code>, <code>Sumation</code>,{" "}
+              <code>Average</code>, <code>Minimum</code>, <code>Maximum</code>,
+              and friends) used inside a <code>GroupBy</code>.
+            </td>
+          </tr>
+          <tr>
+            <td>
               <Link href="/docs/enums/direction"><code>Direction</code></Link>
             </td>
             <td>Shape</td>
@@ -88,28 +110,6 @@ export default function Page() {
               The set operation (<code>Union</code> / <code>Intersect</code> /{" "}
               <code>Except</code>) applied between condition sets in a{" "}
               <code>Segment</code>.
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <Link href="/docs/enums/aggregator"><code>Aggregator</code></Link>
-            </td>
-            <td>Shape</td>
-            <td>
-              Aggregation function (<code>Count</code>, <code>Sumation</code>,{" "}
-              <code>Average</code>, <code>Minimum</code>, <code>Maximum</code>,
-              and friends) used inside a <code>GroupBy</code>.
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <Link href="/docs/enums/join-type"><code>JoinType</code></Link>
-            </td>
-            <td>Shape</td>
-            <td>
-              Relational join mode (<code>Inner</code> / <code>Left</code>) for a{" "}
-              <code>JoinBy</code> step in <code>Filter</code> or{" "}
-              <code>Summary</code>.
             </td>
           </tr>
           <tr>

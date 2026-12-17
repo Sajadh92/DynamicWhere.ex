@@ -40,7 +40,8 @@ export default function Page() {
           </tr>
           <tr>
             <td>
-              Order fields must exist in GroupBy fields or aggregate aliases
+              Order fields must exist in GroupBy fields or aggregate aliases. A
+              dotted field may be written with its dots or without them
             </td>
             <td>
               <code>
@@ -56,6 +57,21 @@ export default function Page() {
               <code>
                 HavingFieldMustExistInAggregateByAlias(&#123;field&#125;)
               </code>
+            </td>
+          </tr>
+          <tr>
+            <td>An Order or Having field must not be empty</td>
+            <td><code>InvalidField</code></td>
+          </tr>
+          <tr>
+            <td>
+              <code>Having</code> keeps the rules of any condition group: unique{" "}
+              <code>Sort</code>, the number of values its operator takes, and their
+              format
+            </td>
+            <td>
+              See <Link href="/docs/validation/condition-group">ConditionGroup</Link>{" "}
+              and <Link href="/docs/validation/condition">Condition</Link> rules
             </td>
           </tr>
         </tbody>

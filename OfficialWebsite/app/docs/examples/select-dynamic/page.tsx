@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <DocPage pathname="/docs/examples/select-dynamic">
-      <h1>Example 11: SelectDynamic — Dynamic Field Projection</h1>
+      <h1>SelectDynamic — Dynamic Field Projection</h1>
       <p>
         <Link href="/docs/extensions/select-dynamic">
           <code>SelectDynamic&lt;T&gt;</code>
@@ -102,6 +102,9 @@ export default function Page() {
           <Link href="/docs/examples/filter-dynamic">
             FilterDynamic example
           </Link>
+        </li>
+        <li>
+          <Link href="/docs/validation/select">Select validation rules</Link>
         </li>
       </ul>
     </DocPage>

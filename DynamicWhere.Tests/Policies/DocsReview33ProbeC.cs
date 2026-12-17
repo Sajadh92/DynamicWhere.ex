@@ -368,7 +368,7 @@ namespace DynamicWhere.Tests.Policies
         }
 
         /// <summary>
-        /// The aggregation entry DOC.md leaves without the floor note: a guarded in-memory summary.
+        /// The aggregation entry the docs left without the floor note: a guarded in-memory summary.
         /// </summary>
         [Fact]
         public void An_in_memory_summary_reached_through_ApplyPolicy_is_floored_too()

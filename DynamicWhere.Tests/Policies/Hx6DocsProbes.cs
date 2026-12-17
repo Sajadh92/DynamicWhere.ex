@@ -31,7 +31,7 @@ namespace DynamicWhere.Tests.Policies
     /// <remarks>
     /// The point the README and the security page make is that the refusal listed "every masked
     /// column". If a truncated-only and a generalized-only column appear in the list too, the list
-    /// is of transformed columns, which is what DOC.md, the release notes and the breaking-changes
+    /// is of transformed columns, which is what the release notes and the breaking-changes
     /// page say.
     /// </remarks>
     internal class Hx6Staffer

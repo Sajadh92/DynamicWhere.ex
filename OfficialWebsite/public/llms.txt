@@ -108,12 +108,12 @@ Namespace of every public type:
 DynamicWhere.ex.Source                    Extension (all core extension methods), DwDates, DwDateOptions (date formats, 3.1.0)
                                           JoinedQuery<T> (a joined chain, 3.7.0)
                                           DwText, DwTextOptions (case-insensitive matching, 3.5.0)
-DynamicWhere.ex.Classes.Core              Condition ConditionGroup ConditionSet OrderBy GroupBy AggregateBy PageBy
-                                          JoinBy JoinCondition (3.6.0)
-DynamicWhere.ex.Classes.Complex           Filter Segment Summary
-DynamicWhere.ex.Classes.Result            FilterResult<T> SegmentResult<T> SummaryResult
-DynamicWhere.ex.Enums                     DataType Operator Connector Direction Intersection Aggregator
-                                          TextMatching (3.5.0) JoinType (3.6.0)
+DynamicWhere.ex.Classes.Core              JoinBy JoinCondition (3.6.0) Condition ConditionGroup GroupBy AggregateBy
+                                          OrderBy PageBy ConditionSet
+DynamicWhere.ex.Classes.Complex           Filter Summary Segment
+DynamicWhere.ex.Classes.Result            FilterResult<T> SummaryResult SegmentResult<T>
+DynamicWhere.ex.Enums                     JoinType (3.6.0) DataType Operator Connector Aggregator Direction
+                                          Intersection TextMatching (3.5.0)
 DynamicWhere.ex.Exceptions                LogicException PolicyException
 
 DynamicWhere.ex.Policies.Source           PolicyExtensions (ApplyPolicy) PolicyQueryable<T> PolicyJoinedQuery<T> (3.7.0)
@@ -178,6 +178,13 @@ Unset enum properties take member 0. Lists start empty unless the property type 
 ```
 Core — DynamicWhere.ex.Classes.Core
 Class           Property            Type                  Default     Meaning
+JoinBy          Sort                int                   0           order in Joins; unique among Joins
+                Type                JoinType              Inner       Inner=0 or Left=1
+                Target              string?               null        key in joinSources dictionary (case-insensitive when unambiguous)
+                Alias               string?               null        valid non-reserved C# identifier; unique (case-insensitive) and not a root member/alias
+                On                  List<JoinCondition>   []          1 to 8 equality key pairs combined with AND
+JoinCondition   LeftField           string?               null        scalar path on TRoot or an earlier join alias (<alias>.<Path>)
+                RightField          string?               null        scalar path on target entity (never prefixed with target's own alias)
 Condition       Sort                int                   0           order in its group; unique among that group's Conditions
                 Field               string?               null        member path on T; required
                 DataType            DataType              Text        predicate form and value parsing (section 4)
@@ -187,26 +194,19 @@ ConditionGroup  Sort                int                   0           order amon
                 Connector           Connector             And         joins every child of this group
                 Conditions          List<Condition>       []
                 SubConditionGroups  List<ConditionGroup>  []          nests to any depth
-ConditionSet    Sort                int                   0           order of the set operations; unique in the Segment
-                Intersection        Intersection?         null        required on every set but the lowest Sort (ignored there)
-                ConditionGroup      ConditionGroup        new()       this set's where
-OrderBy         Sort                int                   0           lower applies first; duplicates allowed, ties keep list order
-                Field               string?               null        member path on T; required
-                Direction           Direction             Ascending
-PageBy          PageNumber          int                   0           1-based; must be >= 1
-                PageSize            int                   0           must be >= 1
 GroupBy         Fields              List<string>          []          >= 1 paths, unique (case-insensitive), each ending on a simple type
                 AggregateBy         List<AggregateBy>     []          optional
 AggregateBy     Field               string?               null        member path on T (or <alias>.<Path> with Joins); may be omitted only for Count
                 Alias               string?               null        required identifier; names the result column
                 Aggregator          Aggregator            Count
-JoinBy          Sort                int                   0           order in Joins; unique among Joins
-                Type                JoinType              Inner       Inner=0 or Left=1
-                Target              string?               null        key in joinSources dictionary (case-insensitive when unambiguous)
-                Alias               string?               null        valid non-reserved C# identifier; unique (case-insensitive) and not a root member/alias
-                On                  List<JoinCondition>   []          1 to 8 equality key pairs combined with AND
-JoinCondition   LeftField           string?               null        scalar path on TRoot or an earlier join alias (<alias>.<Path>)
-                RightField          string?               null        scalar path on target entity (never prefixed with target's own alias)
+OrderBy         Sort                int                   0           lower applies first; duplicates allowed, ties keep list order
+                Field               string?               null        member path on T; required
+                Direction           Direction             Ascending
+PageBy          PageNumber          int                   0           1-based; must be >= 1
+                PageSize            int                   0           must be >= 1
+ConditionSet    Sort                int                   0           order of the set operations; unique in the Segment
+                Intersection        Intersection?         null        required on every set but the lowest Sort (ignored there)
+                ConditionGroup      ConditionGroup        new()       this set's where
 ```
 
 ```
@@ -218,10 +218,6 @@ Filter          Joins               List<JoinBy>?         null        null/[] = 
                                                                       Filter<T>/ToList<T> allows root fields only
                 Orders              List<OrderBy>?        null        [] = no ordering; guarded: T's DefaultOrder (section 13)
                 Page                PageBy?               null        null = every row
-Segment         ConditionSets       List<ConditionSet>    []          [] = runs as ToListAsync(new Filter { Selects, Orders, Page })
-                Selects             List<string>?         null        projected last, after ordering and paging
-                Orders              List<OrderBy>?        []          applied in SQL to the combined rows; [] as for Filter
-                Page                PageBy?               null        applied in SQL after ordering
 Summary         Joins               List<JoinBy>?         null        optional dynamic joins executed before ConditionGroup, GroupBy and AggregateBy
                 ConditionGroup      ConditionGroup?       null        where, before grouping
                 GroupBy             GroupBy?              null        required; null is refused (3.5.0) as
@@ -230,6 +226,10 @@ Summary         Joins               List<JoinBy>?         null        optional d
                 Having              ConditionGroup?       null        each Condition.Field is an AggregateBy.Alias, not a path
                 Orders              List<OrderBy>?        null        each Field is a GroupBy field or an Alias
                 Page                PageBy?               null        pages the groups
+Segment         ConditionSets       List<ConditionSet>    []          [] = runs as ToListAsync(new Filter { Selects, Orders, Page })
+                Selects             List<string>?         null        projected last, after ordering and paging
+                Orders              List<OrderBy>?        []          applied in SQL to the combined rows; [] as for Filter
+                Page                PageBy?               null        applied in SQL after ordering
 
 Clone()         on Filter, Segment and Summary                        public since 3.3.0; deep copy, every node new,
                                                                       a condition's values shared in a new list
@@ -249,8 +249,8 @@ Clone()         on Filter, Segment and Summary                        public sin
 ```
 Results — DynamicWhere.ex.Classes.Result
 FilterResult<T>   PageNumber:int  PageSize:int  PageCount:int  TotalCount:int  Data:List<T>  QueryString:string?  Policy:PolicyTrace?
-SegmentResult<T>  : FilterResult<T>, no members of its own
 SummaryResult     a separate class, not a FilterResult: the same seven members with Data:List<dynamic>
+SegmentResult<T>  : FilterResult<T>, no members of its own
 FilterResult<dynamic> is what ToListDynamic and ToListAsyncDynamic return
 
 PageNumber    Page.PageNumber; 0 when Page is null
@@ -280,6 +280,7 @@ Values are implicit, in declaration order. None is `[Flags]`. Numbers are what a
 host has no string enum converter (section 9).
 
 ```
+JoinType       Inner=0 Left=1
 DataType       Text=0 Guid=1 Number=2 Boolean=3 DateTime=4 Date=5 Enum=6
 Operator       Equal=0 IEqual=1 NotEqual=2 INotEqual=3
                Contains=4 IContains=5 NotContains=6 INotContains=7
@@ -289,10 +290,9 @@ Operator       Equal=0 IEqual=1 NotEqual=2 INotEqual=3
                GreaterThan=20 GreaterThanOrEqual=21 LessThan=22 LessThanOrEqual=23
                Between=24 NotBetween=25 IsNull=26 IsNotNull=27
 Connector      And=0 Or=1
+Aggregator     Count=0 CountDistinct=1 Sumation=2 Average=3 Minimum=4 Maximum=5 FirstOrDefault=6 LastOrDefault=7
 Direction      Ascending=0 Descending=1
 Intersection   Union=0 Intersect=1 Except=2
-Aggregator     Count=0 CountDistinct=1 Sumation=2 Average=3 Minimum=4 Maximum=5 FirstOrDefault=6 LastOrDefault=7
-JoinType       Inner=0 Left=1
 TextMatching   Lower=0 ILike=1                                          (3.5.0; process configuration, never sent)
 ```
 
@@ -801,7 +801,7 @@ Path                              Where predicate generated
 
 `public static class Extension`, namespace `DynamicWhere.ex.Source` (the source file is spelled `Extention.cs`;
 the class is `Extension`). 48 public methods, all generic with `where T : class`: the 28 below, the 18 taking
-`joinSources` (3.6.0) and the two `Join` (3.7.0), each listed in its own subsection. Every asynchronous one also has
+`joinSources` (3.6.0) and the two `Join` (3.7.0), each listed in its own subsection after `SelectDynamic<T>`. Every asynchronous one also has
 overloads taking a `CancellationToken` (3.2.0).
 
 ```
@@ -810,10 +810,10 @@ On IQueryable<T> query — composable (validates and builds, executes nothing)
   SelectDynamic<T>(List<string> fields)                              -> IQueryable
   Where<T>(Condition condition)                                      -> IQueryable<T>
   Where<T>(ConditionGroup group)                                     -> IQueryable<T>
+  Group<T>(GroupBy groupBy)                                          -> IQueryable
   Order<T>(OrderBy order)                                            -> IQueryable<T>
   Order<T>(List<OrderBy> orders)                                     -> IQueryable<T>
   Page<T>(PageBy page)                                               -> IQueryable<T>
-  Group<T>(GroupBy groupBy)                                          -> IQueryable
   Filter<T>(Filter filter)                                           -> IQueryable<T>
   FilterDynamic<T>(Filter filter)                                    -> IQueryable
   Summary<T>(Summary summary)                                        -> IQueryable
@@ -952,143 +952,6 @@ fields                           emitted selector                               
   a value.")`). A whole-navigation entry (`"Category"`) is null when the navigation is null. In memory the same paths give
   the same nested object with null members (3.6.0).
 - If `"Category"` and `"Category.Name"` are both listed, the whole-object entry is dropped.
-
-### Where<T>
-
-- `Where<T>(Condition)` validates the condition and adds one predicate (section 4).
-- `Where<T>(ConditionGroup)` adds the group's predicate; an empty group leaves the query unchanged.
-- Under `TextMatching.ILike` (3.5.0, section 4) both then rewrite the predicate they just parsed, on a query EF Core's
-  own provider translates: the six pattern I-variants become `EF.Functions.ILike`. Only that predicate: one the caller
-  composed beneath it with LINQ is left as written, and on any other provider nothing is rewritten.
-
-### Order<T>
-
-```
-Order(OrderBy)          one OrderBy("<path> asc|desc")
-Order(List<OrderBy>)    items sorted by Sort (ties keep list order) into one OrderBy("p1 asc,p2 desc");
-                        the first item is the primary key, the rest are then-by keys
-```
-
-- A null, blank or unknown `Field` throws `ConditionMustHasValidFieldName`. An empty list leaves the query unchanged.
-- Each call starts a new ordering and replaces an earlier one; it is not a then-by. Put every key in one list.
-- A path with no collection is emitted as written (`Category.Name asc`). A path through a collection reduces each
-  collection segment to one value — `Min` ascending, `Max` descending — so rows sort by their best element in the
-  requested direction:
-
-```
-field                          dir    emitted
-Tags.Value                     asc    Tags.Min(Value) asc
-Tags.Value                     desc   Tags.Max(Value) desc
-OrderItems.Product.Name        asc    OrderItems.Min(Product.Name) asc
-OrderItems.UnitPrice           asc    OrderItems.Select(UnitPrice).DefaultIfEmpty().Min() asc
-Orders.OrderItems.Quantity     desc   Orders.Select(OrderItems.Select(Quantity).DefaultIfEmpty().Max()).DefaultIfEmpty().Max() desc
-Labels (List<string>)          asc    Labels.Min() asc
-```
-
-- An empty collection sorts as null for a reference or nullable element type, and as the type default for a
-  non-nullable value type (via `DefaultIfEmpty()`, so in-memory sorting does not throw).
-- A path ending on a collection of non-simple elements (`"Tags"`, `"Posts.Tags"`) throws
-  `OrderField[<field>]CannotEndOnCollectionOfComplexElements`; sort by a member inside it (`"Tags.Value"`).
-  Collections of simple values are allowed.
-- Provider limits apply: SQLite, for one, cannot ORDER BY a `decimal` column (EF Core throws `NotSupportedException`).
-- `Summary.Orders` does not use any of this (section 7).
-
-### Page<T>
-
-- Emits `Skip((PageNumber - 1) * PageSize).Take(PageSize)`. `PageNumber <= 0` → `PageNumberMustBeGreaterThanZero`;
-  `PageSize <= 0` → `PageSizeMustBeGreaterThanZero`.
-- The offset is worked out in 64 bits and held to `int.MaxValue` (3.3.0), here and in the three summary methods
-  (section 7). In 32 bits the product wrapped for a large enough page number: a negative offset is an error on SQL
-  Server and PostgreSQL, so the request became a five-hundred, and the first page again on SQLite and in memory, so
-  a page far past the last row returned rows. A page past the last row is an empty page however far past it is, as
-  it always was for a page number that did not wrap. The policy layer caps `PageSize` (`MaxPageSize`) and never
-  `PageNumber`, so a guarded query took the same path.
-- The core sets no upper bound (the policy layer has `MaxPageSize`). A page past the end is empty. `Page` neither
-  adds nor requires an ordering; order before paging for stable pages. (The guarded `Page` of section 13 takes the
-  type's declared `DefaultOrder` on a source nothing has ordered; this one never reads it.)
-
-### Filter<T>, FilterDynamic<T>
-
-```
-Filter<T>         Where(ConditionGroup) -> Order(Orders) -> Page(Page) -> Select(Selects)          -> IQueryable<T>
-FilterDynamic<T>  Where(ConditionGroup) -> Order(Orders) -> Page(Page) -> SelectDynamic(Selects)   -> IQueryable
-```
-
-- A step runs only when its member is non-null; `new Filter()` returns the query unchanged.
-- `Orders` and `Page` run on T before the projection, so they may name fields that are not selected.
-- `Selects = []` throws `MustHasFields`; `Orders = []` means no ordering.
-- `FilterDynamic<T>` with `Selects` null returns the `IQueryable<T>` itself, so its rows are T.
-
-### ToList, ToListAsync, ToListDynamic, ToListAsyncDynamic (Filter)
-
-```
-ToList, ToListAsync                 Where -> build Order, Page, Select -> COUNT(where-only query) -> data query
-ToListDynamic, ToListAsyncDynamic   Where -> COUNT(where-only query) -> build Order, Page, SelectDynamic -> data query
-```
-
-- Every call runs two queries: a count of the filtered set (ignoring Page) and the data query.
-- In the dynamic pair an invalid `Orders`, `Page` or `Selects` throws after the count has already run.
-- `ToListAsync` uses EF Core `CountAsync` / `ToListAsync`. `ToListAsyncDynamic` uses EF Core `CountAsync`, then
-  EF Core's `ToListAsync` over the query's element type: `T` when `Selects` is null, the projection's generated
-  class otherwise (3.2.0). It used to read through Dynamic LINQ's `ToDynamicListAsync`, asynchronous as well but
-  with no token to pass on. Both need an EF Core async provider for the count: on a plain
-  `list.AsQueryable()` they throw `InvalidOperationException` ("The provider for the source 'IQueryable' doesn't
-  implement 'IAsyncQueryProvider'…"). Use the synchronous methods in memory.
-- The overloads taking a `CancellationToken` (3.2.0) pass it to the count and to the read, so a canceled token stops
-  whichever is running and the call throws `OperationCanceledException` (EF Core's `TaskCanceledException` derives
-  from it). The overloads without a token pass `CancellationToken.None`.
-  - `ToListAsync(filter, default)` does not compile: `default` fits both `bool getQueryString` and
-    `CancellationToken`. Write `false`, `CancellationToken.None` or a named argument.
-- `ToListDynamic` rows are `DynamicClass` objects when `Selects` is set, and T instances when it is null.
-
-### ToListAsync<T>(Segment)
-
-```
-validate the sets
-combine them in Sort order into one query:
-  T has a primary key:   Where(set1 OR|AND set2 ... AND NOT EXISTS(setN row with the same key))
-  T has no primary key:  set1 UNION|INTERSECT|EXCEPT set2 ...            (SQL set operators, whole rows)
-then exactly as ToListAsync(Filter): Order(Orders) -> Page(Page) -> Select(Selects); COUNT for TotalCount
-```
-
-- The sets combine left to right, `((set1 op2 set2) op3 set3)`, in Sort order, not list order. The database answers
-  one query: only the requested page is read, plus one COUNT query for `TotalCount`.
-- Union and Intersect combine the sets' own conditions with OR and AND. Except removes the rows of its set with
-  `NOT EXISTS`, matched on T's primary key as EF Core maps it (composite, value-converted and inherited keys
-  included).
-  - Rows are matched by key, so a tracking query, `AsNoTracking()` and `Selects` all return the same rows.
-  - A key the data does not keep unique can make Except remove too much, never return a row no set admitted.
-- A type with no primary key (a keyless entity type, or a query EF Core does not map to T) is combined with SQL
-  `UNION` / `INTERSECT` / `EXCEPT`, which compare whole rows:
-  - identical rows collapse into one;
-  - every mapped column must be comparable, even when unselected: not PostgreSQL `json`, SQL Server `xml` or spatial
-    types;
-  - the provider must support the operators the request uses (MySQL has `INTERSECT` and `EXCEPT` from 8.0.31).
-- `Orders` apply before the projection, as for `Filter`, so an order field need not be selected. Order is the
-  database's: text sorts by collation and NULLs fall where the provider puts them.
-- Under `ApplyPolicy`, `Caps.MaxConditionSets` (default 10) bounds how many sets one statement carries (section 12).
-- Validation: a null entry in `ConditionSets`, `Orders` or a condition list →
-  `ListOf[<list>]MustNotHasNullEntry`, before anything else (3.3.0); duplicate set Sort →
-  `ListOfConditionsSetsMustHasUniqueSortValue`; a set after the first with a
-  null `Intersection` → `ConditionsSetOfIndex[1-N]MustHasIntersection`; the first set's `Intersection` is ignored;
-  a set with a null `ConditionGroup` → `ArgumentNullException`. Every clause is validated before the database is
-  queried.
-- Empty or null `ConditionSets` runs `ToListAsync(new Filter { Selects, Orders, Page })`: there is nothing to combine.
-- No synchronous version, no `getQueryString`; needs an EF Core async provider. An overload takes a
-  `CancellationToken` (3.2.0) and passes it to the count and the read. Only `Except` on a type with a
-  primary key needs the provider to translate a correlated `EXISTS`; `Union` and `Intersect` there are plain `OR` and
-  `AND`.
-
-### In memory: the IEnumerable<T> overloads
-
-- `ToList(Filter)`, `ToListDynamic(Filter)` and `ToList(Summary)` on `IEnumerable<T>` call `AsQueryable()` and
-  run the same pipeline with LINQ to Objects. `ApplyPolicy` takes an `IEnumerable<T>` too, and a summary read
-  through it is floored like any other: groups smaller than `DwCaps.MinGroupSize`, 5 by default, are dropped. For any other method call `list.AsQueryable()` yourself; the async
-  methods do not work on such a source.
-- Differences from EF Core: text operators follow .NET string semantics; a null reference navigation in a path
-  throws `NullReferenceException`; typed `Select` through a reference navigation throws (EF.Property);
-  ordering by a reference navigation throws; `getQueryString` returns the "does not support generation of query
-  strings" text.
 
 ### Dynamic JOIN overloads (`joinSources`, 3.6.0)
 
@@ -1235,6 +1098,143 @@ no `AsQueryable()` on the joined query. Under `ApplyPolicy` use `PolicyQueryable
   the `[DwEntity(RequirePolicy = true)]` guard for T and for every joined type.
 - Null arguments throw `ArgumentNullException` naming the parameter, before anything else is read.
 
+### Where<T>
+
+- `Where<T>(Condition)` validates the condition and adds one predicate (section 4).
+- `Where<T>(ConditionGroup)` adds the group's predicate; an empty group leaves the query unchanged.
+- Under `TextMatching.ILike` (3.5.0, section 4) both then rewrite the predicate they just parsed, on a query EF Core's
+  own provider translates: the six pattern I-variants become `EF.Functions.ILike`. Only that predicate: one the caller
+  composed beneath it with LINQ is left as written, and on any other provider nothing is rewritten.
+
+### Order<T>
+
+```
+Order(OrderBy)          one OrderBy("<path> asc|desc")
+Order(List<OrderBy>)    items sorted by Sort (ties keep list order) into one OrderBy("p1 asc,p2 desc");
+                        the first item is the primary key, the rest are then-by keys
+```
+
+- A null, blank or unknown `Field` throws `ConditionMustHasValidFieldName`. An empty list leaves the query unchanged.
+- Each call starts a new ordering and replaces an earlier one; it is not a then-by. Put every key in one list.
+- A path with no collection is emitted as written (`Category.Name asc`). A path through a collection reduces each
+  collection segment to one value — `Min` ascending, `Max` descending — so rows sort by their best element in the
+  requested direction:
+
+```
+field                          dir    emitted
+Tags.Value                     asc    Tags.Min(Value) asc
+Tags.Value                     desc   Tags.Max(Value) desc
+OrderItems.Product.Name        asc    OrderItems.Min(Product.Name) asc
+OrderItems.UnitPrice           asc    OrderItems.Select(UnitPrice).DefaultIfEmpty().Min() asc
+Orders.OrderItems.Quantity     desc   Orders.Select(OrderItems.Select(Quantity).DefaultIfEmpty().Max()).DefaultIfEmpty().Max() desc
+Labels (List<string>)          asc    Labels.Min() asc
+```
+
+- An empty collection sorts as null for a reference or nullable element type, and as the type default for a
+  non-nullable value type (via `DefaultIfEmpty()`, so in-memory sorting does not throw).
+- A path ending on a collection of non-simple elements (`"Tags"`, `"Posts.Tags"`) throws
+  `OrderField[<field>]CannotEndOnCollectionOfComplexElements`; sort by a member inside it (`"Tags.Value"`).
+  Collections of simple values are allowed.
+- Provider limits apply: SQLite, for one, cannot ORDER BY a `decimal` column (EF Core throws `NotSupportedException`).
+- `Summary.Orders` does not use any of this (section 7).
+
+### Page<T>
+
+- Emits `Skip((PageNumber - 1) * PageSize).Take(PageSize)`. `PageNumber <= 0` → `PageNumberMustBeGreaterThanZero`;
+  `PageSize <= 0` → `PageSizeMustBeGreaterThanZero`.
+- The offset is worked out in 64 bits and held to `int.MaxValue` (3.3.0), here and in the three summary methods
+  (section 7). In 32 bits the product wrapped for a large enough page number: a negative offset is an error on SQL
+  Server and PostgreSQL, so the request became a five-hundred, and the first page again on SQLite and in memory, so
+  a page far past the last row returned rows. A page past the last row is an empty page however far past it is, as
+  it always was for a page number that did not wrap. The policy layer caps `PageSize` (`MaxPageSize`) and never
+  `PageNumber`, so a guarded query took the same path.
+- The core sets no upper bound (the policy layer has `MaxPageSize`). A page past the end is empty. `Page` neither
+  adds nor requires an ordering; order before paging for stable pages. (The guarded `Page` of section 13 takes the
+  type's declared `DefaultOrder` on a source nothing has ordered; this one never reads it.)
+
+### Filter<T>, FilterDynamic<T>
+
+```
+Filter<T>         Where(ConditionGroup) -> Order(Orders) -> Page(Page) -> Select(Selects)          -> IQueryable<T>
+FilterDynamic<T>  Where(ConditionGroup) -> Order(Orders) -> Page(Page) -> SelectDynamic(Selects)   -> IQueryable
+```
+
+- A step runs only when its member is non-null; `new Filter()` returns the query unchanged.
+- `Orders` and `Page` run on T before the projection, so they may name fields that are not selected.
+- `Selects = []` throws `MustHasFields`; `Orders = []` means no ordering.
+- `FilterDynamic<T>` with `Selects` null returns the `IQueryable<T>` itself, so its rows are T.
+
+### ToList, ToListAsync, ToListDynamic, ToListAsyncDynamic (Filter)
+
+```
+ToList, ToListAsync                 Where -> build Order, Page, Select -> COUNT(where-only query) -> data query
+ToListDynamic, ToListAsyncDynamic   Where -> COUNT(where-only query) -> build Order, Page, SelectDynamic -> data query
+```
+
+- Every call runs two queries: a count of the filtered set (ignoring Page) and the data query.
+- In the dynamic pair an invalid `Orders`, `Page` or `Selects` throws after the count has already run.
+- `ToListAsync` uses EF Core `CountAsync` / `ToListAsync`. `ToListAsyncDynamic` uses EF Core `CountAsync`, then
+  EF Core's `ToListAsync` over the query's element type: `T` when `Selects` is null, the projection's generated
+  class otherwise (3.2.0). It used to read through Dynamic LINQ's `ToDynamicListAsync`, asynchronous as well but
+  with no token to pass on. Both need an EF Core async provider for the count: on a plain
+  `list.AsQueryable()` they throw `InvalidOperationException` ("The provider for the source 'IQueryable' doesn't
+  implement 'IAsyncQueryProvider'…"). Use the synchronous methods in memory.
+- The overloads taking a `CancellationToken` (3.2.0) pass it to the count and to the read, so a canceled token stops
+  whichever is running and the call throws `OperationCanceledException` (EF Core's `TaskCanceledException` derives
+  from it). The overloads without a token pass `CancellationToken.None`.
+  - `ToListAsync(filter, default)` does not compile: `default` fits both `bool getQueryString` and
+    `CancellationToken`. Write `false`, `CancellationToken.None` or a named argument.
+- `ToListDynamic` rows are `DynamicClass` objects when `Selects` is set, and T instances when it is null.
+
+### ToListAsync<T>(Segment)
+
+```
+validate the sets
+combine them in Sort order into one query:
+  T has a primary key:   Where(set1 OR|AND set2 ... AND NOT EXISTS(setN row with the same key))
+  T has no primary key:  set1 UNION|INTERSECT|EXCEPT set2 ...            (SQL set operators, whole rows)
+then exactly as ToListAsync(Filter): Order(Orders) -> Page(Page) -> Select(Selects); COUNT for TotalCount
+```
+
+- The sets combine left to right, `((set1 op2 set2) op3 set3)`, in Sort order, not list order. The database answers
+  one query: only the requested page is read, plus one COUNT query for `TotalCount`.
+- Union and Intersect combine the sets' own conditions with OR and AND. Except removes the rows of its set with
+  `NOT EXISTS`, matched on T's primary key as EF Core maps it (composite, value-converted and inherited keys
+  included).
+  - Rows are matched by key, so a tracking query, `AsNoTracking()` and `Selects` all return the same rows.
+  - A key the data does not keep unique can make Except remove too much, never return a row no set admitted.
+- A type with no primary key (a keyless entity type, or a query EF Core does not map to T) is combined with SQL
+  `UNION` / `INTERSECT` / `EXCEPT`, which compare whole rows:
+  - identical rows collapse into one;
+  - every mapped column must be comparable, even when unselected: not PostgreSQL `json`, SQL Server `xml` or spatial
+    types;
+  - the provider must support the operators the request uses (MySQL has `INTERSECT` and `EXCEPT` from 8.0.31).
+- `Orders` apply before the projection, as for `Filter`, so an order field need not be selected. Order is the
+  database's: text sorts by collation and NULLs fall where the provider puts them.
+- Under `ApplyPolicy`, `Caps.MaxConditionSets` (default 10) bounds how many sets one statement carries (section 12).
+- Validation: a null entry in `ConditionSets`, `Orders` or a condition list →
+  `ListOf[<list>]MustNotHasNullEntry`, before anything else (3.3.0); duplicate set Sort →
+  `ListOfConditionsSetsMustHasUniqueSortValue`; a set after the first with a
+  null `Intersection` → `ConditionsSetOfIndex[1-N]MustHasIntersection`; the first set's `Intersection` is ignored;
+  a set with a null `ConditionGroup` → `ArgumentNullException`. Every clause is validated before the database is
+  queried.
+- Empty or null `ConditionSets` runs `ToListAsync(new Filter { Selects, Orders, Page })`: there is nothing to combine.
+- No synchronous version, no `getQueryString`; needs an EF Core async provider. An overload takes a
+  `CancellationToken` (3.2.0) and passes it to the count and the read. Only `Except` on a type with a
+  primary key needs the provider to translate a correlated `EXISTS`; `Union` and `Intersect` there are plain `OR` and
+  `AND`.
+
+### In memory: the IEnumerable<T> overloads
+
+- `ToList(Filter)`, `ToListDynamic(Filter)` and `ToList(Summary)` on `IEnumerable<T>` call `AsQueryable()` and
+  run the same pipeline with LINQ to Objects. `ApplyPolicy` takes an `IEnumerable<T>` too, and a summary read
+  through it is floored like any other: groups smaller than `DwCaps.MinGroupSize`, 5 by default, are dropped. For any other method call `list.AsQueryable()` yourself; the async
+  methods do not work on such a source.
+- Differences from EF Core: text operators follow .NET string semantics; typed `Select` through a reference
+  navigation throws (EF.Property);
+  ordering by a reference navigation throws; `getQueryString` returns the "does not support generation of query
+  strings" text.
+
 ---
 
 ## 7. Grouping and aggregation — Group<T>, Summary<T>, ToList(Summary)
@@ -1345,8 +1345,8 @@ ConditionMustHasValidFieldName                                         a Conditi
                                                                        outside dry run, an unresolved path is a PolicyException
                                                                        instead (3.1.0, section 17)
 ListOf[<list>]MustNotHasNullEntry                                      a list of the request shape holds a null entry (3.3.0). <list> is
-                                                                       Conditions, SubConditionGroups, ConditionSets, Orders or
-                                                                       AggregateBy, spelled as the shape declares it. Before 3.3.0 a
+                                                                       Conditions, SubConditionGroups, ConditionSets, Orders,
+                                                                       AggregateBy, Joins or On, spelled as the shape declares it. Before 3.3.0 a
                                                                        null entry was a NullReferenceException from wherever it was
                                                                        first touched
 FieldPath[<path>]StartsWithReservedName                                a Condition / OrderBy / GroupBy / AggregateBy / Selects path, or a
@@ -1357,6 +1357,42 @@ FieldPath[<path>]StartsWithReservedName                                a Conditi
                                                                        validated. 3.1.0, section 5. Since 3.6.0 also any segment that is
                                                                        a word the parser reads as an operator (and, not, mod, equal,
                                                                        ...), in every clause but a typed Selects
+MustHasFields                                                          Select / SelectDynamic / Selects given an empty list
+SelectTypeMustHaveParameterlessConstructor                             Select<T> / Filter.Selects on a T with no parameterless
+                                                                       constructor — a positional record, most often. Also a
+                                                                       guarded query where a member carries [DwNoSelect],
+                                                                       because deny-select projects. Subject = T.Name.
+                                                                       3.1.0; before it, an English sentence
+JoinMustHasValidType                                                   Type is a number naming no JoinType
+JoinSourcesRequiredWhenJoinsAreSpecified                               non-empty Joins passed to overload without joinSources
+ListOfJoinsMustHasUniqueSortValue                                      duplicate Sort in Joins
+JoinMustHasValidAlias                                                  Alias empty, non-identifier, or a word the parser keeps
+                                                                       (any letter case): new iif np isnull is as cast true
+                                                                       false null and andalso or orelse not mod eq equal ne
+                                                                       neq notequal lt lessthan le lessthanequal gt
+                                                                       greaterthan ge greaterthanequal
+JoinAlias[<alias>]CollidesWithRootMember                               Alias matches a root property or [DwAlias]; not raised
+                                                                       under DwTier.Strict for a value the caller may use in
+                                                                       no clause
+JoinAlias[<alias>]MustBeUnique                                         duplicate JoinBy.Alias (case-insensitive)
+JoinMustHasValidTarget                                                 Target null or whitespace
+JoinTarget[<target>]NotFound                                           Target missing from joinSources (or ambiguous case match)
+JoinSource[<target>]ElementTypeMustBeReferenceType                     joinSources entry element type is a value type
+JoinSource[<target>]QueryProviderMismatch                              mixes EnumerableQuery and EF Core database IQueryable
+JoinMustHasAtLeastOneOnCondition                                       JoinBy.On null or empty
+JoinMustHasAtMost[8]OnConditions                                       more than eight On conditions
+JoinConditionFieldCannotCrossCollection                                On key path traverses a collection
+JoinConditionFieldMustBeComparableType                                 On key path ends on a non-scalar/complex type
+JoinKeyTypes[<l>:<lt>]And[<r>:<rt>]AreIncompatible                     LeftField and RightField types cannot be unified
+JoinSource[<target>]QueryFiltersMismatch                               IgnoreQueryFilters() on some joined queries and not others
+TypedSelectField[<field>]CannotReferenceJoinedAlias                    typed Filter<T>/ToList<T>/ToListAsync<T> selects joined alias
+JoinSource[<target>]MustBeOneQuery                                     two Join calls of one joined query hand over different
+                                                                       queries under one target name, ignoring case. 3.7.0
+JoinedQueryTakesNoClauseAfterPage                                      a joined query given Join, Where, Order, Page, Group or a
+                                                                       summary after Page, or a filter bringing a condition, an
+                                                                       order or a page. 3.7.0
+JoinedQueryTakesJoinsThroughJoin                                       a filter or summary ending a joined query carries Joins.
+                                                                       3.7.0
 ConditionWithOperator[<Operator>]MustHasOnlyOneValue                   an operator other than those below has 0 or 2+ values
 ConditionWithOperator[Between-NotBetween]MustHasOnlyTwoValues          Between / NotBetween without exactly 2 values
 ConditionWithOperator[In-IIn-NotIn-INotIn]MustHasOneOrMoreValues       an In-family operator with no values
@@ -1364,14 +1400,13 @@ ConditionWithOperator[IsNull-IsNotNull]MustHasNoValues                 IsNull / 
 InvalidFormat                                                          a Guid / Boolean / Date / DateTime value fails its check, or a
                                                                        Number value is not a literal the expression parser reads, or is
                                                                        one it cannot compare with the member (3.3.0, section 4)
+AmbiguousDateFormat                                                    a Date / DateTime value that leads with a day or a month
+                                                                       ("01/09/2026") and matches no declared format, or one two
+                                                                       accepted formats read differently (section 4, Date formats).
+                                                                       Subject = the field. 3.1.0
+ConditionValuesAreNullOrWhiteSpace                                     defined but never thrown
 AnyListOfConditionsMustHasUniqueSortValue                              two Conditions of one group (or Having group) share Sort
 AnyListOfSubConditionsGroupsMustHasUniqueSortValue                     two SubConditionGroups of one group share Sort
-ListOfConditionsSetsMustHasUniqueSortValue                             two ConditionSets share Sort
-ConditionsSetOfIndex[1-N]MustHasIntersection                           a ConditionSet after the first (by Sort) has Intersection null
-OrderField[<field>]CannotEndOnCollectionOfComplexElements              an order path ends on a collection of entities
-PageNumberMustBeGreaterThanZero                                        PageNumber <= 0
-PageSizeMustBeGreaterThanZero                                          PageSize <= 0
-MustHasFields                                                          Select / SelectDynamic / Selects given an empty list
 GroupByMustHasAtLeastOneField                                          GroupBy.Fields empty; also a Summary whose GroupBy is null
                                                                        (3.5.0; it was an ArgumentNullException)
 GroupByFieldsMustBeUnique                                              a group field repeated (case-insensitive), or two fields
@@ -1387,51 +1422,16 @@ AggregationFieldMustBeSimpleType                                       an aggreg
 AggregationFieldCannotBeCollectionType                                 an aggregate field ends on a collection of collections
 Aggregator[<Aggregator>]IsNotSupportedForFieldType[<TypeName>]         Sumation / Average on a non-numeric type, Minimum / Maximum on bool;
                                                                        <TypeName> is Type.Name, so a bool? member shows Nullable`1
-AggregationAliasesMustBeUnique                                         an Alias repeated (case-insensitive)
 AggregationAlias[<alias>]CannotBeUsedInGroupByFields                   an Alias equals a group field path, or the field without
                                                                        its dots (3.6.0), case-insensitive
+AggregationAliasesMustBeUnique                                         an Alias repeated (case-insensitive)
+OrderField[<field>]CannotEndOnCollectionOfComplexElements              an order path ends on a collection of entities
+PageNumberMustBeGreaterThanZero                                        PageNumber <= 0
+PageSizeMustBeGreaterThanZero                                          PageSize <= 0
 SummaryOrderField[<field>]MustExistInGroupByFieldsOrAggregateByAliases a Summary order field is neither a group field nor an Alias
 HavingField[<field>]MustExistInAggregateByAliases                      a Having field is not an Alias
-ConditionValuesAreNullOrWhiteSpace                                     defined but never thrown
-AmbiguousDateFormat                                                    a Date / DateTime value that leads with a day or a month
-                                                                       ("01/09/2026") and matches no declared format, or one two
-                                                                       accepted formats read differently (section 4, Date formats).
-                                                                       Subject = the field. 3.1.0
-SelectTypeMustHaveParameterlessConstructor                             Select<T> / Filter.Selects on a T with no parameterless
-                                                                       constructor — a positional record, most often. Also a
-                                                                       guarded query where a member carries [DwNoSelect],
-                                                                       because deny-select projects. Subject = T.Name.
-                                                                       3.1.0; before it, an English sentence
-ListOfJoinsMustHasUniqueSortValue                                      duplicate Sort in Joins
-JoinMustHasValidAlias                                                  Alias empty, non-identifier, or a word the parser keeps
-                                                                       (any letter case): new iif np isnull is as cast true
-                                                                       false null and andalso or orelse not mod eq equal ne
-                                                                       neq notequal lt lessthan le lessthanequal gt
-                                                                       greaterthan ge greaterthanequal
-JoinAlias[<alias>]MustBeUnique                                         duplicate JoinBy.Alias (case-insensitive)
-JoinAlias[<alias>]CollidesWithRootMember                               Alias matches a root property or [DwAlias]; not raised
-                                                                       under DwTier.Strict for a value the caller may use in
-                                                                       no clause
-JoinMustHasValidTarget                                                 Target null or whitespace
-JoinTarget[<target>]NotFound                                           Target missing from joinSources (or ambiguous case match)
-JoinSourcesRequiredWhenJoinsAreSpecified                               non-empty Joins passed to overload without joinSources
-JoinMustHasAtLeastOneOnCondition                                       JoinBy.On null or empty
-JoinConditionFieldCannotCrossCollection                                On key path traverses a collection
-JoinConditionFieldMustBeComparableType                                 On key path ends on a non-scalar/complex type
-JoinKeyTypes[<l>:<lt>]And[<r>:<rt>]AreIncompatible                     LeftField and RightField types cannot be unified
-TypedSelectField[<field>]CannotReferenceJoinedAlias                    typed Filter<T>/ToList<T>/ToListAsync<T> selects joined alias
-JoinSource[<target>]ElementTypeMustBeReferenceType                     joinSources entry element type is a value type
-JoinSource[<target>]QueryProviderMismatch                              mixes EnumerableQuery and EF Core database IQueryable
-JoinSource[<target>]QueryFiltersMismatch                               IgnoreQueryFilters() on some joined queries and not others
-JoinMustHasValidType                                                   Type is a number naming no JoinType
-JoinMustHasAtMost[8]OnConditions                                       more than eight On conditions
-JoinSource[<target>]MustBeOneQuery                                     two Join calls of one joined query hand over different
-                                                                       queries under one target name, ignoring case. 3.7.0
-JoinedQueryTakesNoClauseAfterPage                                      a joined query given Join, Where, Order, Page, Group or a
-                                                                       summary after Page, or a filter bringing a condition, an
-                                                                       order or a page. 3.7.0
-JoinedQueryTakesJoinsThroughJoin                                       a filter or summary ending a joined query carries Joins.
-                                                                       3.7.0
+ListOfConditionsSetsMustHasUniqueSortValue                             two ConditionSets share Sort
+ConditionsSetOfIndex[1-N]MustHasIntersection                           a ConditionSet after the first (by Sort) has Intersection null
 Unsupported combination of DataType '<DataType>' and Operator '<Operator>'.     a pair outside the section 4 table
 ```
 
@@ -1465,19 +1465,23 @@ EF Core / provider exceptions  unwrapped (for example SQLite NotSupportedExcepti
 ### Checks by shape, in order
 
 ```
+Selects          list not null (ArgumentNullException) → not empty → no null or blank entry → each resolves →
+                 constructor (Select<T>)
+Joins            before the other clauses: no null join or On entry → Type named → joinSources given →
+                 Sort unique → then each join in Sort order: Alias identifier → not a root member → unique → Target not blank → found → of a class → one provider →
+                 On has 1 to 8 pairs → each pair: both fields null/blank, left resolves and is a scalar, right the
+                 same, types unify → and last, for the whole list, IgnoreQueryFilters on all or none
 Condition        Field null/blank → Field resolves → value count → value format → DataType/Operator pair
 ConditionGroup   Sort unique among Conditions → Sort unique among SubConditionGroups → each Condition in Sort order →
                  each sub-group in Sort order (recursively)
-OrderBy          Field null/blank → Field resolves → not ending on a collection of entities
-PageBy           PageNumber >= 1 → PageSize >= 1
-Selects          list not null (ArgumentNullException) → not empty → no null or blank entry → each resolves →
-                 constructor (Select<T>)
 GroupBy          Fields not empty → each field: null/blank, resolves, unique, not complex → each AggregateBy:
                  Alias identifier → Field (unless Count) → simple type → aggregator valid for type → Alias not a group
                  field → Alias unique
+OrderBy          Field null/blank → Field resolves → not ending on a collection of entities
+PageBy           PageNumber >= 1 → PageSize >= 1
+Filter           ConditionGroup → Orders → Page → Selects, each only when not null
 Summary          GroupBy not null → GroupBy rules → Orders → Page → Having (count, format) → ConditionGroup → Having pairs
 Segment          set Sort unique → Intersection on later sets → each set's ConditionGroup → Orders → Page → Selects
-Filter           ConditionGroup → Orders → Page → Selects, each only when not null
 ```
 
 - **A null entry in a list is read before any of this (3.3.0).** Every method that takes a shape walks its lists for a
@@ -1489,7 +1493,8 @@ Filter           ConditionGroup → Orders → Page → Selects, each only when 
   before its condition group is validated, where an unguarded one reaches the condition group first. Refusals:
   `ListOf[Conditions]MustNotHasNullEntry`, `ListOf[SubConditionGroups]MustNotHasNullEntry`,
   `ListOf[ConditionSets]MustNotHasNullEntry`, `ListOf[Orders]MustNotHasNullEntry`,
-  `ListOf[AggregateBy]MustNotHasNullEntry`, and `ConditionMustHasValidFieldName` for a `Selects` entry that is null
+  `ListOf[AggregateBy]MustNotHasNullEntry`, `ListOf[Joins]MustNotHasNullEntry` and `ListOf[On]MustNotHasNullEntry`
+  (3.6.0), and `ConditionMustHasValidFieldName` for a `Selects` entry that is null
   or blank. A list that is itself null still means what it meant — most readers read it as empty.
 - **A Summary's `GroupBy` is read first of all (3.5.0).** The same walk starts by refusing a Summary whose `GroupBy`
   is null with `GroupByMustHasAtLeastOneField`, before its lists, in every method that takes a Summary, guarded or
@@ -1628,6 +1633,27 @@ SelectDynamic<Product>   { Id, Name, Category: { Name }, OrderItems: [ { Quantit
 ```
 
 A bare path list is the body of `Select` / `SelectDynamic`; inside a Filter or Segment the same list goes in `selects`.
+
+### Join — a source with no navigation
+
+```json
+{
+  "joins": [
+    { "sort": 1, "type": "Left", "target": "Categories", "alias": "cat",
+      "on": [{ "leftField": "CategoryId", "rightField": "Id" }] }
+  ],
+  "conditionGroup": {
+    "conditions": [{ "sort": 1, "field": "IsActive", "dataType": "Boolean", "operator": "Equal", "values": [true] }]
+  },
+  "selects": ["Name", "cat.Name"],
+  "orders": [{ "sort": 1, "field": "cat.Name" }],
+  "page": { "pageNumber": 1, "pageSize": 25 }
+}
+```
+
+`target` is a key of the host's `joinSources`, and every other clause names the joined fields by `alias`. Run it through
+an overload taking `joinSources`: `ToListAsyncDynamic(filter, joinSources)` returns `{ Name, cat: { Name } }`, with `cat`
+null where a `Left` join found no match. `joins` goes in a Filter or a Summary, never in a Segment (section 6).
 
 ### Where — one Condition per DataType
 
@@ -2362,6 +2388,26 @@ PolicyExtensions                                                          static
 ```
 PolicyQueryable<T> where T : class                                      sealed class; no public constructor
 
+Composable: sanitize one clause, apply the type's forced predicates, return a new handle
+  Select(List<string> fields)         -> PolicyQueryable<T>
+  Where(Condition condition)          -> PolicyQueryable<T>
+  Where(ConditionGroup group)         -> PolicyQueryable<T>
+  Order(OrderBy order)                -> PolicyQueryable<T>
+  Order(List<OrderBy> orders)         -> PolicyQueryable<T>
+  Page(PageBy page)                   -> PolicyQueryable<T>
+  Filter(Filter filter)               -> PolicyQueryable<T>
+
+Joined chain (3.7.0): records the joins; nothing is judged until the chain ends
+  Join(JoinBy join, IReadOnlyDictionary<string, IQueryable> joinSources)          -> PolicyJoinedQuery<T>
+  Join(List<JoinBy> joins, IReadOnlyDictionary<string, IQueryable> joinSources)   -> PolicyJoinedQuery<T>
+
+Composable, returning a query the caller materializes; each throws TransformRequiresMaterialization (16)
+on a type whose values are transformed on the way out for this caller
+  SelectDynamic(List<string> fields)  -> IQueryable
+  Group(GroupBy groupBy)              -> IQueryable
+  FilterDynamic(Filter filter)        -> IQueryable
+  Summary(Summary summary)            -> IQueryable
+
 Terminal: sanitize, run, transform, set result.Policy (null under Strict unless IncludeTraceInResult)
   ToList(Filter filter, bool getQueryString = false)              -> FilterResult<T>
   ToListAsync(Filter filter, bool getQueryString = false)         -> Task<FilterResult<T>>
@@ -2379,26 +2425,6 @@ Terminal, cancellable (3.2.0): the same, with the token passed to the count and 
   ToListAsync(Summary summary, CancellationToken cancellationToken)                           -> Task<SummaryResult>
   ToListAsync(Summary summary, bool getQueryString, CancellationToken cancellationToken)      -> Task<SummaryResult>
   ToListAsync(Segment segment, CancellationToken cancellationToken)                           -> Task<SegmentResult<T>>
-
-Composable: sanitize one clause, apply the type's forced predicates, return a new handle
-  Select(List<string> fields)         -> PolicyQueryable<T>
-  Where(Condition condition)          -> PolicyQueryable<T>
-  Where(ConditionGroup group)         -> PolicyQueryable<T>
-  Order(OrderBy order)                -> PolicyQueryable<T>
-  Order(List<OrderBy> orders)         -> PolicyQueryable<T>
-  Page(PageBy page)                   -> PolicyQueryable<T>
-  Filter(Filter filter)               -> PolicyQueryable<T>
-
-Composable, returning a query the caller materializes; each throws TransformRequiresMaterialization (16)
-on a type whose values are transformed on the way out for this caller
-  SelectDynamic(List<string> fields)  -> IQueryable
-  Group(GroupBy groupBy)              -> IQueryable
-  FilterDynamic(Filter filter)        -> IQueryable
-  Summary(Summary summary)            -> IQueryable
-
-Joined chain (3.7.0): records the joins; nothing is judged until the chain ends
-  Join(JoinBy join, IReadOnlyDictionary<string, IQueryable> joinSources)          -> PolicyJoinedQuery<T>
-  Join(List<JoinBy> joins, IReadOnlyDictionary<string, IQueryable> joinSources)   -> PolicyJoinedQuery<T>
 
 Other
   AsUnguardedQueryable()              -> IQueryable<T>
@@ -7034,11 +7060,45 @@ MemoryCalculationInput
 
 ```csharp
 using DynamicWhere.ex.Source;            // extension methods
-using DynamicWhere.ex.Classes.Core;      // Condition ConditionGroup ConditionSet OrderBy PageBy GroupBy AggregateBy
+using DynamicWhere.ex.Classes.Core;      // JoinBy JoinCondition Condition ConditionGroup GroupBy AggregateBy OrderBy PageBy ConditionSet
 using DynamicWhere.ex.Classes.Complex;   // Filter Summary Segment
 using DynamicWhere.ex.Classes.Result;    // FilterResult<T> SummaryResult SegmentResult<T>
-using DynamicWhere.ex.Enums;             // DataType Operator Connector Direction Intersection Aggregator
+using DynamicWhere.ex.Enums;             // JoinType DataType Operator Connector Aggregator Direction Intersection
 using DynamicWhere.ex.Exceptions;        // LogicException PolicyException
+```
+
+### Join, as a chain (3.7.0)
+
+```csharp
+// Build the sources once and pass the same dictionary to every Join of the chain.
+var joinSources = new Dictionary<string, IQueryable> { ["Categories"] = db.Categories.AsNoTracking() };
+
+var category = new JoinBy
+{
+    Sort = 1, Type = JoinType.Left, Target = "Categories", Alias = "cat",
+    On = { new JoinCondition { LeftField = "CategoryId", RightField = "Id" } },
+};
+
+JoinedQuery<Product> joined = db.Products.AsNoTracking()
+    .Join(category, joinSources)
+    .Where(new Condition { Sort = 1, Field = "cat.Name", DataType = DataType.Text,
+                           Operator = Operator.IContains, Values = { "phone" } })
+    .Order(new OrderBy { Sort = 1, Field = "Name" });
+
+FilterResult<dynamic> rows = await joined.ToListAsyncDynamic(new Filter          // { Id, Name, cat: { Name } }
+{
+    Selects = new List<string> { "Id", "Name", "cat.Name" },
+    Page = new PageBy { PageNumber = 1, PageSize = 25 },
+});
+
+SummaryResult perCategory = await joined.ToListAsync(new Summary                 // { catName, Products }
+{
+    GroupBy = new GroupBy
+    {
+        Fields = { "cat.Name" },
+        AggregateBy = { new AggregateBy { Alias = "Products", Aggregator = Aggregator.Count } },
+    },
+});
 ```
 
 ### Filter

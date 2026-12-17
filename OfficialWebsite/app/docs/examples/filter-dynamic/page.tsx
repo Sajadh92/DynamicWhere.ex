@@ -14,13 +14,13 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <DocPage pathname="/docs/examples/filter-dynamic">
-      <h1>Example 12: FilterDynamic — Full Dynamic Filter</h1>
+      <h1>FilterDynamic — Full Dynamic Filter</h1>
       <p>
         Uses the same <Link href="/docs/classes/filter">
           <code>Filter</code>
         </Link>{" "}
         JSON shape as{" "}
-        <Link href="/docs/examples/filter">example 7</Link>. The difference is
+        <Link href="/docs/examples/filter">the typed Filter example</Link>. The difference is
         the return type: <code>IQueryable</code> /{" "}
         <code>FilterResult&lt;dynamic&gt;</code> instead of{" "}
         <code>IQueryable&lt;T&gt;</code> / <code>FilterResult&lt;T&gt;</code>.

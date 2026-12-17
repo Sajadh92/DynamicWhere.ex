@@ -242,6 +242,9 @@ export default function Page() {
           </Link>
           .
         </li>
+        <li>
+          <Link href="/docs/validation/select">Select validation</Link>.
+        </li>
       </ul>
     </DocPage>
   );

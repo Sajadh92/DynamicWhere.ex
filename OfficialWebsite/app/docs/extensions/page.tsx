@@ -6,7 +6,7 @@ import Callout from "@/components/Callout";
 export const metadata: Metadata = {
   title: "Extension Methods — IQueryable & IEnumerable LINQ extensions",
   description:
-    "Every IQueryable<T> and IEnumerable<T> extension method DynamicWhere.ex adds — Select, SelectDynamic, Where, Group, Order, Page, Filter, Summary, Join, ToList, ToListAsync, and the dynamic variants. Build LINQ pipelines on EF Core from JSON.",
+    "Every IQueryable<T> and IEnumerable<T> extension method DynamicWhere.ex adds — Select, SelectDynamic, Join, Where, Group, Order, Page, Filter, Summary, ToList, ToListAsync, and the dynamic variants. Build LINQ pipelines on EF Core from JSON.",
   keywords: [
     "DynamicWhere.ex extension methods",
     "IQueryable extension EF Core",
@@ -25,10 +25,8 @@ export default function Page() {
         Every extension method lives in{" "}
         <code>DynamicWhere.ex.Source.Extension</code> and operates on{" "}
         <code>IQueryable&lt;T&gt;</code> — with <code>IEnumerable&lt;T&gt;</code>{" "}
-        overloads for in-memory variants. The methods fall into four intents:
-        projection, filtering, composition, and materialization. A fifth,{" "}
-        <Link href="#joining"><code>Join</code></Link>, starts a chain over
-        joined rows.
+        overloads for in-memory variants. The methods fall into five intents:
+        projection, joining, filtering, composition, and materialization.
       </p>
 
       <h2 id="projection">Projection</h2>
@@ -61,6 +59,42 @@ export default function Page() {
             <td><code>IQueryable</code></td>
             <td>No</td>
             <td><Link href="/docs/extensions/select-dynamic">Docs</Link></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="joining">Joining</h2>
+      <p>
+        New in 3.7.0. <code>Join</code> joins sources that share no navigation
+        and returns a <code>JoinedQuery&lt;T&gt;</code>, on which{" "}
+        <code>Where</code>, <code>Order</code> and <code>Page</code> can name
+        the joined aliases. It is not an <code>IQueryable</code>: the chain
+        ends with <code>SelectRoot</code>, a projection, a filter, a summary or
+        a list, and runs as the <code>Filter</code> or <code>Summary</code>{" "}
+        carrying the same joins. Under{" "}
+        <Link href="/docs/policies"><code>ApplyPolicy</code></Link> the handle&apos;s{" "}
+        <code>Join</code> returns a <code>PolicyJoinedQuery&lt;T&gt;</code>.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Method</th>
+            <th>Signature</th>
+            <th>Returns</th>
+            <th>Async</th>
+            <th>Link</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>Join</code></td>
+            <td>
+              <code>.Join&lt;T&gt;(JoinBy, joinSources)</code> /{" "}
+              <code>.Join&lt;T&gt;(List&lt;JoinBy&gt;, joinSources)</code>
+            </td>
+            <td><code>JoinedQuery&lt;T&gt;</code></td>
+            <td>No</td>
+            <td><Link href="/docs/extensions/join">Docs</Link></td>
           </tr>
         </tbody>
       </table>
@@ -303,42 +337,6 @@ export default function Page() {
         <code>Except</code>) combine every <code>ConditionSet</code> into one
         query, which the database orders and pages.
       </Callout>
-
-      <h2 id="joining">Joining</h2>
-      <p>
-        New in 3.7.0. <code>Join</code> joins sources that share no navigation
-        and returns a <code>JoinedQuery&lt;T&gt;</code>, on which{" "}
-        <code>Where</code>, <code>Order</code> and <code>Page</code> can name
-        the joined aliases. It is not an <code>IQueryable</code>: the chain
-        ends with <code>SelectRoot</code>, a projection, a filter, a summary or
-        a list, and runs as the <code>Filter</code> or <code>Summary</code>{" "}
-        carrying the same joins. Under{" "}
-        <Link href="/docs/policies"><code>ApplyPolicy</code></Link> the handle&apos;s{" "}
-        <code>Join</code> returns a <code>PolicyJoinedQuery&lt;T&gt;</code>.
-      </p>
-      <table>
-        <thead>
-          <tr>
-            <th>Method</th>
-            <th>Signature</th>
-            <th>Returns</th>
-            <th>Async</th>
-            <th>Link</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><code>Join</code></td>
-            <td>
-              <code>.Join&lt;T&gt;(JoinBy, joinSources)</code> /{" "}
-              <code>.Join&lt;T&gt;(List&lt;JoinBy&gt;, joinSources)</code>
-            </td>
-            <td><code>JoinedQuery&lt;T&gt;</code></td>
-            <td>No</td>
-            <td><Link href="/docs/extensions/join">Docs</Link></td>
-          </tr>
-        </tbody>
-      </table>
 
       <h2 id="in-memory">In-memory &amp; dynamic join overloads</h2>
       <p>

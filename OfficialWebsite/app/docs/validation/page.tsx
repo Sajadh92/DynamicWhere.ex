@@ -57,6 +57,23 @@ export default function Page() {
         </thead>
         <tbody>
           <tr>
+            <td><code>Selects</code></td>
+            <td>
+              <Link href="/docs/validation/select">Select rules</Link>
+            </td>
+            <td>At least one field, existing paths, and a type the typed projection can build.</td>
+          </tr>
+          <tr>
+            <td><code>JoinBy</code> / <code>JoinCondition</code></td>
+            <td>
+              <Link href="/docs/validation/join">Join rules</Link>
+            </td>
+            <td>
+              Unique sort, allowlisted target, valid non-colliding C# alias, scalar compatible{" "}
+              <code>On</code> keys, same query provider, and root-only typed <code>Selects</code>.
+            </td>
+          </tr>
+          <tr>
             <td><code>Condition</code></td>
             <td>
               <Link href="/docs/validation/condition">Condition rules</Link>
@@ -80,18 +97,11 @@ export default function Page() {
             <td>Group field shape, aggregation aliases, aggregator/type compatibility.</td>
           </tr>
           <tr>
-            <td><code>Segment</code></td>
+            <td><code>OrderBy</code></td>
             <td>
-              <Link href="/docs/validation/segment">Segment rules</Link>
+              <Link href="/docs/validation/order">Order rules</Link>
             </td>
-            <td>Set-operation ordering and required intersection.</td>
-          </tr>
-          <tr>
-            <td><code>Summary</code></td>
-            <td>
-              <Link href="/docs/validation/summary">Summary rules</Link>
-            </td>
-            <td>Required GroupBy, valid order / having field references.</td>
+            <td>Field existence, and a path that ends on one comparable value.</td>
           </tr>
           <tr>
             <td><code>PageBy</code></td>
@@ -101,17 +111,37 @@ export default function Page() {
             <td>Positive page number and page size.</td>
           </tr>
           <tr>
-            <td><code>JoinBy</code> / <code>JoinCondition</code></td>
+            <td><code>Summary</code></td>
             <td>
-              <Link href="/docs/classes/join-by">Join rules</Link>
+              <Link href="/docs/validation/summary">Summary rules</Link>
             </td>
+            <td>Required GroupBy, valid order / having field references.</td>
+          </tr>
+          <tr>
+            <td><code>Segment</code></td>
             <td>
-              Unique sort, allowlisted target, valid non-colliding C# alias, scalar compatible{" "}
-              <code>On</code> keys, same query provider, and root-only typed <code>Selects</code>.
+              <Link href="/docs/validation/segment">Segment rules</Link>
             </td>
+            <td>Set-operation ordering and required intersection.</td>
           </tr>
         </tbody>
       </table>
+
+      <p>
+        A <Link href="/docs/classes/filter"><code>Filter</code></Link> has no rules
+        of its own: each of its clauses is held to the page of its shape.
+      </p>
+
+      <h2 id="null-entries">Null entries</h2>
+      <p>
+        A list in the request must not hold a <code>null</code>. Since 3.3.0{" "}
+        <code>&quot;conditions&quot;: [null]</code> is refused with{" "}
+        <code>{`ListOf[Conditions]MustNotHasNullEntry`}</code>, and the same goes
+        for <code>SubConditionGroups</code>, <code>ConditionSets</code>,{" "}
+        <code>Orders</code>, <code>AggregateBy</code>, <code>Joins</code> and{" "}
+        <code>On</code>. A null or blank name in <code>Selects</code> or{" "}
+        <code>GroupBy.Fields</code> is refused with <code>InvalidField</code>.
+      </p>
 
       <h2 id="related">Related</h2>
       <ul>

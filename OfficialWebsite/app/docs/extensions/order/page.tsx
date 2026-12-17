@@ -186,6 +186,9 @@ var ordered = dbContext.Orders.Order(new OrderBy
         <li>
           <Link href="/docs/examples/order">JSON Cookbook: Order</Link>.
         </li>
+        <li>
+          <Link href="/docs/validation/order">Order validation</Link>.
+        </li>
       </ul>
     </DocPage>
   );

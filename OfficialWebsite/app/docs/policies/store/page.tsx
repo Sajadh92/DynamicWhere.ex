@@ -183,6 +183,15 @@ var scope = new PolicyRule(
         on a background timer and never on the query path. A query that starts on
         version 41 finishes on version 41 — the swap is atomic.
       </p>
+      <p>
+        A refresh that succeeds renews the snapshot&apos;s age, and so does a poll
+        that finds the version unchanged, so a healthy store nobody writes to
+        never reaches <code>MaxSnapshotAge</code>. A provider created with{" "}
+        <code>autoRefresh: false</code> does neither. Such a host calls{" "}
+        <code>RefreshAsync</code> itself, more often than{" "}
+        <code>MaxSnapshotAge</code>, or every guarded query is refused with{" "}
+        <code>StoreUnavailable</code>.
+      </p>
       <Code lang="csharp">{`foreach (var provider in DwPolicy.StoreProviders)
 {
     Console.WriteLine(provider.Version);      // snapshot version

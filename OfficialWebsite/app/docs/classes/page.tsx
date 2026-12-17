@@ -43,6 +43,17 @@ export default function Page() {
         <tbody>
           <tr>
             <td>
+              <Link href="/docs/classes/join-by">
+                <code>JoinBy</code> / <code>JoinCondition</code>
+              </Link>
+            </td>
+            <td>
+              Dynamic <code>Inner</code> or <code>Left</code> relational join step and equality key
+              pairs across separate <code>IQueryable</code> sources.
+            </td>
+          </tr>
+          <tr>
+            <td>
               <Link href="/docs/classes/condition">
                 <code>Condition</code>
               </Link>
@@ -56,22 +67,6 @@ export default function Page() {
               </Link>
             </td>
             <td>An <code>And</code> / <code>Or</code> grouping of conditions and nested groups.</td>
-          </tr>
-          <tr>
-            <td>
-              <Link href="/docs/classes/condition-set">
-                <code>ConditionSet</code>
-              </Link>
-            </td>
-            <td>One member of a <code>Segment</code> joined by set operations.</td>
-          </tr>
-          <tr>
-            <td>
-              <Link href="/docs/classes/order-by">
-                <code>OrderBy</code>
-              </Link>
-            </td>
-            <td>A single sort criterion (field + direction).</td>
           </tr>
           <tr>
             <td>
@@ -91,6 +86,14 @@ export default function Page() {
           </tr>
           <tr>
             <td>
+              <Link href="/docs/classes/order-by">
+                <code>OrderBy</code>
+              </Link>
+            </td>
+            <td>A single sort criterion (field + direction).</td>
+          </tr>
+          <tr>
+            <td>
               <Link href="/docs/classes/page-by">
                 <code>PageBy</code>
               </Link>
@@ -99,14 +102,11 @@ export default function Page() {
           </tr>
           <tr>
             <td>
-              <Link href="/docs/classes/join-by">
-                <code>JoinBy</code> / <code>JoinCondition</code>
+              <Link href="/docs/classes/condition-set">
+                <code>ConditionSet</code>
               </Link>
             </td>
-            <td>
-              Dynamic <code>Inner</code> or <code>Left</code> relational join step and equality key
-              pairs across separate <code>IQueryable</code> sources.
-            </td>
+            <td>One member of a <code>Segment</code> joined by set operations.</td>
           </tr>
         </tbody>
       </table>
@@ -131,19 +131,19 @@ export default function Page() {
           </tr>
           <tr>
             <td>
-              <Link href="/docs/classes/segment">
-                <code>Segment</code>
-              </Link>
-            </td>
-            <td>Multiple condition sets combined with <code>Union</code> / <code>Intersect</code> / <code>Except</code>.</td>
-          </tr>
-          <tr>
-            <td>
               <Link href="/docs/classes/summary">
                 <code>Summary</code>
               </Link>
             </td>
             <td>Optional joins → where → group → having → order → page for aggregate reporting.</td>
+          </tr>
+          <tr>
+            <td>
+              <Link href="/docs/classes/segment">
+                <code>Segment</code>
+              </Link>
+            </td>
+            <td>Multiple condition sets combined with <code>Union</code> / <code>Intersect</code> / <code>Except</code>.</td>
           </tr>
         </tbody>
       </table>
@@ -170,22 +170,22 @@ export default function Page() {
           </tr>
           <tr>
             <td>
-              <Link href="/docs/classes/segment-result">
-                <code>SegmentResult&lt;T&gt;</code>
-              </Link>
-            </td>
-            <td>
-              <code>ToListAsync&lt;T&gt;(Segment)</code>.
-            </td>
-          </tr>
-          <tr>
-            <td>
               <Link href="/docs/classes/summary-result">
                 <code>SummaryResult</code>
               </Link>
             </td>
             <td>
               <code>ToList&lt;T&gt;(Summary)</code> / <code>ToListAsync&lt;T&gt;(Summary)</code>.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <Link href="/docs/classes/segment-result">
+                <code>SegmentResult&lt;T&gt;</code>
+              </Link>
+            </td>
+            <td>
+              <code>ToListAsync&lt;T&gt;(Segment)</code>.
             </td>
           </tr>
         </tbody>

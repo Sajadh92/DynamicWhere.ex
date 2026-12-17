@@ -36,6 +36,18 @@ export default function Page() {
           </tr>
           <tr>
             <td>
+              Every field must be non-empty and exist on <code>T</code>. So must
+              every <code>AggregateBy.Field</code>, which only{" "}
+              <code>Count</code> may leave out
+            </td>
+            <td><code>InvalidField</code></td>
+          </tr>
+          <tr>
+            <td><code>AggregateBy</code> must not hold a null entry (3.3.0)</td>
+            <td><code>NullEntry(AggregateBy)</code></td>
+          </tr>
+          <tr>
+            <td>
               Fields must be unique (case-insensitive), and so must the columns they
               become without their dots: <code>CategoryName</code> and{" "}
               <code>Category.Name</code> are one (3.6.0)

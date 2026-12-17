@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <DocPage pathname="/docs/examples/group">
-      <h1>Example 6: Group — GroupBy with Aggregations</h1>
+      <h1>Group — GroupBy with Aggregations</h1>
       <p>
         A <Link href="/docs/classes/group-by"><code>GroupBy</code></Link>{" "}
         carrying one or more <Link href="/docs/classes/aggregate-by">

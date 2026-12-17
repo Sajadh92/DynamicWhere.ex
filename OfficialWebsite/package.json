@@ -3,9 +3,12 @@
   "version": "3.7.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/skill-assets.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/skill-assets.mjs",
     "build": "next build",
     "start": "next start",
+    "preexport": "node scripts/skill-assets.mjs",
     "export": "next build",
     "lint": "next lint"
   },

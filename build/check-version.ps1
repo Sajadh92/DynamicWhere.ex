@@ -107,6 +107,17 @@ $targets = [ordered]@{
     'OfficialWebsite/app/docs/ai/page.tsx' = @(
         "written against version ($semver)"
     )
+    # The Claude Code plugin that carries the agent skill. Its version is what `claude plugin update`
+    # compares, so a plugin left at the version before would never offer the new reference.
+    'plugins/dynamicwhere/.claude-plugin/plugin.json' = @(
+        '"version": "([^"]+)"'
+    )
+    # The skill is generated from llms.txt, which is guarded above, but a skill not regenerated after a
+    # bump still says the old version. build/skill/generate.mjs --check catches the rest of the drift.
+    'plugins/dynamicwhere/skills/dynamicwhere/SKILL.md' = @(
+        "Written against DynamicWhere\.ex ($semver)\.",
+        "DynamicWhere\.ex --version ($semver)"
+    )
 }
 
 $problems = @()

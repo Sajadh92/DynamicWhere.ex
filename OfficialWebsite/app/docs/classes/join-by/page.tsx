@@ -23,6 +23,13 @@ export default function Page() {
         <code>IReadOnlyDictionary&lt;string, IQueryable&gt;</code> sources passed by the host — no
         EF Core navigation properties required.
       </p>
+      <p>
+        Since 3.7.0 a host can also pass a <code>JoinBy</code> to{" "}
+        <Link href="/docs/extensions/join"><code>query.Join(join, joinSources)</code></Link>{" "}
+        and write <code>Where</code>, <code>Order</code> and <code>Page</code>{" "}
+        over the joined rows as a chain. It runs as the same request with the
+        join inside it.
+      </p>
 
       <h2 id="join-by-properties">JoinBy properties</h2>
       <table>
@@ -290,6 +297,9 @@ export default function Page() {
         </li>
         <li>
           <Link href="/docs/examples/joins">Dynamic Joins cookbook →</Link>
+        </li>
+        <li>
+          <Link href="/docs/extensions/join"><code>.Join&lt;T&gt;</code> →</Link>
         </li>
       </ul>
     </DocPage>

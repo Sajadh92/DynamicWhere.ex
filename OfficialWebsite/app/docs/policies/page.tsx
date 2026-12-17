@@ -108,6 +108,20 @@ public class Employee
         transforms the rows.
       </p>
       <p>
+        Since 3.7.0 the handle also has{" "}
+        <Link href="/docs/extensions/join"><code>Join</code></Link>, which
+        returns a <code>PolicyJoinedQuery&lt;T&gt;</code>. Call{" "}
+        <code>ApplyPolicy</code> first, then <code>Join</code>. The chain
+        records its clauses, and the method that ends it sends the whole
+        request through the handle&apos;s joined methods, so the policy judges
+        it once, as it judges the same filter carrying the joins.
+      </p>
+      <Code lang="csharp">{`PolicyJoinedQuery<Payment> guarded = db.Payments
+    .ApplyPolicy(caller)
+    .Join(upload, joinSources);
+
+FilterResult<dynamic> rows = await guarded.ToListAsyncDynamic(filter, cancellationToken);`}</Code>
+      <p>
         Since 3.2.0 every asynchronous terminal on the handle also has
         overloads that take a <code>CancellationToken</code>, as the{" "}
         <Link href="/docs/extensions#materialization">core&apos;s do</Link>. The

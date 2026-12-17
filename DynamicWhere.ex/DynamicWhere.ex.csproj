@@ -48,14 +48,24 @@
       <Company>Sajjad H. Al-Khafaji</Company>
       <Copyright>Free Forever — Copyright © Sajjad H. Al-Khafaji</Copyright>
       <PackageLicenseExpression>MIT</PackageLicenseExpression>
-      <Version>3.6.0</Version>
+      <Version>3.7.0</Version>
       <PackageProjectUrl>https://doc.dynamicwhere.com</PackageProjectUrl>
       <RepositoryType>git</RepositoryType>
       <RepositoryBranch>master</RepositoryBranch>
       <RepositoryUrl>https://github.com/Sajadh92/DynamicWhere.ex</RepositoryUrl>
       <PackageIcon>icon.png</PackageIcon>
       <PackageReadmeFile>README.md</PackageReadmeFile>
-      <PackageReleaseNotes>v3.6.0 — Filter and Summary can join sources that share no navigation, under the policy of every source they join.
+      <PackageReleaseNotes>v3.7.0 — Join is an extension method of its own: query.Join(join, joinSources) and query.Join(joins, joinSources) return a JoinedQuery&lt;T&gt;, on which Where, Order and Page can name the root and the joined aliases, as Where, Order and Page on IQueryable&lt;T&gt; cannot once a row is no longer a T.
+
+New: JoinedQuery&lt;T&gt; records Join, Where, Order and Page, and ends with SelectRoot, Select, SelectDynamic, Group, Filter, FilterDynamic, Summary, ToList, ToListAsync, ToListDynamic or ToListAsyncDynamic. The chain runs as the Filter or Summary carrying the same Joins, with the same SQL. SelectRoot() returns an IQueryable&lt;T&gt; of the root rows, the way back to plain LINQ and EF Core. Several Where are combined by AND, a later Order replaces an earlier one, Page is the last clause, and one joined query can end more than once. Without a policy a bad clause is refused by the call that writes it.
+
+New: under ApplyPolicy, PolicyQueryable&lt;T&gt;.Join returns a PolicyJoinedQuery&lt;T&gt; with the same methods, judged as one request when the chain ends: the caps count the whole chain, and LastTrace reads the decisions. Group takes no default page.
+
+New: three LogicException codes: JoinedQueryTakesNoClauseAfterPage, JoinedQueryTakesJoinsThroughJoin, and JoinSource[...]MustBeOneQuery for two Join calls handing over different queries under one target name.
+
+No existing method changes.
+
+v3.6.0 — Filter and Summary can join sources that share no navigation, under the policy of every source they join.
 
 New: Joins on Filter and Summary, a list of JoinBy (Sort, Type, Target, Alias, On), with new overloads of every Filter and Summary method that take IReadOnlyDictionary&lt;string, IQueryable&gt; joinSources, the sources a caller may join. Inner and Left joins, multi-hop joins, self-joins, composite keys of up to eight columns, nullable and widened keys, projected sources and rows in memory. Joined fields are read as alias.Field in Selects, conditions, orders, grouping and aggregates; a typed result selects root fields only. A row with no Selects carries the root's own columns and the navigations the query includes, never one the join alone would load. A join matching several rows repeats the root, so TotalCount counts joined rows and a sum over a root field adds it once per match. Segment takes no joins.
 

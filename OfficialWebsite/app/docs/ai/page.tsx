@@ -85,7 +85,7 @@ DynamicWhere.ex code. It is the complete API surface.`}</Code>
           <code>m</code> spelling of <code>Sumation</code>.
         </li>
         <li>
-          <strong>All forty-six extension methods (the <code>joinSources</code> overloads included)</strong> with their real
+          <strong>All forty-eight extension methods (the <code>joinSources</code> overloads and <code>Join</code> included)</strong> with their real
           signatures, what each one validates, and which have no synchronous or
           in-memory form. Plus the generated predicate for every operator, value
           coercion per <code>DataType</code>, and how field paths resolve.
@@ -97,7 +97,7 @@ DynamicWhere.ex code. It is the complete API surface.`}</Code>
         </li>
         <li>
           <strong>Validation and errors.</strong> Every rule in the order it is
-          checked, all forty-eight error strings with what raises them, and the
+          checked, all fifty-one error strings with what raises them, and the
           other exception types a caller can receive.
         </li>
         <li>
@@ -113,8 +113,8 @@ DynamicWhere.ex code. It is the complete API surface.`}</Code>
           actually does.
         </li>
         <li>
-          <strong>Sixty-three traps</strong> that produce silently wrong code:
-          nineteen for the query engine, forty-four for policies. A mask without{" "}
+          <strong>Sixty-four traps</strong> that produce silently wrong code:
+          twenty for the query engine, forty-four for policies. A mask without{" "}
           <code>[DwNoOrder]</code> leaking through sorting is the one an agent
           reproduces most often, because the attribute reads as sufficient on its
           own.
@@ -137,7 +137,7 @@ DynamicWhere.ex code. It is the complete API surface.`}</Code>
       <CopyBlock text={text} lines={lines} />
 
       <Callout tone="warn" title="It says what the library does, not what it should do">
-        The reference is written against version 3.6.0 from the source, by
+        The reference is written against version 3.7.0 from the source, by
         hand, and checked by running the library, so it states behaviour — including the
         parts that are deliberately blunt, such as neither hashing nor
         tokenization hiding equality. Where a page in these docs disagrees with it,

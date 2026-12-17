@@ -1603,4 +1603,118 @@ public static class Extension
         CancellationToken cancellationToken)
         where T : class =>
         JoinQueryEngine.ToListSummaryAsync(query, summary, joinSources, getQueryString, cancellationToken);
+
+    /// <summary>
+    /// Joins one source to <paramref name="query"/> and starts a chain of clauses over the joined rows.
+    /// </summary>
+    /// <typeparam name="T">The root entity type.</typeparam>
+    /// <param name="query">The root query.</param>
+    /// <param name="join">The join. Never modified.</param>
+    /// <param name="joinSources">
+    /// The sources the join may name, keyed by target name. Only the join's own target is read, and the query found
+    /// for it is kept for the rest of the chain.
+    /// </param>
+    /// <returns>
+    /// A <see cref="JoinedQuery{T}"/>, on which <c>Where</c>, <c>Order</c> and <c>Page</c> may name the root and the
+    /// alias, and which ends with a projection, a filter, a summary or a list.
+    /// </returns>
+    /// <remarks>
+    /// Written as a chain, the request a <see cref="Classes.Complex.Filter"/> carrying the same joins makes:
+    /// <c>query.Join(join, sources).Where(group).SelectDynamic(fields)</c> runs as
+    /// <c>query.FilterDynamic(new Filter { Joins = ..., ConditionGroup = group, Selects = fields }, sources)</c>, with
+    /// the same SQL. A joined row is no <typeparamref name="T"/>, so what comes back is not an
+    /// <see cref="IQueryable{T}"/>; <c>SelectRoot()</c> returns to one.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="query"/>, <paramref name="join"/> or <paramref name="joinSources"/> is null.
+    /// </exception>
+    /// <exception cref="LogicException">
+    /// Thrown when the join is invalid or names a target <paramref name="joinSources"/> does not hold.
+    /// </exception>
+    /// <exception cref="PolicyException">
+    /// Thrown when <typeparamref name="T"/> or the joined type requires a policy context and none is in force.
+    /// </exception>
+    public static JoinedQuery<T> Join<T>(
+        this IQueryable<T> query,
+        JoinBy join,
+        IReadOnlyDictionary<string, IQueryable> joinSources)
+        where T : class
+    {
+        // Refuse a type that requires a policy context when the call is not inside one.
+        PolicyScope.Require<T>();
+
+        if (query == null)
+        {
+            throw new ArgumentNullException(nameof(query));
+        }
+
+        if (join == null)
+        {
+            throw new ArgumentNullException(nameof(join));
+        }
+
+        if (joinSources == null)
+        {
+            throw new ArgumentNullException(nameof(joinSources));
+        }
+
+        return JoinedQuery<T>.Start(query, new List<JoinBy> { join }, joinSources);
+    }
+
+    /// <summary>
+    /// Joins several sources to <paramref name="query"/> and starts a chain of clauses over the joined rows.
+    /// </summary>
+    /// <typeparam name="T">The root entity type.</typeparam>
+    /// <param name="query">The root query.</param>
+    /// <param name="joins">
+    /// The joins, in the order of their <see cref="JoinBy.Sort"/> values; a later one may name an earlier one's alias.
+    /// An empty list joins nothing, and the chain runs as a plain query. Never modified.
+    /// </param>
+    /// <param name="joinSources">
+    /// The sources the joins may name, keyed by target name. Only the joins' own targets are read, and the queries
+    /// found for them are kept for the rest of the chain.
+    /// </param>
+    /// <returns>
+    /// A <see cref="JoinedQuery{T}"/>, on which <c>Where</c>, <c>Order</c> and <c>Page</c> may name the root and the
+    /// aliases, and which ends with a projection, a filter, a summary or a list.
+    /// </returns>
+    /// <remarks>
+    /// Written as a chain, the request a <see cref="Classes.Complex.Filter"/> carrying the same joins makes, with the
+    /// same SQL. See <see cref="Join{T}(IQueryable{T}, JoinBy, IReadOnlyDictionary{string, IQueryable})"/>.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="query"/>, <paramref name="joins"/> or <paramref name="joinSources"/> is null.
+    /// </exception>
+    /// <exception cref="LogicException">
+    /// Thrown when a join is invalid or names a target <paramref name="joinSources"/> does not hold.
+    /// </exception>
+    /// <exception cref="PolicyException">
+    /// Thrown when <typeparamref name="T"/> or a joined type requires a policy context and none is in force.
+    /// </exception>
+    public static JoinedQuery<T> Join<T>(
+        this IQueryable<T> query,
+        List<JoinBy> joins,
+        IReadOnlyDictionary<string, IQueryable> joinSources)
+        where T : class
+    {
+        // Refuse a type that requires a policy context when the call is not inside one.
+        PolicyScope.Require<T>();
+
+        if (query == null)
+        {
+            throw new ArgumentNullException(nameof(query));
+        }
+
+        if (joins == null)
+        {
+            throw new ArgumentNullException(nameof(joins));
+        }
+
+        if (joinSources == null)
+        {
+            throw new ArgumentNullException(nameof(joinSources));
+        }
+
+        return JoinedQuery<T>.Start(query, joins, joinSources);
+    }
 }

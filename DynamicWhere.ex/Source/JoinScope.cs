@@ -456,7 +456,18 @@ internal sealed class JoinScope
             SourceCanBeNull: false);
     }
 
-    private static IQueryable? ResolveQueryableSource(
+    /// <summary>
+    /// Finds the source a target names: the exact key first, then the one key equal to it ignoring case and
+    /// surrounding spaces.
+    /// </summary>
+    /// <param name="joinSources">The host's sources, which may be null.</param>
+    /// <param name="targetName">The target, trimmed.</param>
+    /// <returns>The source, or null when no key or more than one key matches.</returns>
+    /// <remarks>
+    /// The dictionary is enumerated only when the exact key is missing. A joined query resolves each of its targets
+    /// through here when the target is joined, and reads nothing else of the host's dictionary.
+    /// </remarks>
+    internal static IQueryable? ResolveQueryableSource(
         IReadOnlyDictionary<string, IQueryable>? joinSources,
         string targetName)
     {

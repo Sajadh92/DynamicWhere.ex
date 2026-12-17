@@ -674,7 +674,15 @@ internal static class JoinQueryEngine
 
     // ------------------------------------------------------------------ Scope & Validation Helpers
 
-    private static JoinScope BuildAndRequireScope(
+    /// <summary>
+    /// Builds the scope of a request's joins and refuses one joining a type that requires a policy context when none
+    /// is in force.
+    /// </summary>
+    /// <remarks>
+    /// Validates the joins as a request carrying them is validated, writing the trimmed and resolved names back into
+    /// them. A joined query hands it copies.
+    /// </remarks>
+    internal static JoinScope BuildAndRequireScope(
         Type rootType,
         IQueryable rootQuery,
         List<JoinBy> joins,
@@ -714,6 +722,67 @@ internal static class JoinQueryEngine
             }
 
             selects[i] = resolved.NormalizedCallerPath;
+        }
+    }
+
+    /// <summary>
+    /// Refuses a condition group as running it against the scope would, without running it.
+    /// </summary>
+    /// <param name="query">The root query, read for its provider and, without joins, to build the plain condition on.</param>
+    /// <param name="group">The caller's group. Never modified: the builders write names back, so they read a copy.</param>
+    /// <param name="scope">The joins the condition may name.</param>
+    /// <remarks>
+    /// A joined query records its conditions and runs them when the chain ends. This is what lets it refuse a bad
+    /// field where the caller wrote it, as <c>Where</c> on a plain query does. The builders are the ones the request
+    /// runs through, so the check refuses nothing the request would take. With no joins the request runs as a plain
+    /// query, so the plain <c>Where</c> builds the check.
+    /// </remarks>
+    /// <exception cref="LogicException">Thrown when the group holds a null entry, or a condition the request refuses.</exception>
+    internal static void CheckWhere<T>(IQueryable<T> query, ConditionGroup group, JoinScope scope)
+        where T : class
+    {
+        RequestShape.Refuse(group);
+
+        ConditionGroup copy = group.Clone();
+
+        if (!scope.HasJoins)
+        {
+            query.Where(copy);
+
+            return;
+        }
+
+        BuildConditionGroupString(copy, scope, query.Provider is EnumerableQuery);
+    }
+
+    /// <summary>
+    /// Refuses an ordering as running it against the scope would, without running it.
+    /// </summary>
+    /// <param name="query">The root query, read without joins to build the plain ordering on.</param>
+    /// <param name="orders">The caller's orders. Never modified.</param>
+    /// <param name="scope">The joins the orders may name.</param>
+    /// <remarks>
+    /// The SQL path and the path over rows in memory resolve and validate each field alike, and only the second goes
+    /// on to build an expression from it. The check stops where they part.
+    /// </remarks>
+    /// <exception cref="LogicException">Thrown when the list holds a null entry, or an order the request refuses.</exception>
+    internal static void CheckOrders<T>(IQueryable<T> query, List<OrderBy> orders, JoinScope scope)
+        where T : class
+    {
+        RequestShape.Refuse(orders);
+
+        List<OrderBy> copy = orders.ConvertAll(order => order.Clone());
+
+        if (!scope.HasJoins)
+        {
+            query.Order(copy);
+
+            return;
+        }
+
+        foreach (OrderBy order in copy)
+        {
+            BuildOrderString(order, scope);
         }
     }
 

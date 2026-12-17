@@ -9,6 +9,8 @@ using DynamicWhere.ex.Exceptions;
 using DynamicWhere.ex.Source;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Linq.Dynamic.Core;
+using System.Text.Json;
 
 namespace DynamicWhere.API.Controllers;
 
@@ -544,6 +546,311 @@ public class JoinTestController : ControllerBase
         }
     }
 
+    // =========================================================================
+    // Join as an Extension of its Own (query.Join(...).Where(...)...)
+    // =========================================================================
+
+    /// <summary>
+    /// Scenario 8: <c>Join(...).Where(...).Order(...).Page(...).SelectDynamic(...)</c> runs as the same request sent as a
+    /// <see cref="Filter"/>: the same SQL and the same rows.
+    /// </summary>
+    [HttpGet("extension/chain")]
+    public async Task<ActionResult<PerformanceResult>> TestExtensionChain()
+    {
+        var metrics = new PerformanceMetrics();
+        var sw = Stopwatch.StartNew();
+
+        var customers = new JoinBy
+        {
+            Sort = 1,
+            Type = JoinType.Inner,
+            Target = "Customers",
+            Alias = "cust",
+            On = [new JoinCondition { LeftField = "CustomerId", RightField = "Id" }]
+        };
+
+        var active = new Condition { Sort = 1, Field = "cust.IsActive", DataType = DataType.Boolean, Operator = Operator.Equal, Values = [true] };
+        var byTotal = new OrderBy { Sort = 1, Field = "TotalAmount", Direction = Direction.Descending };
+        var page = new PageBy { PageNumber = 1, PageSize = 5 };
+        List<string> fields = ["OrderNumber", "TotalAmount", "cust.FirstName", "cust.LastName"];
+
+        var filter = new Filter
+        {
+            Joins = [customers],
+            ConditionGroup = new ConditionGroup { Connector = Connector.And, Conditions = [active] },
+            Orders = [byTotal],
+            Page = page,
+            Selects = fields
+        };
+
+        try
+        {
+            IReadOnlyDictionary<string, IQueryable> sources = JoinSources();
+
+            IQueryable chained = _context.Orders
+                .AsNoTracking()
+                .Join(customers, sources)
+                .Where(active)
+                .Order(byTotal)
+                .Page(page)
+                .SelectDynamic(fields);
+
+            // A copy, because running a request writes the names it resolved back into it.
+            IQueryable filtered = _context.Orders.AsNoTracking().FilterDynamic(filter.Clone(), sources);
+
+            string chainedSql = chained.ToQueryString();
+            string filteredSql = filtered.ToQueryString();
+            List<dynamic> chainedRows = await chained.ToDynamicListAsync();
+            List<dynamic> filteredRows = await filtered.ToDynamicListAsync();
+
+            metrics.TotalTimeMs = sw.Elapsed.TotalMilliseconds;
+            metrics.RecordsReturned = chainedRows.Count;
+            metrics.QueryGenerated = chainedSql;
+
+            bool sameSql = chainedSql == filteredSql;
+            bool sameRows = JsonSerializer.Serialize(chainedRows) == JsonSerializer.Serialize(filteredRows);
+            bool ok = chainedRows.Count > 0 && sameSql && sameRows;
+
+            return Ok(new PerformanceResult
+            {
+                TestName = "Join Extension - Chain over Orders -> Customers",
+                Metrics = metrics,
+                Input = filter,
+                Output = chainedRows,
+                Success = ok,
+                Message = ok
+                    ? $"The chain returned the {chainedRows.Count} rows the Filter returns, with the same SQL."
+                    : $"The chain and the Filter differ: same SQL {sameSql}, same rows {sameRows}, {chainedRows.Count} rows."
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in TestExtensionChain");
+            return Ok(new PerformanceResult { TestName = "Join Extension - Chain", Success = false, Message = ex.Message, Metrics = metrics });
+        }
+    }
+
+    /// <summary>
+    /// Scenario 9: two <c>Join</c> calls, a condition on an alias, and <c>SelectRoot()</c> back to a plain
+    /// <see cref="IQueryable{T}"/> of <see cref="Review"/>, ended with EF Core's own <c>ToListAsync</c>.
+    /// </summary>
+    [HttpGet("extension/root-rows")]
+    public async Task<ActionResult<PerformanceResult>> TestExtensionRootRows()
+    {
+        var metrics = new PerformanceMetrics();
+        var sw = Stopwatch.StartNew();
+
+        var customers = new JoinBy
+        {
+            Sort = 1,
+            Type = JoinType.Inner,
+            Target = "Customers",
+            Alias = "cust",
+            On = [new JoinCondition { LeftField = "CustomerId", RightField = "Id" }]
+        };
+
+        var products = new JoinBy
+        {
+            Sort = 1,
+            Type = JoinType.Inner,
+            Target = "Products",
+            Alias = "prod",
+            On = [new JoinCondition { LeftField = "ProductId", RightField = "Id" }]
+        };
+
+        var active = new Condition { Sort = 1, Field = "cust.IsActive", DataType = DataType.Boolean, Operator = Operator.Equal, Values = [true] };
+        var priced = new Condition { Sort = 1, Field = "prod.Price", DataType = DataType.Number, Operator = Operator.GreaterThan, Values = [0] };
+        var byId = new OrderBy { Sort = 1, Field = "Id", Direction = Direction.Ascending };
+
+        try
+        {
+            IReadOnlyDictionary<string, IQueryable> sources = JoinSources();
+
+            List<Review> reviews = await _context.Reviews
+                .AsNoTracking()
+                .Join(customers, sources)
+                .Join(products, sources)
+                .Where(active)
+                .Where(priced)
+                .Order(byId)
+                .SelectRoot()
+                .ToListAsync();
+
+            // The same request as one Filter: the second join's Sort says 1, and the chain puts it after the first.
+            var filter = new Filter
+            {
+                Joins = [customers, new JoinBy { Sort = 2, Type = products.Type, Target = products.Target, Alias = products.Alias, On = products.On }],
+                ConditionGroup = new ConditionGroup { Connector = Connector.And, Conditions = [active, new Condition { Sort = 2, Field = priced.Field, DataType = priced.DataType, Operator = priced.Operator, Values = priced.Values }] },
+                Orders = [byId]
+            };
+
+            FilterResult<Review> expected = await _context.Reviews.AsNoTracking().ToListAsync(filter, JoinSources());
+
+            metrics.TotalTimeMs = sw.Elapsed.TotalMilliseconds;
+            metrics.RecordsReturned = reviews.Count;
+
+            bool ok = reviews.Count > 0
+                && reviews.Select(review => review.Id).SequenceEqual(expected.Data.Select(review => review.Id));
+
+            return Ok(new PerformanceResult
+            {
+                TestName = "Join Extension - Two Joins and SelectRoot over Reviews",
+                Metrics = metrics,
+                Input = filter,
+                Output = reviews.Select(review => new { review.Id, review.Title, review.Rating }).ToList(),
+                Success = ok,
+                Message = ok
+                    ? $"SelectRoot returned the {reviews.Count} reviews of active customers on priced products, as the Filter does."
+                    : $"Expected the Filter's {expected.Data.Count} reviews, and the chain returned {reviews.Count}."
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in TestExtensionRootRows");
+            return Ok(new PerformanceResult { TestName = "Join Extension - Root Rows", Success = false, Message = ex.Message, Metrics = metrics });
+        }
+    }
+
+    /// <summary>
+    /// Scenario 10: one joined query ended twice, as a list and as a summary, whose rows and totals agree.
+    /// </summary>
+    [HttpGet("extension/list-and-summary")]
+    public async Task<ActionResult<PerformanceResult>> TestExtensionListAndSummary()
+    {
+        var metrics = new PerformanceMetrics();
+        var sw = Stopwatch.StartNew();
+
+        var customers = new JoinBy
+        {
+            Sort = 1,
+            Type = JoinType.Inner,
+            Target = "Customers",
+            Alias = "cust",
+            On = [new JoinCondition { LeftField = "CustomerId", RightField = "Id" }]
+        };
+
+        try
+        {
+            JoinedQuery<Order> paid = _context.Orders
+                .AsNoTracking()
+                .Join(customers, JoinSources())
+                .Where(new Condition { Sort = 1, Field = "IsPaid", DataType = DataType.Boolean, Operator = Operator.Equal, Values = [true] });
+
+            FilterResult<dynamic> rows = await paid.ToListAsyncDynamic(new Filter { Selects = ["OrderNumber", "cust.Tier"] });
+
+            SummaryResult totals = await paid.ToListAsync(new Summary
+            {
+                GroupBy = new GroupBy
+                {
+                    Fields = ["cust.Tier"],
+                    AggregateBy = [new AggregateBy { Alias = "OrdersCount", Aggregator = Aggregator.Count }]
+                }
+            });
+
+            metrics.TotalTimeMs = sw.Elapsed.TotalMilliseconds;
+            metrics.RecordsReturned = rows.Data.Count;
+
+            Dictionary<string, int> counted = rows.Data
+                .GroupBy(row => ((object)row.cust.Tier).ToString()!)
+                .ToDictionary(group => group.Key, group => group.Count());
+
+            Dictionary<string, int> summed = totals.Data
+                .ToDictionary(group => ((object)group.custTier).ToString()!, group => (int)group.OrdersCount);
+
+            bool ok = rows.TotalCount > 0
+                && counted.Count == summed.Count
+                && counted.All(pair => summed.TryGetValue(pair.Key, out int total) && total == pair.Value);
+
+            return Ok(new PerformanceResult
+            {
+                TestName = "Join Extension - One Joined Query, a List and a Summary",
+                Metrics = metrics,
+                Input = "Paid orders joined to their customers, listed and counted per customer tier.",
+                Output = new { Listed = counted, Summarized = summed },
+                Success = ok,
+                Message = ok
+                    ? $"The list's {rows.TotalCount} rows fall into the summary's {summed.Count} tiers, count for count."
+                    : "The list and the summary of the same joined query disagree."
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in TestExtensionListAndSummary");
+            return Ok(new PerformanceResult { TestName = "Join Extension - List and Summary", Success = false, Message = ex.Message, Metrics = metrics });
+        }
+    }
+
+    /// <summary>
+    /// Scenario 11: a clause after <c>Page</c>, and joins inside the request ending the chain, each refused with its code.
+    /// </summary>
+    [HttpGet("extension/refusals")]
+    public ActionResult<PerformanceResult> TestExtensionRefusals()
+    {
+        var metrics = new PerformanceMetrics();
+        var sw = Stopwatch.StartNew();
+
+        var customers = new JoinBy
+        {
+            Sort = 1,
+            Type = JoinType.Inner,
+            Target = "Customers",
+            Alias = "cust",
+            On = [new JoinCondition { LeftField = "CustomerId", RightField = "Id" }]
+        };
+
+        JoinedQuery<Order> joined = _context.Orders.AsNoTracking().Join(customers, JoinSources());
+
+        string? Refusal(Action run)
+        {
+            try
+            {
+                run();
+
+                return null;
+            }
+            catch (LogicException ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        // On a plain query Page(...).Where(...) filters the page; a recorded chain would filter before it.
+        string? afterPage = Refusal(() => joined
+            .Page(new PageBy { PageNumber = 1, PageSize = 5 })
+            .Where(new Condition { Sort = 1, Field = "IsPaid", DataType = DataType.Boolean, Operator = Operator.Equal, Values = [true] }));
+
+        // The host chose the joins and their sources; a request body may not add more.
+        string? joinsInFilter = Refusal(() => joined.ToListDynamic(new Filter
+        {
+            Joins =
+            [
+                new JoinBy
+                {
+                    Sort = 2,
+                    Target = "OrderItems",
+                    Alias = "item",
+                    On = [new JoinCondition { LeftField = "Id", RightField = "OrderId" }]
+                }
+            ]
+        }));
+
+        metrics.TotalTimeMs = sw.Elapsed.TotalMilliseconds;
+
+        bool ok = afterPage == "JoinedQueryTakesNoClauseAfterPage" && joinsInFilter == "JoinedQueryTakesJoinsThroughJoin";
+
+        return Ok(new PerformanceResult
+        {
+            TestName = "Join Extension - Refusals",
+            Metrics = metrics,
+            Input = "Where after Page; a Filter carrying Joins at the end of a joined query.",
+            Output = new { AfterPage = afterPage, JoinsInFilter = joinsInFilter },
+            Success = ok,
+            Message = ok
+                ? "Refused a clause after Page and joins brought by the request, each with its code."
+                : $"Unexpected outcome: after Page {afterPage ?? "ran"}, joins in the filter {joinsInFilter ?? "ran"}."
+        });
+    }
+
     /// <summary>
     /// Runs all dynamic join demonstration scenarios and aggregates their results.
     /// </summary>
@@ -561,7 +868,11 @@ public class JoinTestController : ControllerBase
             TestTypedRootFilter,
             TestSummaryAcrossJoin,
             TestValidationRefusal,
-            TestDefaultProjection
+            TestDefaultProjection,
+            TestExtensionChain,
+            TestExtensionRootRows,
+            TestExtensionListAndSummary,
+            () => Task.FromResult(TestExtensionRefusals())
         })
         {
             ActionResult<PerformanceResult> action = await test();

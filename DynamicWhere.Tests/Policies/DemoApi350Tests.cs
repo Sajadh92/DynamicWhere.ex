@@ -122,6 +122,8 @@ public sealed class DemoApi350Tests : IClassFixture<DemoApiFixture>
     [InlineData("/api/PolicyTest/joins/many-to-many-refused")]
     [InlineData("/api/PolicyTest/joins/closed-type-refused")]
     [InlineData("/api/PolicyTest/joins/group-floor-counts-people")]
+    [InlineData("/api/PolicyTest/joins/extension-masked-and-scoped")]
+    [InlineData("/api/PolicyTest/joins/extension-cap-counts-the-chain")]
     [InlineData("/api/JoinTest/default-projection")]
     [InlineData("/api/JoinTest/inner-join")]
     [InlineData("/api/JoinTest/left-join-multi-hop")]
@@ -129,6 +131,10 @@ public sealed class DemoApi350Tests : IClassFixture<DemoApiFixture>
     [InlineData("/api/JoinTest/typed-root-filter")]
     [InlineData("/api/JoinTest/summary-across-join")]
     [InlineData("/api/JoinTest/validation-refusal")]
+    [InlineData("/api/JoinTest/extension/chain")]
+    [InlineData("/api/JoinTest/extension/root-rows")]
+    [InlineData("/api/JoinTest/extension/list-and-summary")]
+    [InlineData("/api/JoinTest/extension/refusals")]
     public async Task Every_350_scenario_reports_success(string path)
     {
         HttpResponseMessage response = await _demo.Host.GetTestClient().GetAsync(path);

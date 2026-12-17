@@ -317,4 +317,35 @@ internal static class ErrorCode
     /// </summary>
     public static string JoinQueryFiltersMismatch(string target) =>
         $"JoinSource[{target}]QueryFiltersMismatch";
+
+    /// <summary>
+    /// Indicates that two <c>Join</c> calls of one joined query handed over different queries under one target name.
+    /// </summary>
+    /// <remarks>
+    /// A joined query keeps one source per target name, compared ignoring case, as the joins sources dictionary of a
+    /// single request does. Taking the later query would quietly change what an earlier join reads.
+    /// </remarks>
+    /// <param name="target">The target name, as the join wrote it.</param>
+    /// <returns>A formatted error message naming the target.</returns>
+    public static string JoinSourceMustBeOneQuery(string target) =>
+        $"JoinSource[{target}]MustBeOneQuery";
+
+    /// <summary>
+    /// Indicates that a joined query was given a clause after its <c>Page</c>.
+    /// </summary>
+    /// <remarks>
+    /// On a plain query, <c>Page(...).Where(...)</c> filters the page that was taken. A joined query records its
+    /// clauses and runs them as one request, where the condition would apply before the page, so it refuses the
+    /// clause rather than silently change what the chain means. A projection is not refused: it reads the page.
+    /// </remarks>
+    public static string JoinedQueryAlreadyPaged => "JoinedQueryTakesNoClauseAfterPage";
+
+    /// <summary>
+    /// Indicates that a filter or summary ending a joined query carries joins of its own.
+    /// </summary>
+    /// <remarks>
+    /// The host chose the joins of a joined query and the sources they read. A request body ending the chain must
+    /// not add more of either.
+    /// </remarks>
+    public static string JoinsBelongInJoin => "JoinedQueryTakesJoinsThroughJoin";
 }

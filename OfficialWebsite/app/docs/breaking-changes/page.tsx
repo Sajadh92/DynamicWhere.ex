@@ -3102,7 +3102,7 @@ public LocalizedText Name { get; set; }`}</Code>
       <h2 id="next">See also</h2>
       <ul>
         <li>
-          <Link href="/docs/errors">Error Codes Reference →</Link> the 48 stable
+          <Link href="/docs/errors">Error Codes Reference →</Link> the 51 stable
           validation messages.
         </li>
         <li>

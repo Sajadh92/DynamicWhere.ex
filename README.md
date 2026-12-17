@@ -35,8 +35,8 @@ Stop concatenating LINQ predicates by hand. Your front-end sends one JSON shape;
 
 - **JSON in → `IQueryable<T>` out.** No string LINQ. No manual expression trees.
 - **Three composable shapes** — `Filter`, `Segment`, `Summary` — cover where, set operations, and group-by reporting.
-- **Dynamic `JOIN` without EF navigation properties** — compose `Inner` and `Left` joins (single-hop, multi-hop, self-joins, composite `On` keys, nullable/numeric-widened keys) across any allowlisted `IReadOnlyDictionary<string, IQueryable>` in both `Filter` and `Summary`.
-- **Forty-six extension methods** on `IQueryable<T>` and `IEnumerable<T>`, every async one with overloads that take a `CancellationToken`, and every `Filter` and `Summary` one with overloads that take `joinSources`.
+- **Dynamic `JOIN` without EF navigation properties** — compose `Inner` and `Left` joins (single-hop, multi-hop, self-joins, composite `On` keys, nullable/numeric-widened keys) across any allowlisted `IReadOnlyDictionary<string, IQueryable>` in both `Filter` and `Summary`, or as a chain with `query.Join(...)`.
+- **Forty-eight extension methods** on `IQueryable<T>` and `IEnumerable<T>`, every async one with overloads that take a `CancellationToken`, and every `Filter` and `Summary` one with overloads that take `joinSources`.
 - **Nested navigation** through references and collections, with auto-wrapped `.Any()` lambdas where needed.
 - **Heterogeneous `Condition.Values`** — pass raw numbers, booleans, strings; normalized per `DataType`.
 - **Thread-safe reflection cache** with FIFO / LRU / LFU eviction and five tuned presets.
@@ -48,13 +48,13 @@ Stop concatenating LINQ predicates by hand. Your front-end sends one JSON shape;
 ## Install
 
 ```bash
-dotnet add package DynamicWhere.ex --version 3.6.0
+dotnet add package DynamicWhere.ex --version 3.7.0
 ```
 
 Or via Package Manager:
 
 ```powershell
-Install-Package DynamicWhere.ex -Version 3.6.0
+Install-Package DynamicWhere.ex -Version 3.7.0
 ```
 
 Dependencies (restored automatically):
@@ -142,7 +142,7 @@ That's the whole loop. Full walk-through in **[Quick Start](https://doc.dynamicw
 | **[`Segment`](https://doc.dynamicwhere.com/docs/classes/segment)** | set1 ∪/∩/∖ set2 ∪/∩/∖ set3 → order → page | UNION / INTERSECT / EXCEPT across multiple condition sets |
 | **[`Summary`](https://doc.dynamicwhere.com/docs/classes/summary)** | join → where → group → having → order → page | Aggregate reporting (`GROUP BY` + `SUM` / `AVG` / `COUNT` …) |
 
-### Forty-six extension methods
+### Forty-eight extension methods
 
 Projection, filtering, composition, and materialization on `IQueryable<T>` and `IEnumerable<T>`:
 
@@ -152,6 +152,7 @@ Projection, filtering, composition, and materialization on `IQueryable<T>` and `
 | **Filtering** | `.Where<T>(Condition)` · `.Where<T>(ConditionGroup)` |
 | **Composition** | `.Order<T>` · `.Page<T>` · `.Group<T>` · `.Filter<T>` · `.FilterDynamic<T>` · `.Summary<T>` |
 | **Materialization** | `.ToList<T>(Filter)` · `.ToListAsync<T>(Filter)` · `.ToListDynamic<T>(Filter)` · `.ToListAsyncDynamic<T>(Filter)` · `.ToList<T>(Summary)` · `.ToListAsync<T>(Summary)` · `.ToListAsync<T>(Segment)` |
+| **Joining** | `.Join<T>(JoinBy, joinSources)` · `.Join<T>(List<JoinBy>, joinSources)`, returning a `JoinedQuery<T>` |
 
 Every async terminal also has overloads that take a `CancellationToken`, which reaches the count and the read. `ToList(Filter)`, `ToListDynamic(Filter)` and `ToList(Summary)` also run on an `IEnumerable<T>`. Every `Filter` and `Summary` method also has an overload that takes `joinSources`.
 
@@ -255,7 +256,9 @@ Three things to know before using one:
 - **A guarded join key has to tell one side apart.** A key that repeats on both sides is refused unless `DwCaps.AllowManyToManyJoins` is on, and a field the caller may not filter by or read is no key at all.
 - **`IgnoreQueryFilters()` goes on every joined query or on none.** EF Core applies it to the whole statement, so a mix is refused.
 
-→ **[JoinBy & JoinCondition](https://doc.dynamicwhere.com/docs/classes/join-by)** · **[Joins cookbook](https://doc.dynamicwhere.com/docs/examples/joins)**
+When the host chooses the joins itself, `query.Join(join, joinSources)` returns a `JoinedQuery<T>` on which `Where`, `Order` and `Page` can name the aliases. It runs as the same `Filter` or `Summary` carrying the joins; see [Version 3.7.0 highlights](#version-370-highlights).
+
+→ **[JoinBy & JoinCondition](https://doc.dynamicwhere.com/docs/classes/join-by)** · **[.Join&lt;T&gt;](https://doc.dynamicwhere.com/docs/extensions/join)** · **[Joins cookbook](https://doc.dynamicwhere.com/docs/examples/joins)**
 
 ---
 
@@ -430,6 +433,24 @@ The complete reference — every enum, class, extension method, validation rule,
 | [Breaking Changes](https://doc.dynamicwhere.com/docs/breaking-changes) | Known limits and migration notes |
 
 ---
+
+## Version 3.7.0 highlights
+
+**Upgrade note — additions only. No existing signature or behaviour changes.**
+
+- **New: `Join` is an extension method of its own.** `query.Join(join, joinSources)` and `query.Join(joins, joinSources)` return a `JoinedQuery<T>`. After a join a row is no longer a `T`, so `Where` and `Order` on `IQueryable<T>` cannot name an alias; on a `JoinedQuery<T>` they can. It records `Join`, `Where`, `Order` and `Page`, and ends with `SelectRoot`, `Select`, `SelectDynamic`, `Group`, `Filter`, `FilterDynamic`, `Summary`, `ToList`, `ToListAsync`, `ToListDynamic` or `ToListAsyncDynamic`. The chain runs as the `Filter` or `Summary` carrying the same `Joins`, with the same SQL. `SelectRoot()` returns an `IQueryable<T>` of the root rows, the way back to plain LINQ and EF Core.
+- **The rules of a chain.** Several `Where` are combined by AND, a later `Order` replaces an earlier one, and `Page` is the last clause (`JoinedQueryTakesNoClauseAfterPage`). A filter or summary ending the chain carries no `Joins` (`JoinedQueryTakesJoinsThroughJoin`). A target is one query for the whole chain (`JoinSource[...]MustBeOneQuery`), so build the sources dictionary once. Arguments are copied, so one joined query can end as a list and as a summary. Without a policy a bad clause is refused by the call that writes it.
+- **New: `PolicyJoinedQuery<T>`.** Call `ApplyPolicy` before `Join`. The guarded handle's `Join` returns the same methods, judged as one request when the chain ends: the caps count the whole chain, and `LastTrace` reads the decisions.
+
+```csharp
+JoinedQuery<Payment> large = db.Payments
+    .AsNoTracking()
+    .Join(upload, joinSources)
+    .Where(new Condition { Sort = 1, Field = "upload.TotalRecords", DataType = DataType.Number, Operator = Operator.GreaterThan, Values = new List<object> { 50 } });
+
+FilterResult<dynamic> page = await large.ToListAsyncDynamic(new Filter { Selects = new List<string> { "ReferenceNumber", "upload.FileName" } });
+List<Payment> payments = await large.SelectRoot().ToListAsync();
+```
 
 ## Version 3.6.0 highlights
 

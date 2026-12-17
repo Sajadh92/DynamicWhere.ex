@@ -31,8 +31,10 @@
     <Company>Sajjad H. Al-Khafaji</Company>
     <Copyright>Free Forever — Copyright © Sajjad H. Al-Khafaji</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>3.6.0</Version>
-    <PackageReleaseNotes>v3.6.0 — Released in lockstep with DynamicWhere.ex 3.6.0, which it now requires. POST /schema adds refusesJoins and canJoin on each field, POST /explain lists Join as a seventh feature, the rule endpoints accept it, and POST /simulate reads joins in a filter or a summary, resolving each target against the exposed entities. A simulation holds no query, so it does not check whether a join key repeats on both sides.
+    <Version>3.7.0</Version>
+    <PackageReleaseNotes>v3.7.0 — Released in lockstep with DynamicWhere.ex 3.7.0, which it now requires. No change in this package: the core's new Join extension is called from code, and POST /simulate reads joins in a filter or a summary as before.
+
+v3.6.0 — Released in lockstep with DynamicWhere.ex 3.6.0, which it now requires. POST /schema adds refusesJoins and canJoin on each field, POST /explain lists Join as a seventh feature, the rule endpoints accept it, and POST /simulate reads joins in a filter or a summary, resolving each target against the exposed entities. A simulation holds no query, so it does not check whether a join key repeats on both sides.
 
 v3.5.0 — Released in lockstep with DynamicWhere.ex 3.5.0, which it now requires. No API change in this package. Three of the core's changes are visible through it. POST /schema carries refusesSelects, true for an entity declaring [DwEntity(RefuseSelects = true)], whose guarded queries refuse any Selects a caller sends and return whole rows; a field's canSelect is unchanged. POST /simulate reports a filter with Selects for such an entity as a refusal with code SelectsRefused and reason DwEntityAttribute(RefuseSelects = true), after gating the names as the query would. And the filter POST /simulate returns ends a caller's orders with the entity's default order when [DwEntity(DefaultOrderAsTiebreak = true)] or DwPolicyOptions.DefaultOrderAsTiebreak asks for it, as the guarded query would order them.
 

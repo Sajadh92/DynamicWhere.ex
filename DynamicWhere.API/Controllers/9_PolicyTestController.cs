@@ -1307,62 +1307,159 @@ public class PolicyTestController : ControllerBase
                         },
                         joinSources);
 
-                if (result.Data.Count == 0)
-                {
-                    throw new InvalidOperationException("Expected active directory rows, and none came back.");
-                }
-
-                int matchedManagers = 0;
-                int unmatchedManagers = 0;
-
-                foreach (object rowObj in result.Data)
-                {
-                    IDictionary<string, object?> row = (IDictionary<string, object?>)rowObj;
-
-                    if (row.ContainsKey("InternalNote"))
-                    {
-                        throw new InvalidOperationException("FAILED OPEN. InternalNote is [DwNoSelect] and appeared on root row.");
-                    }
-
-                    string rootEmail = (string)row["staff_email"]!;
-                    if (!rootEmail.Contains('*', StringComparison.Ordinal))
-                    {
-                        throw new InvalidOperationException("FAILED OPEN. Root staff_email was not masked.");
-                    }
-
-                    if (row["mgr"] is IDictionary<string, object?> mgr)
-                    {
-                        if (mgr.ContainsKey("InternalNote"))
-                        {
-                            throw new InvalidOperationException("FAILED OPEN. Joined mgr.InternalNote is [DwNoSelect] and was projected.");
-                        }
-
-                        if (mgr["staff_email"] is string mgrEmail)
-                        {
-                            matchedManagers++;
-                            if (!mgrEmail.Contains('*', StringComparison.Ordinal))
-                            {
-                                throw new InvalidOperationException("FAILED OPEN. Joined mgr.staff_email was not masked.");
-                            }
-                        }
-                        else
-                        {
-                            unmatchedManagers++;
-                        }
-                    }
-                    else
-                    {
-                        unmatchedManagers++;
-                    }
-                }
-
-                if (matchedManagers == 0)
-                {
-                    throw new InvalidOperationException("Expected at least one matched active manager row.");
-                }
-
-                return new { MatchedManagers = matchedManagers, UnmatchedManagers = unmatchedManagers, Sample = result.Data.Take(3) };
+                return MaskedAndScoped(result);
             });
+    }
+
+    /// <summary>
+    /// Checks the rows of the guarded self-join: active rows only, no [DwNoSelect] InternalNote on either side, and
+    /// staff_email masked on the root and on every matched manager.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Thrown when a check fails, naming what failed open.</exception>
+    private static object MaskedAndScoped(FilterResult<dynamic> result)
+    {
+        if (result.Data.Count == 0)
+        {
+            throw new InvalidOperationException("Expected active directory rows, and none came back.");
+        }
+
+        int matchedManagers = 0;
+        int unmatchedManagers = 0;
+
+        foreach (object rowObj in result.Data)
+        {
+            IDictionary<string, object?> row = (IDictionary<string, object?>)rowObj;
+
+            if (row.ContainsKey("InternalNote"))
+            {
+                throw new InvalidOperationException("FAILED OPEN. InternalNote is [DwNoSelect] and appeared on root row.");
+            }
+
+            string rootEmail = (string)row["staff_email"]!;
+            if (!rootEmail.Contains('*', StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("FAILED OPEN. Root staff_email was not masked.");
+            }
+
+            if (row["mgr"] is IDictionary<string, object?> mgr)
+            {
+                if (mgr.ContainsKey("InternalNote"))
+                {
+                    throw new InvalidOperationException("FAILED OPEN. Joined mgr.InternalNote is [DwNoSelect] and was projected.");
+                }
+
+                if (mgr["staff_email"] is string mgrEmail)
+                {
+                    matchedManagers++;
+                    if (!mgrEmail.Contains('*', StringComparison.Ordinal))
+                    {
+                        throw new InvalidOperationException("FAILED OPEN. Joined mgr.staff_email was not masked.");
+                    }
+                }
+                else
+                {
+                    unmatchedManagers++;
+                }
+            }
+            else
+            {
+                unmatchedManagers++;
+            }
+        }
+
+        if (matchedManagers == 0)
+        {
+            throw new InvalidOperationException("Expected at least one matched active manager row.");
+        }
+
+        return new { MatchedManagers = matchedManagers, UnmatchedManagers = unmatchedManagers, Sample = result.Data.Take(3) };
+    }
+
+    /// <summary>
+    /// The guarded self-join written as a chain, <c>ApplyPolicy(caller).Join(...).Order(...).Page(...)</c>: the same
+    /// scoping, masking and withheld fields, and the same rows as the request sent as a Filter.
+    /// </summary>
+    [HttpGet("joins/extension-masked-and-scoped")]
+    public async Task<ActionResult<PerformanceResult>> TestGuardedJoinExtensionMaskedAndScoped()
+    {
+        DwPolicyContext caller = await CallerAsync();
+        var joinSources = new Dictionary<string, IQueryable> { ["Managers"] = Directory() };
+
+        var managers = new JoinBy
+        {
+            Sort = 1,
+            Type = JoinType.Left,
+            Target = "Managers",
+            Alias = "mgr",
+            On = [new JoinCondition { LeftField = "ManagerId", RightField = "Id" }]
+        };
+
+        var byLastName = new OrderBy { Sort = 1, Field = "LastName", Direction = Direction.Ascending };
+        var page = new PageBy { PageNumber = 1, PageSize = 10 };
+
+        return await Allows(
+            "Guarded Join Extension - the self-join as a chain, scoped, masked and narrowed",
+            "Directory().ApplyPolicy(caller).Join(mgr).Order(LastName).Page(1, 10) reads what the same Filter reads: "
+            + "the joined managers scoped by [DwForceWhere], staff_email masked on both sides, InternalNote withheld.",
+            async () =>
+            {
+                FilterResult<dynamic> chained = await Directory()
+                    .ApplyPolicy(caller)
+                    .Join(managers, joinSources)
+                    .Order(byLastName)
+                    .Page(page)
+                    .ToListAsyncDynamic(new Filter());
+
+                FilterResult<dynamic> filtered = await Directory()
+                    .ApplyPolicy(caller)
+                    .ToListAsyncDynamic(
+                        new Filter { Joins = [managers], Orders = [byLastName], Page = page }.Clone(),
+                        joinSources);
+
+                if (System.Text.Json.JsonSerializer.Serialize(chained.Data)
+                    != System.Text.Json.JsonSerializer.Serialize(filtered.Data))
+                {
+                    throw new InvalidOperationException("The chain read other rows than the same request sent as a Filter.");
+                }
+
+                return MaskedAndScoped(chained);
+            });
+    }
+
+    /// <summary>
+    /// DwCaps.MaxJoins counts every join of a chain, however many <c>Join</c> calls it took to make them.
+    /// </summary>
+    [HttpGet("joins/extension-cap-counts-the-chain")]
+    public async Task<ActionResult<PerformanceResult>> TestGuardedJoinExtensionCapCountsTheChain()
+    {
+        DwPolicyContext caller = await CallerAsync();
+
+        // One dictionary, so every call hands over the same query for the target, as a chain requires.
+        var joinSources = new Dictionary<string, IQueryable> { ["Managers"] = Directory() };
+
+        PolicyJoinedQuery<EmployeeDirectoryRow> chain = Directory()
+            .ApplyPolicy(caller)
+            .Join(Manager(1), joinSources);
+
+        for (int i = 2; i <= 6; i++)
+        {
+            chain = chain.Join(Manager(i), joinSources);
+        }
+
+        return await Refuses(
+            "Guarded Join Extension - six Join calls past DwCaps.MaxJoins",
+            PolicyErrorCode.CapExceeded,
+            "Six joins made one Join call at a time exceed the default MaxJoins cap of 5, as six in one Filter do.",
+            async () => await chain.ToListAsyncDynamic(new Filter { Selects = ["FirstName"] }));
+
+        static JoinBy Manager(int i) => new()
+        {
+            Sort = 1,
+            Type = JoinType.Left,
+            Target = "Managers",
+            Alias = $"m{i}",
+            On = [new JoinCondition { LeftField = "ManagerId", RightField = "Id" }]
+        };
     }
 
     /// <summary>

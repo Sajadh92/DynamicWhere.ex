@@ -1,6 +1,6 @@
 ﻿# DynamicWhere.ex
 
-**Version:** 3.6.0 &nbsp;|&nbsp; **Target Framework:** .NET 6+ &nbsp;|&nbsp; **License:** MIT (Free Forever)
+**Version:** 3.7.0 &nbsp;|&nbsp; **Target Framework:** .NET 6+ &nbsp;|&nbsp; **License:** MIT (Free Forever)
 
 > A powerful and versatile library for dynamically creating complex filter, sort, paginate, group, aggregate, and set-operation expressions in Entity Framework Core applications — all driven by simple JSON objects from any front-end or API consumer.
 
@@ -31,7 +31,7 @@
 ## Installation
 
 ```bash
-dotnet add package DynamicWhere.ex --version 3.6.0
+dotnet add package DynamicWhere.ex --version 3.7.0
 ```
 
 **Dependencies:**
@@ -530,7 +530,7 @@ Inherits all properties from `FilterResult<T>`. Returned by segment operations.
 
 ## Extension Methods Reference
 
-All extension methods live in `DynamicWhere.ex.Source.Extension` and operate on `IQueryable<T>` (or `IEnumerable<T>` for in-memory variants). There are 28 of them: the eighteen on `IQueryable<T>` that 3.1 had, three in-memory variants on `IEnumerable<T>`, and, since 3.2.0, seven more on `IQueryable<T>` — overloads of the asynchronous terminals that take a `CancellationToken` (see [Cancellation](#cancellation)).
+All extension methods live in `DynamicWhere.ex.Source.Extension` and operate on `IQueryable<T>` (or `IEnumerable<T>` for in-memory variants). There are 48 of them: the eighteen on `IQueryable<T>` that 3.1 had, three in-memory variants on `IEnumerable<T>`, and, since 3.2.0, seven more on `IQueryable<T>` — overloads of the asynchronous terminals that take a `CancellationToken` (see [Cancellation](#cancellation)); since 3.6.0 the eighteen that take `joinSources` (see [Dynamic Joins](#dynamic-joins-joinsources-overloads)); and since 3.7.0 the two `Join` methods (see [The `Join` Extension](#the-join-extension-joinedqueryt)).
 
 ### `.Select<T>(List<string> fields)`
 
@@ -916,6 +916,160 @@ Under `ApplyPolicy`, `DwCaps.MaxJoins` (default `5`) bounds the number of joins 
 - **`MinGroupSize` counts records, not rows.** A person joined to their twelve shifts is twelve rows and one person. The floor is measured over the distinct records of the root, and of every joined source one of whose fields is aggregated, each against its own floor. A composite key is counted column by column, which can only count fewer.
 - **`DefaultOrderAsTiebreak` covers the repeats.** Where a join repeats the root, the key of the source that repeats it follows the root's default order, so a page stays total.
 - **One rule closes a table to joins.** A stored rule denying `PolicyFeature.Join` on the field path `"*"` refuses every field of the type as a key, whether it is the root, the target or an alias joined earlier, for the global, tenant, role or user subject it names; the table stays readable on its own. An `Allow` rule for `Join` on one field opens that key again. `[DwEntity(RefuseJoins = true)]` closes the type in code, for every caller; `[DwNoJoin]` withholds one key; and a source left out of `joinSources` is not there to join. No policy tells `Inner` from `Left`.
+
+---
+
+### The `Join` Extension (`JoinedQuery<T>`)
+
+*New in 3.7.0.* When the host chooses the joins itself, it can write them as a chain rather than inside a `Filter`:
+
+```csharp
+public static JoinedQuery<T> Join<T>(this IQueryable<T> query, JoinBy join, IReadOnlyDictionary<string, IQueryable> joinSources) where T : class
+public static JoinedQuery<T> Join<T>(this IQueryable<T> query, List<JoinBy> joins, IReadOnlyDictionary<string, IQueryable> joinSources) where T : class
+
+// PolicyQueryable<T>
+public PolicyJoinedQuery<T> Join(JoinBy join, IReadOnlyDictionary<string, IQueryable> joinSources)
+public PolicyJoinedQuery<T> Join(List<JoinBy> joins, IReadOnlyDictionary<string, IQueryable> joinSources)
+```
+
+`JoinedQuery<T>` (namespace `DynamicWhere.ex.Source`) and `PolicyJoinedQuery<T>` (namespace `DynamicWhere.ex.Policies.Source`) are sealed and immutable, have no public constructor, and are not an `IQueryable`. Call `ApplyPolicy` before `Join` to get the guarded one.
+
+**Why a type of its own.** `Where`, `Order` and `Page` take an `IQueryable<T>` and return one. After a join a row is no longer a `T`, so an `IQueryable<T>` has nowhere to keep the aliases, and a condition on `upload.TotalRecords` could not be written against it. A joined query records each clause, and the method that ends the chain runs them as the `Filter` or `Summary` carrying the same `Joins` would run: the same SQL, and under a policy the same decisions.
+
+```csharp
+// Build the sources once and pass the same dictionary to every Join of the chain.
+var joinSources = new Dictionary<string, IQueryable>
+{
+    ["PaymentUploads"]  = db.PaymentUploads.AsNoTracking(),
+    ["FundingAccounts"] = db.FundingAccounts.AsNoTracking()
+};
+
+var upload = new JoinBy
+{
+    Sort = 1,
+    Type = JoinType.Left,
+    Target = "PaymentUploads",
+    Alias = "upload",
+    On = new List<JoinCondition> { new JoinCondition { LeftField = "PaymentUploadId", RightField = "Id" } }
+};
+
+var account = new JoinBy
+{
+    Sort = 1,
+    Type = JoinType.Left,
+    Target = "FundingAccounts",
+    Alias = "fa",
+    On = new List<JoinCondition> { new JoinCondition { LeftField = "upload.FundingAccountId", RightField = "Id" } }
+};
+
+JoinedQuery<Payment> large = db.Payments
+    .AsNoTracking()
+    .Join(upload, joinSources)
+    .Join(account, joinSources) // follows the first join, whatever its Sort says
+    .Where(new Condition
+    {
+        Sort = 1,
+        Field = "upload.TotalRecords",
+        DataType = DataType.Number,
+        Operator = Operator.GreaterThan,
+        Values = new List<object> { 50 }
+    })
+    .Order(new OrderBy { Sort = 1, Field = "upload.FileName", Direction = Direction.Ascending });
+
+// A page of rows, with fields of the root and of both aliases.
+FilterResult<dynamic> page = await large.ToListAsyncDynamic(new Filter
+{
+    Selects = new List<string> { "ReferenceNumber", "NetAmount", "upload.FileName", "fa.AccountNumber" },
+    Page = new PageBy { PageNumber = 1, PageSize = 25 }
+}, cancellationToken);
+
+// The same joined query ended again, as a total per file.
+SummaryResult perFile = await large.ToListAsync(new Summary
+{
+    GroupBy = new GroupBy
+    {
+        Fields = new List<string> { "upload.FileName" },
+        AggregateBy = new List<AggregateBy>
+        {
+            new AggregateBy { Field = "NetAmount", Alias = "Total", Aggregator = Aggregator.Sumation }
+        }
+    }
+}, cancellationToken);
+
+// Whole payments, back on plain EF Core.
+List<Payment> payments = await large.SelectRoot().ToListAsync(cancellationToken);
+```
+
+**Clauses.** Each returns a new joined query of the same type.
+
+| Clause | What it does |
+|---|---|
+| `Join(JoinBy, joinSources)` · `Join(List<JoinBy>, joinSources)` | Joins more sources after the joins already made, whatever their `Sort` values. A `Sort` orders a join among the joins of its own call only |
+| `Where(Condition)` · `Where(ConditionGroup)` | Filters on the root or on an alias. Several are combined by AND, and a chain of plain conditions does not nest deeper with each call |
+| `Order(OrderBy)` · `Order(List<OrderBy>)` | Orders by the root or an alias. A later `Order` replaces an earlier one, as on a plain query; an empty list changes nothing |
+| `Page(PageBy)` | Takes one page. The last clause |
+
+**Endings.**
+
+| Ending | `JoinedQuery<T>` returns | `PolicyJoinedQuery<T>` returns |
+|---|---|---|
+| `SelectRoot()` | `IQueryable<T>` | `PolicyQueryable<T>` |
+| `Select(List<string> fields)` | `IQueryable<T>` | `PolicyQueryable<T>` |
+| `SelectDynamic(List<string> fields)` | `IQueryable` | `IQueryable` |
+| `Group(GroupBy groupBy)` | `IQueryable` | `IQueryable` |
+| `Filter(Filter filter)` | `IQueryable<T>` | `PolicyQueryable<T>` |
+| `FilterDynamic(Filter filter)` | `IQueryable` | `IQueryable` |
+| `Summary(Summary summary)` | `IQueryable` | `IQueryable` |
+| `ToList(Filter filter, bool getQueryString = false)` | `FilterResult<T>` | `FilterResult<T>` |
+| `ToListAsync(Filter, bool getQueryString = false)` · `(Filter, CancellationToken)` · `(Filter, bool, CancellationToken)` | `Task<FilterResult<T>>` | `Task<FilterResult<T>>` |
+| `ToListDynamic(Filter filter, bool getQueryString = false)` | `FilterResult<dynamic>` | `FilterResult<dynamic>` |
+| `ToListAsyncDynamic(Filter, bool getQueryString = false)` · `(Filter, CancellationToken)` · `(Filter, bool, CancellationToken)` | `Task<FilterResult<dynamic>>` | `Task<FilterResult<dynamic>>` |
+| `ToList(Summary summary, bool getQueryString = false)` | `SummaryResult` | `SummaryResult` |
+| `ToListAsync(Summary, bool getQueryString = false)` · `(Summary, CancellationToken)` · `(Summary, bool, CancellationToken)` | `Task<SummaryResult>` | `Task<SummaryResult>` |
+
+`PolicyJoinedQuery<T>` also has `LastTrace` (`PolicyTrace?`), the trace of the handle it came from.
+
+- `SelectRoot()` returns the whole root rows the joins and conditions keep, ordered and paged as the chain says: the way back to plain LINQ and EF Core, `.SelectRoot().ToListAsync()`. `Select` names root fields only; `SelectDynamic` names root fields, joined fields such as `upload.FileName`, or a whole alias.
+- A `Filter` ending the chain adds its conditions by AND; its orders and its page replace the chain's when it has them; its `Selects` are the projection.
+- A `Summary` or a `Group` ending the chain adds its conditions by AND and leaves out the chain's orders, which order rows. The summary's own `Orders`, `Having` and `Page` apply as given.
+- There is no `Segment` ending: a segment takes no joins. Rows in memory join through `list.AsQueryable().Join(...)`.
+
+**Rules.**
+
+- **`Page` is the last clause.** A `Join`, `Where`, `Order` or `Page` after it is refused with `JoinedQueryTakesNoClauseAfterPage`, and so are `Group`, `Summary`, `ToList(Summary)` and a filter ending the chain that brings a condition, an order or a page. On a plain query `Page(...).Where(...)` filters the page; a recorded chain would apply the condition before it. A projection after `Page` reads the page and is fine.
+- **The joins come from `Join`.** A filter or summary ending the chain with any `Joins` is refused with `JoinedQueryTakesJoinsThroughJoin`: the host chose the joins and their sources, and a request body may not add more. Null or empty is fine.
+- **A target is one query for the whole chain.** Two `Join` calls handing over different queries under one target name, compared ignoring case, are refused with `JoinSource[{target}]MustBeOneQuery`. `db.PaymentUploads.AsNoTracking()` makes a new query each time it is called, so build the dictionary once and reuse it.
+- **Arguments are copied.** Each clause copies what it is given when it is called and never modifies it, unlike the plain methods, which re-case paths in place. A later edit changes nothing, and one joined query can end more than once: a list and a summary of the same rows.
+- **Where a bad clause is refused.** Without a policy a clause is checked by the call that writes it, as on a plain query: an unknown field, alias or target, a bad page or a bad join throws there, so a condition on an alias goes after the `Join` that makes it. `Join` refuses a root or joined type declaring `[DwEntity(RequirePolicy = true)]` with `PolicyRequired`. Under a policy a clause is recorded with only its arguments, its shape and the rules above checked; names, types and permissions are judged once, when the chain ends, so nothing is refused, traced or audited twice.
+
+**Under a policy.**
+
+```csharp
+PolicyJoinedQuery<Payment> guarded = db.Payments
+    .ApplyPolicy(caller)
+    .Join(upload, joinSources)
+    .Where(new Condition
+    {
+        Sort = 1,
+        Field = "upload.TotalRecords",
+        DataType = DataType.Number,
+        Operator = Operator.GreaterThan,
+        Values = new List<object> { 50 }
+    });
+
+FilterResult<dynamic> rows = await guarded.ToListAsyncDynamic(new Filter
+{
+    Selects = new List<string> { "ReferenceNumber", "upload.FileName" }
+}, cancellationToken);
+
+PolicyTrace? trace = guarded.LastTrace;
+```
+
+- The ending hands the whole request to the handle's joined methods, so forced predicates, masks, join keys, cardinality, the group floor and the audit are those of [a joined filter](#dynamic-joins-joinsources-overloads).
+- `DwCaps.MaxJoins`, `MaxConditions` and the other caps count the whole chain, the host's own clauses included: six `Join` calls of one join each exceed a `MaxJoins` of 5, as six joins in one filter do.
+- `SelectRoot`, `Select` and `SelectDynamic` take `DwCaps.DefaultPageSize` when the chain has no `Page` and the deployment sets one. `Group` takes no page, not even the default one.
+- `SelectDynamic`, `Group`, `FilterDynamic` and `Summary` are refused with `TransformRequiresMaterialization` when a value would be transformed on the way out. Use `ToListDynamic` or `ToList(Summary)`.
+- `LastTrace` is the handle's own. Recording a clause decides nothing, so it is set by the method that ends the chain.
 
 ---
 
@@ -1725,7 +1879,7 @@ var result = await db.Employees.ApplyPolicy(caller).ToListAsync(filter);
 
 A context carries the snapshot it was served, and the staleness ceiling measures how old that snapshot is — which is why it is built once per request rather than reused. Since 3.1.0 an unprepared context is **refused by `ApplyPolicy` itself**, with `PolicyContextNotPrepared`, whether or not a store is configured: before that only a store provider refused one, so an attributes-only deployment accepted the missing call and would have started refusing the day it gained a store. `DwPolicyContext.IsPrepared` reports it. The overload taking explicit options and a resolver does not check — that host composes its own configuration and owns preparation.
 
-`ApplyPolicy` returns a `PolicyQueryable<T>`, whose terminals mirror the core's: `ToList`, `ToListAsync`, `ToListDynamic` and `ToListAsyncDynamic` with a `Filter`, `ToList` and `ToListAsync` with a `Summary`, and `ToListAsync` with a `Segment`. Since 3.2.0 every asynchronous one also has the overloads that take a `CancellationToken` — `ToListAsync(Filter, CancellationToken)`, `ToListAsync(Filter, bool, CancellationToken)`, the same two for `ToListAsyncDynamic` and for `ToListAsync` with a `Summary`, and `ToListAsync(Segment, CancellationToken)`. The policy is applied first, so a refusal is thrown whatever the token says; the token then reaches the count and the read. See [Cancellation](#cancellation).
+`ApplyPolicy` returns a `PolicyQueryable<T>`, whose terminals mirror the core's: `ToList`, `ToListAsync`, `ToListDynamic` and `ToListAsyncDynamic` with a `Filter`, `ToList` and `ToListAsync` with a `Summary`, and `ToListAsync` with a `Segment`. Since 3.2.0 every asynchronous one also has the overloads that take a `CancellationToken` — `ToListAsync(Filter, CancellationToken)`, `ToListAsync(Filter, bool, CancellationToken)`, the same two for `ToListAsyncDynamic` and for `ToListAsync` with a `Summary`, and `ToListAsync(Segment, CancellationToken)`. The policy is applied first, so a refusal is thrown whatever the token says; the token then reaches the count and the read. See [Cancellation](#cancellation). Since 3.6.0 every `Filter` and `Summary` method on the handle also takes `joinSources`, and since 3.7.0 the handle has `Join(JoinBy, joinSources)` and `Join(List<JoinBy>, joinSources)`, which return a `PolicyJoinedQuery<T>`: call `ApplyPolicy` first, then `Join`. See [The `Join` Extension](#the-join-extension-joinedqueryt).
 
 ```csharp
 var result = await db.Employees.ApplyPolicy(caller).ToListAsync(filter, cancellationToken);
@@ -2714,6 +2868,9 @@ All validation errors throw `LogicException` (inherits `Exception`) with one of 
 | `JoinQueryFiltersMismatch(target)` | `JoinSource[{target}]QueryFiltersMismatch` | Some of the joined queries call `IgnoreQueryFilters()` and some do not; EF Core would apply it to all of them |
 | `InvalidJoinType` | `JoinMustHasValidType` | Join `Type` is a number naming neither `Inner` nor `Left` |
 | `JoinHasTooManyConditions(most)` | `JoinMustHasAtMost[8]OnConditions` | Join with more than eight `On` conditions |
+| `JoinSourceMustBeOneQuery(target)` | `JoinSource[{target}]MustBeOneQuery` | Two `Join` calls of one joined query hand over different queries under one target name, compared ignoring case (3.7.0) |
+| `JoinedQueryAlreadyPaged` | `JoinedQueryTakesNoClauseAfterPage` | A joined query is given a `Join`, `Where`, `Order`, `Page`, `Group` or summary after its `Page`, or a filter bringing a condition, an order or a page (3.7.0) |
+| `JoinsBelongInJoin` | `JoinedQueryTakesJoinsThroughJoin` | A filter or summary ending a joined query carries `Joins` of its own (3.7.0) |
 | — | `Unsupported combination of DataType '{type}' and Operator '{op}'.` | A `DataType` and `Operator` pair the predicate builder does not support, such as `Guid` with `GreaterThan`. Raised when the predicate is built, after the value checks have passed |
 
 ---
@@ -2967,6 +3124,11 @@ These are numbered as this document numbers them. The website's [breaking-change
     *Changed in 3.6.0.* Two result columns that would have one name are refused, where one of them disappeared from the rows: an alias `CategoryName` beside the field `Category.Name`, with `AggregationAlias[CategoryName]CannotBeUsedInGroupByFields`, and the fields `CategoryName` and `Category.Name` together, with `GroupByFieldsMustBeUnique`.
 
     **Who is affected:** code reading such a column by reflection, whose property is now `int?` where it was `int`; a client that took the default of `FirstOrDefault` or `LastOrDefault` for a missing value; and a request that named one column twice.
+
+56. **Joins Can Be Written as a Chain**
+    *New in 3.7.0.* `query.Join(join, joinSources)` and `query.Join(joins, joinSources)` return a `JoinedQuery<T>`, and `PolicyQueryable<T>.Join` a `PolicyJoinedQuery<T>`, on which `Where`, `Order` and `Page` can name the joined aliases; see [The `Join` Extension](#the-join-extension-joinedqueryt). The chain runs as the `Filter` or `Summary` carrying the same `Joins`. Three `LogicException` messages are new: `JoinedQueryTakesNoClauseAfterPage`, `JoinedQueryTakesJoinsThroughJoin` and `JoinSource[{target}]MustBeOneQuery`.
+
+    **Who is affected:** nobody. The release only adds methods and types; no existing signature or behaviour changes. LINQ's own `Queryable.Join` takes an inner sequence and three selectors, so a call to it binds as before.
 
 ---
 

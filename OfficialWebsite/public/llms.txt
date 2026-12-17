@@ -4,7 +4,7 @@
 > opt-in field-level policy layer that decides what each caller may filter, sort, select, group,
 > aggregate and see, and a reflection cache that needs no setup.
 >
-> Version 3.6.0 · targets net6.0 · runs on .NET 6, 7, 8, 9, 10 · EF Core 6+ · MIT
+> Version 3.7.0 · targets net6.0 · runs on .NET 6, 7, 8, 9, 10 · EF Core 6+ · MIT
 > Docs: https://doc.dynamicwhere.com · Source: https://github.com/Sajadh92/DynamicWhere.ex
 
 This file is the whole library in one pass: every public type and member of the four packages, the
@@ -14,7 +14,7 @@ library. No other page is needed; where another page disagrees with this file, t
 Where a name is not in this file, it does not exist — do not invent members.
 
 ```
-dotnet add package DynamicWhere.ex --version 3.6.0
+dotnet add package DynamicWhere.ex --version 3.7.0
 dotnet add package DynamicWhere.ex.Policies.Redis                 # optional, same version as the core
 dotnet add package DynamicWhere.ex.Policies.EntityFrameworkCore   # optional, same version as the core
 dotnet add package DynamicWhere.ex.Policies.AspNetCore            # optional, same version as the core
@@ -106,15 +106,17 @@ Namespace of every public type:
 
 ```
 DynamicWhere.ex.Source                    Extension (all core extension methods), DwDates, DwDateOptions (date formats, 3.1.0)
+                                          JoinedQuery<T> (a joined chain, 3.7.0)
                                           DwText, DwTextOptions (case-insensitive matching, 3.5.0)
 DynamicWhere.ex.Classes.Core              Condition ConditionGroup ConditionSet OrderBy GroupBy AggregateBy PageBy
+                                          JoinBy JoinCondition (3.6.0)
 DynamicWhere.ex.Classes.Complex           Filter Segment Summary
 DynamicWhere.ex.Classes.Result            FilterResult<T> SegmentResult<T> SummaryResult
 DynamicWhere.ex.Enums                     DataType Operator Connector Direction Intersection Aggregator
-                                          TextMatching (3.5.0)
+                                          TextMatching (3.5.0) JoinType (3.6.0)
 DynamicWhere.ex.Exceptions                LogicException PolicyException
 
-DynamicWhere.ex.Policies.Source           PolicyExtensions (ApplyPolicy) PolicyQueryable<T>
+DynamicWhere.ex.Policies.Source           PolicyExtensions (ApplyPolicy) PolicyQueryable<T> PolicyJoinedQuery<T> (3.7.0)
 DynamicWhere.ex.Policies.Config           DwPolicy DwPolicyOptions DwCaps DwPolicyConfiguration (AddDwPolicies, Bind)
                                           DwPurposeCaps DwPageCaps (3.4.0)
 DynamicWhere.ex.Policies.Context          DwPolicyContext DwSubject
@@ -798,7 +800,8 @@ Path                              Where predicate generated
 ## 6. Extension methods
 
 `public static class Extension`, namespace `DynamicWhere.ex.Source` (the source file is spelled `Extention.cs`;
-the class is `Extension`). 28 public methods, all generic with `where T : class`. Every asynchronous one also has
+the class is `Extension`). 48 public methods, all generic with `where T : class`: the 28 below, the 18 taking
+`joinSources` (3.6.0) and the two `Join` (3.7.0), each listed in its own subsection. Every asynchronous one also has
 overloads taking a `CancellationToken` (3.2.0).
 
 ```
@@ -1156,6 +1159,82 @@ Rules & translation:
 - Under `ApplyPolicy`, the group floor counts records rather than joined rows (section 19), and `DefaultOrderAsTiebreak`
   also appends the key of every source that repeats the root, less a field this caller may not order by.
 
+### Join<T> and JoinedQuery<T> (3.7.0)
+
+```
+On IQueryable<T> query — starts a joined chain
+  Join<T>(JoinBy join, IReadOnlyDictionary<string, IQueryable> joinSources)          -> JoinedQuery<T>
+  Join<T>(List<JoinBy> joins, IReadOnlyDictionary<string, IQueryable> joinSources)   -> JoinedQuery<T>
+
+JoinedQuery<T> where T : class        sealed class, namespace DynamicWhere.ex.Source; no public constructor;
+                                      immutable; not an IQueryable
+Clauses, each returning a new JoinedQuery<T>
+  Join(JoinBy join, IReadOnlyDictionary<string, IQueryable> joinSources)
+  Join(List<JoinBy> joins, IReadOnlyDictionary<string, IQueryable> joinSources)
+  Where(Condition condition)
+  Where(ConditionGroup group)
+  Order(OrderBy order)
+  Order(List<OrderBy> orders)
+  Page(PageBy page)
+Composable endings, executing nothing
+  SelectRoot()                                                                        -> IQueryable<T>
+  Select(List<string> fields)                                                         -> IQueryable<T>
+  SelectDynamic(List<string> fields)                                                  -> IQueryable
+  Group(GroupBy groupBy)                                                              -> IQueryable
+  Filter(Filter filter)                                                               -> IQueryable<T>
+  FilterDynamic(Filter filter)                                                        -> IQueryable
+  Summary(Summary summary)                                                            -> IQueryable
+Terminal endings
+  ToList(Filter filter, bool getQueryString = false)                                  -> FilterResult<T>
+  ToListAsync(Filter filter, bool getQueryString = false)                             -> Task<FilterResult<T>>
+  ToListAsync(Filter filter, CancellationToken cancellationToken)                     -> Task<FilterResult<T>>
+  ToListAsync(Filter filter, bool getQueryString, CancellationToken cancellationToken) -> Task<FilterResult<T>>
+  ToListDynamic(Filter filter, bool getQueryString = false)                           -> FilterResult<dynamic>
+  ToListAsyncDynamic(Filter filter, bool getQueryString = false)                      -> Task<FilterResult<dynamic>>
+  ToListAsyncDynamic(Filter filter, CancellationToken cancellationToken)              -> Task<FilterResult<dynamic>>
+  ToListAsyncDynamic(Filter filter, bool getQueryString, CancellationToken cancellationToken) -> Task<FilterResult<dynamic>>
+  ToList(Summary summary, bool getQueryString = false)                                -> SummaryResult
+  ToListAsync(Summary summary, bool getQueryString = false)                           -> Task<SummaryResult>
+  ToListAsync(Summary summary, CancellationToken cancellationToken)                   -> Task<SummaryResult>
+  ToListAsync(Summary summary, bool getQueryString, CancellationToken cancellationToken) -> Task<SummaryResult>
+```
+
+There is no `ToListAsync(Segment)`, no `IEnumerable<T>` overload of `Join` (use `list.AsQueryable().Join(...)`), and
+no `AsQueryable()` on the joined query. Under `ApplyPolicy` use `PolicyQueryable<T>.Join`, which returns
+`PolicyJoinedQuery<T>` (section 13); call `ApplyPolicy` before `Join`.
+
+- Why a type of its own: `Where`, `Order` and `Page` take and return `IQueryable<T>`, and after a join a row is no longer
+  a T, so an `IQueryable<T>` has nowhere to keep the aliases. The joined query records each clause; the ending runs them
+  as the `Filter` or `Summary` carrying the same `Joins` would run, through the `joinSources` overloads: the same SQL.
+- `SelectRoot()` = the whole root rows the joins and conditions keep, ordered and paged as the chain says; the way back
+  to plain LINQ and EF Core: `joined.SelectRoot().ToListAsync()`. `Select` names root fields only (a joined one throws
+  `TypedSelectField[<field>]CannotReferenceJoinedAlias`); `SelectDynamic` names root fields, `alias.Field` or a whole alias.
+- `Join`: a later call's joins follow the joins already made, whatever their `Sort`; a `Sort` orders a join among the
+  joins of its own call only. An empty list joins nothing and the chain runs as a plain query. Only the joins' own
+  targets are read from `joinSources` (trimmed, ignoring case), and the query found is kept for the rest of the chain.
+- `Where`: several are combined by AND. An AND group, or an OR group holding one item, is merged into the AND, so a chain
+  of plain conditions grows no deeper (`DwCaps.MaxConditionDepth`); any other group becomes a sub-group.
+- `Order`: a later call replaces the earlier orders, as on a plain query; an empty list changes nothing.
+- `Page`: the last clause. After it `Join`, `Where`, `Order`, `Page`, `Group`, `Summary`, `ToList(Summary)`,
+  `ToListAsync(Summary, ...)`, and a filter ending the chain that brings a condition (at any depth), an order or a page,
+  throw `JoinedQueryTakesNoClauseAfterPage`. `SelectRoot`, `Select`, `SelectDynamic` and a filter with only `Selects`
+  are fine: they read the page.
+- Ending with a filter: conditions = the chain's AND the filter's; orders = the filter's when it has any, else the
+  chain's; page = the filter's, else the chain's; `Selects` = the filter's.
+- Ending with a summary or `Group`: conditions = the chain's AND the summary's; the chain's orders are left out (they
+  order rows); the summary's own `Orders`, `Having` and `Page` apply as given.
+- A filter or summary ending the chain whose `Joins` holds any entry throws `JoinedQueryTakesJoinsThroughJoin`. Null or
+  empty is fine.
+- A target is one query for the whole chain: two `Join` calls handing over different query references under one target
+  name (ignoring case) throw `JoinSource[<target>]MustBeOneQuery`. `db.X.AsNoTracking()` is a new reference on every
+  call, so build the dictionary once and pass it to every `Join`.
+- Arguments are copied when each method is called and never modified (unlike the plain methods, section 6 rules), so a
+  later edit changes nothing and one joined query can end several times: a list and a summary of the same rows.
+- Without a policy a clause is checked by the call that writes it: an unknown field, alias or target, a bad page or a
+  bad join throws `LogicException` there, so a condition on an alias goes after the `Join` that makes it. `Join` runs
+  the `[DwEntity(RequirePolicy = true)]` guard for T and for every joined type.
+- Null arguments throw `ArgumentNullException` naming the parameter, before anything else is read.
+
 ---
 
 ## 7. Grouping and aggregation — Group<T>, Summary<T>, ToList(Summary)
@@ -1346,6 +1425,13 @@ JoinSource[<target>]QueryProviderMismatch                              mixes Enu
 JoinSource[<target>]QueryFiltersMismatch                               IgnoreQueryFilters() on some joined queries and not others
 JoinMustHasValidType                                                   Type is a number naming no JoinType
 JoinMustHasAtMost[8]OnConditions                                       more than eight On conditions
+JoinSource[<target>]MustBeOneQuery                                     two Join calls of one joined query hand over different
+                                                                       queries under one target name, ignoring case. 3.7.0
+JoinedQueryTakesNoClauseAfterPage                                      a joined query given Join, Where, Order, Page, Group or a
+                                                                       summary after Page, or a filter bringing a condition, an
+                                                                       order or a page. 3.7.0
+JoinedQueryTakesJoinsThroughJoin                                       a filter or summary ending a joined query carries Joins.
+                                                                       3.7.0
 Unsupported combination of DataType '<DataType>' and Operator '<Operator>'.     a pair outside the section 4 table
 ```
 
@@ -1743,6 +1829,10 @@ Each of these compiles, passes validation, and returns something other than what
     and they do not use `ILIKE` either.
 19. **A join changes what a row is (3.6.0).** `TotalCount`, paging and every aggregate run over joined rows. Order by a key
     of the side that repeats as well as the root's, and do not sum a root field across a one-to-many join.
+20. **A joined query's orders do not reach a summary (3.7.0).** `joined.Order(...).ToList(summary)` and `.Group(...)`
+    leave the chain's orders out, because they order rows; put the order in `Summary.Orders`. And under `ApplyPolicy`,
+    `SelectRoot`, `Select` and `SelectDynamic` take `DwCaps.DefaultPageSize` when the chain has no `Page`, so
+    `guarded.SelectRoot()` read whole is one page, not every row.
 
 ---
 
@@ -2306,6 +2396,10 @@ on a type whose values are transformed on the way out for this caller
   FilterDynamic(Filter filter)        -> IQueryable
   Summary(Summary summary)            -> IQueryable
 
+Joined chain (3.7.0): records the joins; nothing is judged until the chain ends
+  Join(JoinBy join, IReadOnlyDictionary<string, IQueryable> joinSources)          -> PolicyJoinedQuery<T>
+  Join(List<JoinBy> joins, IReadOnlyDictionary<string, IQueryable> joinSources)   -> PolicyJoinedQuery<T>
+
 Other
   AsUnguardedQueryable()              -> IQueryable<T>
   LastTrace                           : PolicyTrace?
@@ -2361,6 +2455,59 @@ Rules:
     `QueryStringDenied` refusal.
 - Refusals throw `PolicyException` (a `LogicException`) from the handle method.
   - With `DwPolicyOptions.AuditRefusals` on, the terminal and composable methods also write the refusal to the context's audit buffer on its way out, once, without changing or catching it (section 22).
+
+### PolicyJoinedQuery<T> (3.7.0)
+
+```
+PolicyJoinedQuery<T> where T : class   sealed class, namespace DynamicWhere.ex.Policies.Source; no public constructor;
+                                       immutable; not an IQueryable. Returned by PolicyQueryable<T>.Join.
+  LastTrace                                                                           : PolicyTrace?
+Clauses, each returning a new PolicyJoinedQuery<T>
+  Join(JoinBy join, IReadOnlyDictionary<string, IQueryable> joinSources)
+  Join(List<JoinBy> joins, IReadOnlyDictionary<string, IQueryable> joinSources)
+  Where(Condition condition)
+  Where(ConditionGroup group)
+  Order(OrderBy order)
+  Order(List<OrderBy> orders)
+  Page(PageBy page)
+Composable endings
+  SelectRoot()                                                                        -> PolicyQueryable<T>
+  Select(List<string> fields)                                                         -> PolicyQueryable<T>
+  SelectDynamic(List<string> fields)                                                  -> IQueryable
+  Group(GroupBy groupBy)                                                              -> IQueryable
+  Filter(Filter filter)                                                               -> PolicyQueryable<T>
+  FilterDynamic(Filter filter)                                                        -> IQueryable
+  Summary(Summary summary)                                                            -> IQueryable
+Terminal endings
+  ToList(Filter filter, bool getQueryString = false)                                  -> FilterResult<T>
+  ToListAsync(Filter filter, bool getQueryString = false)                             -> Task<FilterResult<T>>
+  ToListAsync(Filter filter, CancellationToken cancellationToken)                     -> Task<FilterResult<T>>
+  ToListAsync(Filter filter, bool getQueryString, CancellationToken cancellationToken) -> Task<FilterResult<T>>
+  ToListDynamic(Filter filter, bool getQueryString = false)                           -> FilterResult<dynamic>
+  ToListAsyncDynamic(Filter filter, bool getQueryString = false)                      -> Task<FilterResult<dynamic>>
+  ToListAsyncDynamic(Filter filter, CancellationToken cancellationToken)              -> Task<FilterResult<dynamic>>
+  ToListAsyncDynamic(Filter filter, bool getQueryString, CancellationToken cancellationToken) -> Task<FilterResult<dynamic>>
+  ToList(Summary summary, bool getQueryString = false)                                -> SummaryResult
+  ToListAsync(Summary summary, bool getQueryString = false)                           -> Task<SummaryResult>
+  ToListAsync(Summary summary, CancellationToken cancellationToken)                   -> Task<SummaryResult>
+  ToListAsync(Summary summary, bool getQueryString, CancellationToken cancellationToken) -> Task<SummaryResult>
+```
+
+- The guarded mirror of `JoinedQuery<T>` (section 6), method for method, with the same chain rules and the same three
+  error strings. The ending hands the whole request, a `Filter` or `Summary` carrying the joins, to the handle's
+  `joinSources` methods, so it is judged once by the code that judges that filter: forced predicates, masks, join keys,
+  cardinality, caps, the group floor, the audit.
+- At a clause only null arguments, the request's shape (null entries, a join of no known type), `MustBeOneQuery` and
+  the `Page`-is-last rule are checked. Names, types and permissions are judged when the chain ends, so nothing is
+  refused, traced or audited twice, and no early check tells a `Strict` caller what a field is.
+- `DwCaps.MaxJoins`, `MaxConditions`, `MaxConditionDepth` and the other caps count the whole chain, the host's own
+  clauses included: six `Join` calls of one join each are `CapExceeded` (9) under the default `MaxJoins` of 5.
+- `SelectRoot`, `Select` and `SelectDynamic` take `DwCaps.DefaultPageSize` when the chain has no `Page` and the
+  deployment sets one. `Group` takes no page, not even the default.
+- `SelectDynamic`, `Group`, `FilterDynamic` and `Summary` throw `TransformRequiresMaterialization` (16) when a value
+  would be transformed for this caller, and name themselves in `SourceOrigin`. Use `ToListDynamic` or `ToList(Summary)`.
+- `LastTrace` is the handle's `PolicyQueryable<T>.LastTrace`: set by the method that ends the chain, and the only place
+  a composable ending's decisions can be read.
 
 ### Default order — `[DwEntity(DefaultOrder = ...)]` (3.1.0)
 
@@ -2473,8 +2620,8 @@ DwPolicy.Configure(new DwPolicyOptions { DefaultOrderAsTiebreak = true });   // 
 
 ### [DwEntity(RequirePolicy = true)] enforcement
 
-- All 46 public methods of `DynamicWhere.ex.Source.Extension` (the `IQueryable<T>` and `IEnumerable<T>` overloads, the 18
-  taking `joinSources` included) run the guard first, and those also run it for the type of every joined source.
+- All 48 public methods of `DynamicWhere.ex.Source.Extension` (the `IQueryable<T>` and `IEnumerable<T>` overloads, the 18
+  taking `joinSources` and the two `Join` included) run the guard first, and those also run it for the type of every joined source.
   - They throw `PolicyException` with `ErrorCode = PolicyRequired` (10) when `T` requires a policy and the call is not running inside a `PolicyQueryable<T>` method.
 - Composables such as `Select` and `Where` throw when called, not when enumerated.
 - The exception carries:
@@ -4784,7 +4931,7 @@ DwPolicyContext caller = await DwPolicy.PrepareAsync(new DwPolicyContext().WithS
 ## 27. Redis package — DynamicWhere.ex.Policies.Redis
 
 ```
-net6.0   dependencies: DynamicWhere.ex 3.6.0, StackExchange.Redis 2.8.24   namespace DynamicWhere.ex.Policies.Redis
+net6.0   dependencies: DynamicWhere.ex 3.7.0, StackExchange.Redis 2.8.24   namespace DynamicWhere.ex.Policies.Redis
 
 new RedisPolicyStore(IConnectionMultiplexer redis, string? prefix = null, Func<string, Type?>? resolveType = null)
     : IDwPolicyWritableStore
@@ -4845,7 +4992,7 @@ DwPolicy.Configure(options, await StorePolicyProvider.CreateAsync(store, options
 ## 28. Entity Framework Core package — DynamicWhere.ex.Policies.EntityFrameworkCore
 
 ```
-net6.0   dependencies: DynamicWhere.ex 3.6.0, Microsoft.EntityFrameworkCore.Relational 6.0.22
+net6.0   dependencies: DynamicWhere.ex 3.7.0, Microsoft.EntityFrameworkCore.Relational 6.0.22
 namespace DynamicWhere.ex.Policies.EntityFrameworkCore      no raw SQL; any EF Core relational provider; ships no migrations
 
 new EfPolicyStore(Func<DbContext> contexts, Func<string, Type?>? resolveType = null)    : IDwPolicyWritableStore
@@ -4934,7 +5081,7 @@ EfTokenVault:
 ## 29. ASP.NET Core package — DynamicWhere.ex.Policies.AspNetCore
 
 ```
-net6.0   dependencies: DynamicWhere.ex 3.6.0, FrameworkReference Microsoft.AspNetCore.App
+net6.0   dependencies: DynamicWhere.ex 3.7.0, FrameworkReference Microsoft.AspNetCore.App
 namespace DynamicWhere.ex.Policies.AspNetCore
 ```
 
@@ -6055,6 +6202,13 @@ MemoryCalculationInput
 ### History
 
 ```
+3.7.0   Join is an extension method of its own, returning a chain whose Where, Order and Page can name the aliases.
+        - New. Extension.Join<T>(JoinBy, joinSources) and Join<T>(List<JoinBy>, joinSources) -> JoinedQuery<T>, and
+          PolicyQueryable<T>.Join -> PolicyJoinedQuery<T>, each run as the Filter or Summary carrying the same Joins.
+          Sections 6 and 13.
+        - New. 3 core error strings: JoinSource[<target>]MustBeOneQuery, JoinedQueryTakesNoClauseAfterPage,
+          JoinedQueryTakesJoinsThroughJoin (section 8).
+        - No existing signature or behaviour changes.
 3.6.0   Filter and Summary can join sources that share no navigation, under the policy of every source they join.
         - New. Filter.Joins and Summary.Joins, a List<JoinBy> (Sort, Type, Target, Alias, On), with JoinCondition
           (LeftField, RightField) and JoinType (Inner=0, Left=1); 18 new Extension overloads and their

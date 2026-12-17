@@ -18,7 +18,7 @@ export default function Page() {
       <p>
         Every validation failure in DynamicWhere.ex throws a{" "}
         <code>LogicException</code> (which inherits from <code>Exception</code>).
-        The <code>Message</code> property carries one of the 48 stable error strings
+        The <code>Message</code> property carries one of the 51 stable error strings
         listed below, so you can pattern‑match them in middleware and surface
         meaningful problems to API callers.
       </p>
@@ -99,7 +99,7 @@ export default function Page() {
 });`}</Code>
       </Callout>
 
-      <h2 id="all-errors">All 48 error codes</h2>
+      <h2 id="all-errors">All 51 error codes</h2>
       <p>
         Codes wrapped in <code>(parens)</code> are parameterized — the bracketed
         token in the message is replaced at runtime with the offending operator,
@@ -498,6 +498,21 @@ export default function Page() {
             <td><code>JoinHasTooManyConditions(most)</code></td>
             <td><code>JoinMustHasAtMost[8]OnConditions</code></td>
             <td><code>JoinBy.On</code> holds more than eight conditions</td>
+          </tr>
+          <tr>
+            <td><code>JoinSourceMustBeOneQuery(target)</code></td>
+            <td><code>{`JoinSource[{target}]MustBeOneQuery`}</code></td>
+            <td>Two <code>Join</code> calls of one joined query hand over different queries under one target name, compared ignoring case (3.7.0). See <Link href="/docs/extensions/join#rules"><code>.Join</code></Link></td>
+          </tr>
+          <tr>
+            <td><code>JoinedQueryAlreadyPaged</code></td>
+            <td><code>JoinedQueryTakesNoClauseAfterPage</code></td>
+            <td>A joined query is given a clause after its <code>Page</code>: a <code>Join</code>, <code>Where</code>, <code>Order</code>, <code>Page</code>, <code>Group</code> or summary, or a filter bringing a condition, an order or a page (3.7.0)</td>
+          </tr>
+          <tr>
+            <td><code>JoinsBelongInJoin</code></td>
+            <td><code>JoinedQueryTakesJoinsThroughJoin</code></td>
+            <td>A filter or summary ending a joined query carries <code>Joins</code> of its own (3.7.0)</td>
           </tr>
         </tbody>
       </table>

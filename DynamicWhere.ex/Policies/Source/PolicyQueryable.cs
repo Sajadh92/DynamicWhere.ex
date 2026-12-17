@@ -853,6 +853,62 @@ public sealed class PolicyQueryable<T> where T : class
 
     // --------------------------------------------------------- dynamic joins (terminal & composable)
 
+    /// <summary>Joins one source and starts a guarded chain of clauses over the joined rows.</summary>
+    /// <param name="join">The join. Never modified.</param>
+    /// <param name="joinSources">
+    /// Allowed joinable query sources keyed by target name. Only the join's own target is read, and the query found
+    /// for it is kept for the rest of the chain.
+    /// </param>
+    /// <returns>A <see cref="PolicyJoinedQuery{T}"/> over this handle.</returns>
+    /// <remarks>
+    /// Nothing is judged here. The chain records its clauses and the method that ends it runs them as one request
+    /// through the joined methods of this handle, so the policy reads the whole request once, as it reads a filter
+    /// carrying the same joins.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="join"/> or <paramref name="joinSources"/> is null.</exception>
+    /// <exception cref="LogicException">Thrown when the join is of no known type or its <c>On</c> list holds a null entry.</exception>
+    public PolicyJoinedQuery<T> Join(JoinBy join, IReadOnlyDictionary<string, IQueryable> joinSources)
+    {
+        if (join is null)
+        {
+            throw new ArgumentNullException(nameof(join));
+        }
+
+        return Join(new List<JoinBy> { join }, joinSources);
+    }
+
+    /// <summary>Joins several sources and starts a guarded chain of clauses over the joined rows.</summary>
+    /// <param name="joins">
+    /// The joins, in the order of their <see cref="JoinBy.Sort"/> values. An empty list joins nothing. Never modified.
+    /// </param>
+    /// <param name="joinSources">
+    /// Allowed joinable query sources keyed by target name. Only the joins' own targets are read, and the queries
+    /// found for them are kept for the rest of the chain.
+    /// </param>
+    /// <returns>A <see cref="PolicyJoinedQuery{T}"/> over this handle.</returns>
+    /// <remarks>
+    /// Nothing is judged here. See <see cref="Join(JoinBy, IReadOnlyDictionary{string, IQueryable})"/>.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="joins"/> or <paramref name="joinSources"/> is null.</exception>
+    /// <exception cref="LogicException">
+    /// Thrown when the list holds a null entry or a join of no known type, or when two of its joins name one target
+    /// and the dictionary holds a different query under each spelling.
+    /// </exception>
+    public PolicyJoinedQuery<T> Join(List<JoinBy> joins, IReadOnlyDictionary<string, IQueryable> joinSources)
+    {
+        if (joins is null)
+        {
+            throw new ArgumentNullException(nameof(joins));
+        }
+
+        if (joinSources is null)
+        {
+            throw new ArgumentNullException(nameof(joinSources));
+        }
+
+        return new PolicyJoinedQuery<T>(this, JoinedRequest.Of(joins, joinSources));
+    }
+
     /// <summary>Applies a filter carrying dynamic joins and returns the matching page of root entities.</summary>
     /// <param name="filter">The caller's filter. Never modified.</param>
     /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
@@ -1272,7 +1328,26 @@ public sealed class PolicyQueryable<T> where T : class
     /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
     public IQueryable FilterDynamic(
         Filter filter,
-        IReadOnlyDictionary<string, IQueryable> joinSources)
+        IReadOnlyDictionary<string, IQueryable> joinSources) =>
+        FilterDynamic(filter, joinSources, nameof(FilterDynamic), nameof(ToListDynamic));
+
+    /// <summary>
+    /// Applies a filter carrying dynamic joins and returns a dynamic query without executing it, refusing it in the
+    /// name of the method the caller wrote.
+    /// </summary>
+    /// <param name="filter">The caller's filter. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <param name="method">The method the caller wrote, named by a refusal.</param>
+    /// <param name="instead">The method a refusal names in its place.</param>
+    /// <remarks>
+    /// A joined query ends its <c>SelectDynamic</c> here, and a refusal naming <c>FilterDynamic</c> would send its
+    /// caller looking for a call they never made.
+    /// </remarks>
+    internal IQueryable FilterDynamic(
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        string method,
+        string instead)
     {
         if (joinSources is null)
         {
@@ -1281,13 +1356,13 @@ public sealed class PolicyQueryable<T> where T : class
 
         try
         {
-            RefuseUnmaterialized(nameof(FilterDynamic), nameof(ToListDynamic));
+            RefuseUnmaterialized(method, instead);
 
             PolicyTrace trace = NewTrace();
             FilterSanitizer.SanitizedJoinPlan<Filter> plan = SanitizeJoined(
                 filter, joinSources, trace, isTypedRootProjection: false);
 
-            RefuseUnmaterializedJoined(plan.JoinedEntities, nameof(FilterDynamic), nameof(ToListDynamic));
+            RefuseUnmaterializedJoined(plan.JoinedEntities, method, instead);
 
             using (PolicyScope.Enter(_context, LastTrace))
             {
@@ -1306,7 +1381,49 @@ public sealed class PolicyQueryable<T> where T : class
     /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
     public IQueryable Summary(
         Summary summary,
-        IReadOnlyDictionary<string, IQueryable> joinSources)
+        IReadOnlyDictionary<string, IQueryable> joinSources) =>
+        Summary(summary, joinSources, nameof(Summary), "ToList(Summary, joinSources)");
+
+    /// <summary>
+    /// Applies a summary carrying dynamic joins and returns the grouped query without executing it, refusing it in
+    /// the name of the method the caller wrote.
+    /// </summary>
+    /// <param name="summary">The caller's summary. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <param name="method">The method the caller wrote, named by a refusal.</param>
+    /// <param name="instead">The method a refusal names in its place.</param>
+    internal IQueryable Summary(
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        string method,
+        string instead) =>
+        SummaryJoined(summary, joinSources, method, instead, paged: true);
+
+    /// <summary>
+    /// Groups across dynamic joins and returns the grouped query without executing it.
+    /// </summary>
+    /// <param name="summary">A summary carrying the grouping, the joins and the conditions, and no page.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <remarks>
+    /// A joined query's <c>Group</c>, which takes no page for the reason <see cref="Group(GroupBy)"/> takes none.
+    /// </remarks>
+    internal IQueryable Group(Summary summary, IReadOnlyDictionary<string, IQueryable> joinSources) =>
+        SummaryJoined(summary, joinSources, nameof(Group), "ToList(Summary)", paged: false);
+
+    /// <summary>
+    /// Sanitizes a summary carrying dynamic joins and returns the grouped query without executing it.
+    /// </summary>
+    /// <param name="summary">The caller's summary. Never modified.</param>
+    /// <param name="joinSources">Allowed joinable query sources keyed by target name.</param>
+    /// <param name="method">The method the caller wrote, named by a refusal.</param>
+    /// <param name="instead">The method a refusal names in its place.</param>
+    /// <param name="paged">False for a grouping, which takes no page, not even the default one.</param>
+    private IQueryable SummaryJoined(
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        string method,
+        string instead,
+        bool paged)
     {
         if (joinSources is null)
         {
@@ -1315,12 +1432,20 @@ public sealed class PolicyQueryable<T> where T : class
 
         try
         {
-            RefuseUnmaterialized(nameof(Summary), "ToList(Summary, joinSources)");
+            RefuseUnmaterialized(method, instead);
 
             PolicyTrace trace = NewTrace();
             FilterSanitizer.SanitizedJoinPlan<Summary> plan = SanitizeJoined(summary, joinSources, trace);
 
-            RefuseUnmaterializedJoined(plan.JoinedEntities, nameof(Summary), "ToList(Summary, joinSources)");
+            RefuseUnmaterializedJoined(plan.JoinedEntities, method, instead);
+
+            // The sanitizer fills a page in from DwCaps.DefaultPageSize for a summary that sent none. A grouping
+            // has none to send, so what came back would be the first groups in no particular order, with nothing
+            // its caller could pass to reach the rest.
+            if (!paged)
+            {
+                plan.Clause.Page = null;
+            }
 
             using (PolicyScope.Enter(_context, LastTrace))
             {

@@ -4,6 +4,22 @@
 GET {{DynamicWhere.API_HostAddress}}/api/JoinTest/run-all
 Accept: application/json
 
+### Join extension: Join(...).Where(...).Order(...).Page(...).SelectDynamic(...) against the same Filter
+GET {{DynamicWhere.API_HostAddress}}/api/JoinTest/extension/chain
+Accept: application/json
+
+### Join extension: two Join calls, a condition on an alias, SelectRoot() and EF Core's ToListAsync
+GET {{DynamicWhere.API_HostAddress}}/api/JoinTest/extension/root-rows
+Accept: application/json
+
+### Join extension: one joined query ended as a list and as a summary that agree
+GET {{DynamicWhere.API_HostAddress}}/api/JoinTest/extension/list-and-summary
+Accept: application/json
+
+### Join extension: a clause after Page, and joins inside the ending request, each refused with its code
+GET {{DynamicWhere.API_HostAddress}}/api/JoinTest/extension/refusals
+Accept: application/json
+
 ### Live dynamic Filter with Left Join (Orders -> Customers, including owned ContactInfo.Email)
 # JoinType: 0 = Inner, 1 = Left | Direction: 0 = Ascending, 1 = Descending
 POST {{DynamicWhere.API_HostAddress}}/api/JoinTest/orders/filter-dynamic?getQueryString=true
@@ -88,4 +104,12 @@ Accept: application/json
 
 ### Guarded Policy Join: the group floor counts people, not joined rows
 GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/group-floor-counts-people
+Accept: application/json
+
+### Guarded Join extension: the self-join as a chain, scoped, masked and narrowed as the Filter is
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/extension-masked-and-scoped
+Accept: application/json
+
+### Guarded Join extension: DwCaps.MaxJoins counts the joins of every Join call in the chain
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/extension-cap-counts-the-chain
 Accept: application/json

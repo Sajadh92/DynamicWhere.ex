@@ -1,0 +1,3404 @@
+[
+  {
+    "Name": "Text Equal",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "1 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND name == \u0022vintage 007 desk\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text IEqual",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "1 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND TO_LOWER(name) == \u0022vintage 007 desk\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text NotEqual",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "499 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND name != \u0022vintage 007 desk\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text INotEqual",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "499 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND TO_LOWER(name) != \u0022vintage 007 desk\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text Contains",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "33 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND name LIKE \u0022*Lamp*\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text IContains",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "71 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND TO_LOWER(name) LIKE \u0022*lamp*\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text NotContains",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "467 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND NOT name LIKE \u0022*Lamp*\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text INotContains",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "429 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND NOT TO_LOWER(name) LIKE \u0022*lamp*\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text StartsWith",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "31 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND name LIKE \u0022Smart*\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text IStartsWith",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "60 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND TO_LOWER(name) LIKE \u0022smart*\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text NotStartsWith",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "469 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND NOT name LIKE \u0022Smart*\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text INotStartsWith",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "440 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND NOT TO_LOWER(name) LIKE \u0022smart*\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text EndsWith",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "36 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND name LIKE \u0022*Chair\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text IEndsWith",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "61 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND TO_LOWER(name) LIKE \u0022*chair\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text NotEndsWith",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "464 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND NOT name LIKE \u0022*Chair\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text INotEndsWith",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "439 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND NOT TO_LOWER(name) LIKE \u0022*chair\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text In",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "3 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND ((name == \u0022vintage 007 desk\u0022 OR name == \u0022Vintage 042 Phone\u0022) OR name == \u0022mini 099 desk\u0022))",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text IIn",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "2 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND (TO_LOWER(name) == \u0022vintage 007 desk\u0022 OR TO_LOWER(name) == \u0022vintage 042 phone\u0022))",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text NotIn",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "498 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND (name != \u0022vintage 007 desk\u0022 AND name != \u0022Vintage 042 Phone\u0022))",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text INotIn",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "498 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (name IS NOT NULL AND (TO_LOWER(name) != \u0022vintage 007 desk\u0022 AND TO_LOWER(name) != \u0022vintage 042 phone\u0022))",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text Equal on text field (Description)",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "1 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (description IS NOT NULL AND description == \u0022A wireless and wireless item number 10\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text Contains on text field (Description)",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "120 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (description IS NOT NULL AND description LIKE \u0022*wireless*\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Text IContains on text field (Description)",
+    "Area": "Condition: Text",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "120 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (description IS NOT NULL AND TO_LOWER(description) LIKE \u0022*wireless*\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "FullText: words in another order (Contains \u0022wireless premium\u0022)",
+    "Area": "FullText",
+    "Workaround": false,
+    "Informational": true,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "0 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (description IS NOT NULL AND description LIKE \u0022*wireless premium*\u0022)",
+    "Note": "LIKE 0 rows vs DSL match (operator and) 22 rows",
+    "Cause": null
+  },
+  {
+    "Name": "FullText: inflected form (Contains \u0022items\u0022, text holds \u0022item\u0022)",
+    "Area": "FullText",
+    "Workaround": false,
+    "Informational": true,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "0 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (description IS NOT NULL AND description LIKE \u0022*items*\u0022)",
+    "Note": "LIKE 0 rows vs DSL match (mapping\u0027s standard analyzer, no stemmer) 0 rows vs DSL match (english analyzer at query time) 500 rows",
+    "Cause": null
+  },
+  {
+    "Name": "FullText: other case (Contains \u0022WIRELESS\u0022)",
+    "Area": "FullText",
+    "Workaround": false,
+    "Informational": true,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "0 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (description IS NOT NULL AND description LIKE \u0022*WIRELESS*\u0022)",
+    "Note": "LIKE 0 rows vs DSL match 120 rows",
+    "Cause": null
+  },
+  {
+    "Name": "Number Equal (int)",
+    "Area": "Condition: Number",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "2 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (stock IS NOT NULL AND stock == 50)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Number Equal (double)",
+    "Area": "Condition: Number",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "1 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (price IS NOT NULL AND price == 799.49)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Number NotEqual",
+    "Area": "Condition: Number",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "498 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (stock IS NOT NULL AND stock != 50)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Number GreaterThan",
+    "Area": "Condition: Number",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "244 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (price IS NOT NULL AND price \u003E 500)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Number GreaterThanOrEqual",
+    "Area": "Condition: Number",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "130 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (stock IS NOT NULL AND stock \u003E= 150)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Number LessThan",
+    "Area": "Condition: Number",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "12 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (price IS NOT NULL AND price \u003C 25.5)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Number LessThanOrEqual",
+    "Area": "Condition: Number",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "25 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (stock IS NOT NULL AND stock \u003C= 10)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Number Between",
+    "Area": "Condition: Number",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "51 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE ((price IS NOT NULL AND price \u003E= 100) AND price \u003C= 200)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Number NotBetween",
+    "Area": "Condition: Number",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "95 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (price IS NOT NULL AND (price \u003C 100 OR price \u003E 900))",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Number In",
+    "Area": "Condition: Number",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "4 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (stock IS NOT NULL AND ((stock == 10 OR stock == 20) OR stock == 30))",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Number NotIn",
+    "Area": "Condition: Number",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "496 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (stock IS NOT NULL AND ((stock != 10 AND stock != 20) AND stock != 30))",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Number GreaterThan on nullable (DiscountPrice)",
+    "Area": "Condition: Number",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "112 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (discountPrice IS NOT NULL AND discountPrice \u003E 300)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Boolean Equal true",
+    "Area": "Condition: Boolean",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "321 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (isActive IS NOT NULL AND isActive == true)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Boolean Equal false",
+    "Area": "Condition: Boolean",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "179 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (isActive IS NOT NULL AND isActive == false)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Boolean NotEqual",
+    "Area": "Condition: Boolean",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "267 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM orders\n| WHERE (isPaid IS NOT NULL AND isPaid != true)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "DateTime Equal (instant)",
+    "Area": "Condition: Date",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.WhereClauseVisitor.VisitDateTimeMethod(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitBinary(BinaryExpression node)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: date literals arrive as DateTime.Parse(...), which LINQ to ES|QL does not evaluate (EF Core folds it to a constant)"
+  },
+  {
+    "Name": "DateTime Equal (instant) [workaround]",
+    "Area": "Condition: Date",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "1 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE createdAt == \u00222025-12-09T01:23:24.000Z\u0022",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "DateTime NotEqual",
+    "Area": "Condition: Date",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.WhereClauseVisitor.VisitDateTimeMethod(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitBinary(BinaryExpression node)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: date literals arrive as DateTime.Parse(...), which LINQ to ES|QL does not evaluate (EF Core folds it to a constant)"
+  },
+  {
+    "Name": "DateTime NotEqual [workaround]",
+    "Area": "Condition: Date",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "499 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE createdAt != \u00222025-12-09T01:23:24.000Z\u0022",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "DateTime GreaterThan",
+    "Area": "Condition: Date",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.WhereClauseVisitor.VisitDateTimeMethod(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitBinary(BinaryExpression node)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: date literals arrive as DateTime.Parse(...), which LINQ to ES|QL does not evaluate (EF Core folds it to a constant)"
+  },
+  {
+    "Name": "DateTime GreaterThan [workaround]",
+    "Area": "Condition: Date",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "103 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE createdAt \u003E \u00222025-06-01T00:00:00.000Z\u0022",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "DateTime GreaterThanOrEqual",
+    "Area": "Condition: Date",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.WhereClauseVisitor.VisitDateTimeMethod(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitBinary(BinaryExpression node)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: date literals arrive as DateTime.Parse(...), which LINQ to ES|QL does not evaluate (EF Core folds it to a constant)"
+  },
+  {
+    "Name": "DateTime GreaterThanOrEqual [workaround]",
+    "Area": "Condition: Date",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "103 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE createdAt \u003E= \u00222025-06-01T12:00:00.000Z\u0022",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "DateTime LessThan",
+    "Area": "Condition: Date",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.WhereClauseVisitor.VisitDateTimeMethod(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitBinary(BinaryExpression node)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: date literals arrive as DateTime.Parse(...), which LINQ to ES|QL does not evaluate (EF Core folds it to a constant)"
+  },
+  {
+    "Name": "DateTime LessThan [workaround]",
+    "Area": "Condition: Date",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "19 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE createdAt \u003C \u00222023-03-01T00:00:00.000Z\u0022",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "DateTime LessThanOrEqual",
+    "Area": "Condition: Date",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.WhereClauseVisitor.VisitDateTimeMethod(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitBinary(BinaryExpression node)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: date literals arrive as DateTime.Parse(...), which LINQ to ES|QL does not evaluate (EF Core folds it to a constant)"
+  },
+  {
+    "Name": "DateTime LessThanOrEqual [workaround]",
+    "Area": "Condition: Date",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "19 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE createdAt \u003C= \u00222023-03-01T06:30:00.000Z\u0022",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "DateTime Between",
+    "Area": "Condition: Date",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.WhereClauseVisitor.VisitDateTimeMethod(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitBinary(BinaryExpression node)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: date literals arrive as DateTime.Parse(...), which LINQ to ES|QL does not evaluate (EF Core folds it to a constant)"
+  },
+  {
+    "Name": "DateTime Between [workaround]",
+    "Area": "Condition: Date",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "38 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (createdAt \u003E= \u00222024-01-01T00:00:00.000Z\u0022 AND createdAt \u003C= \u00222024-03-31T00:00:00.000Z\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "DateTime NotBetween",
+    "Area": "Condition: Date",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.WhereClauseVisitor.VisitDateTimeMethod(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitBinary(BinaryExpression node)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: date literals arrive as DateTime.Parse(...), which LINQ to ES|QL does not evaluate (EF Core folds it to a constant)"
+  },
+  {
+    "Name": "DateTime NotBetween [workaround]",
+    "Area": "Condition: Date",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "172 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (createdAt \u003C \u00222023-06-01T00:00:00.000Z\u0022 OR createdAt \u003E \u00222025-06-01T00:00:00.000Z\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Date Equal (by day)",
+    "Area": "Condition: Date",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027DateTime\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027DateTime\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Core.JsonMetadataManager.\u003CGetPropertyBasedTypeInfo\u003Eb__10_0(Type t) \u003C Elastic.Esql.Core.JsonMetadataManager.GetPropertyBasedTypeInfo(Type type) \u003C Elastic.Esql.Core.JsonMetadataManager.\u003CGetMemberPropertyMap\u003Eb__17_0(Type t)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: a member of a DateTime or Nullable (.Date, .Value, .Year) cannot be translated"
+  },
+  {
+    "Name": "Date Equal (by day) [workaround]",
+    "Area": "Condition: Date",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027DateTime\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027DateTime\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Core.JsonMetadataManager.\u003CGetPropertyBasedTypeInfo\u003Eb__10_0(Type t) \u003C Elastic.Esql.Core.JsonMetadataManager.GetPropertyBasedTypeInfo(Type type) \u003C Elastic.Esql.Core.JsonMetadataManager.\u003CGetMemberPropertyMap\u003Eb__17_0(Type t)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: a member of a DateTime or Nullable (.Date, .Value, .Year) cannot be translated"
+  },
+  {
+    "Name": "Date GreaterThan (by day)",
+    "Area": "Condition: Date",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027DateTime\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027DateTime\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Core.JsonMetadataManager.\u003CGetPropertyBasedTypeInfo\u003Eb__10_0(Type t) \u003C Elastic.Esql.Core.JsonMetadataManager.GetPropertyBasedTypeInfo(Type type) \u003C Elastic.Esql.Core.JsonMetadataManager.\u003CGetMemberPropertyMap\u003Eb__17_0(Type t)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: a member of a DateTime or Nullable (.Date, .Value, .Year) cannot be translated"
+  },
+  {
+    "Name": "Date GreaterThan (by day) [workaround]",
+    "Area": "Condition: Date",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027DateTime\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027DateTime\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Core.JsonMetadataManager.\u003CGetPropertyBasedTypeInfo\u003Eb__10_0(Type t) \u003C Elastic.Esql.Core.JsonMetadataManager.GetPropertyBasedTypeInfo(Type type) \u003C Elastic.Esql.Core.JsonMetadataManager.\u003CGetMemberPropertyMap\u003Eb__17_0(Type t)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: a member of a DateTime or Nullable (.Date, .Value, .Year) cannot be translated"
+  },
+  {
+    "Name": "Date Between (by day)",
+    "Area": "Condition: Date",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027DateTime\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027DateTime\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Core.JsonMetadataManager.\u003CGetPropertyBasedTypeInfo\u003Eb__10_0(Type t) \u003C Elastic.Esql.Core.JsonMetadataManager.GetPropertyBasedTypeInfo(Type type) \u003C Elastic.Esql.Core.JsonMetadataManager.\u003CGetMemberPropertyMap\u003Eb__17_0(Type t)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: a member of a DateTime or Nullable (.Date, .Value, .Year) cannot be translated"
+  },
+  {
+    "Name": "Date Between (by day) [workaround]",
+    "Area": "Condition: Date",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027DateTime\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027DateTime\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Core.JsonMetadataManager.\u003CGetPropertyBasedTypeInfo\u003Eb__10_0(Type t) \u003C Elastic.Esql.Core.JsonMetadataManager.GetPropertyBasedTypeInfo(Type type) \u003C Elastic.Esql.Core.JsonMetadataManager.\u003CGetMemberPropertyMap\u003Eb__17_0(Type t)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: a member of a DateTime or Nullable (.Date, .Value, .Year) cannot be translated"
+  },
+  {
+    "Name": "DateTime GreaterThan on nullable (ShippedAt)",
+    "Area": "Condition: Date",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027Nullable\u00601\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027Nullable\u00601\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Core.JsonMetadataManager.\u003CGetPropertyBasedTypeInfo\u003Eb__10_0(Type t) \u003C Elastic.Esql.Core.JsonMetadataManager.GetPropertyBasedTypeInfo(Type type) \u003C Elastic.Esql.Core.JsonMetadataManager.\u003CGetMemberPropertyMap\u003Eb__17_0(Type t)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: a member of a DateTime or Nullable (.Date, .Value, .Year) cannot be translated"
+  },
+  {
+    "Name": "DateTime GreaterThan on nullable (ShippedAt) [workaround]",
+    "Area": "Condition: Date",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027Nullable\u00601\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027Nullable\u00601\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Core.JsonMetadataManager.\u003CGetPropertyBasedTypeInfo\u003Eb__10_0(Type t) \u003C Elastic.Esql.Core.JsonMetadataManager.GetPropertyBasedTypeInfo(Type type) \u003C Elastic.Esql.Core.JsonMetadataManager.\u003CGetMemberPropertyMap\u003Eb__17_0(Type t)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: a member of a DateTime or Nullable (.Date, .Value, .Year) cannot be translated"
+  },
+  {
+    "Name": "Date Equal on nullable (ShippedAt)",
+    "Area": "Condition: Date",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027Nullable\u00601\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027Nullable\u00601\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Core.JsonMetadataManager.\u003CGetPropertyBasedTypeInfo\u003Eb__10_0(Type t) \u003C Elastic.Esql.Core.JsonMetadataManager.GetPropertyBasedTypeInfo(Type type) \u003C Elastic.Esql.Core.JsonMetadataManager.\u003CGetMemberPropertyMap\u003Eb__17_0(Type t)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: a member of a DateTime or Nullable (.Date, .Value, .Year) cannot be translated"
+  },
+  {
+    "Name": "Date Equal on nullable (ShippedAt) [workaround]",
+    "Area": "Condition: Date",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027Nullable\u00601\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027Nullable\u00601\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Core.JsonMetadataManager.\u003CGetPropertyBasedTypeInfo\u003Eb__10_0(Type t) \u003C Elastic.Esql.Core.JsonMetadataManager.GetPropertyBasedTypeInfo(Type type) \u003C Elastic.Esql.Core.JsonMetadataManager.\u003CGetMemberPropertyMap\u003Eb__17_0(Type t)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: a member of a DateTime or Nullable (.Date, .Value, .Year) cannot be translated"
+  },
+  {
+    "Name": "Enum Equal",
+    "Area": "Condition: Enum",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "176 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (status IS NOT NULL AND status == \u0022Active\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Enum NotEqual",
+    "Area": "Condition: Enum",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "324 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (status IS NOT NULL AND status != \u0022Active\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Enum In",
+    "Area": "Condition: Enum",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "256 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM orders\n| WHERE (status IS NOT NULL AND (status == \u0022Shipped\u0022 OR status == \u0022Delivered\u0022))",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Enum NotIn",
+    "Area": "Condition: Enum",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "244 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM orders\n| WHERE (status IS NOT NULL AND (status != \u0022Shipped\u0022 AND status != \u0022Delivered\u0022))",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Enum Contains",
+    "Area": "Condition: Enum",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "ParseException: No applicable method \u0027Contains\u0027 exists in type \u0027CustomerTier\u0027",
+      "ErrorType": "ParseException",
+      "At": "System.Linq.Dynamic.Core.Parser.ExpressionParser.ParseMemberAccess(Type type, Expression expression, String id) \u003C System.Linq.Dynamic.Core.Parser.ExpressionParser.ParsePrimary() \u003C System.Linq.Dynamic.Core.Parser.ExpressionParser.ParseUnary()"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "ParseException: No applicable method \u0027Contains\u0027 exists in type \u0027CustomerTier\u0027",
+      "ErrorType": "ParseException",
+      "At": "System.Linq.Dynamic.Core.Parser.ExpressionParser.ParseMemberAccess(Type type, Expression expression, String id) \u003C System.Linq.Dynamic.Core.Parser.ExpressionParser.ParsePrimary() \u003C System.Linq.Dynamic.Core.Parser.ExpressionParser.ParseUnary()"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": "fails on EF Core Sqlite too: ParseException: No applicable method \u0027Contains\u0027 exists in type \u0027CustomerTier\u0027",
+    "Cause": "library, not Elastic (fails on EF Core too): Contains/StartsWith on an enum member: Dynamic LINQ refuses it"
+  },
+  {
+    "Name": "Enum StartsWith",
+    "Area": "Condition: Enum",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "ParseException: No applicable method \u0027StartsWith\u0027 exists in type \u0027EmployeeRole\u0027",
+      "ErrorType": "ParseException",
+      "At": "System.Linq.Dynamic.Core.Parser.ExpressionParser.ParseMemberAccess(Type type, Expression expression, String id) \u003C System.Linq.Dynamic.Core.Parser.ExpressionParser.ParsePrimary() \u003C System.Linq.Dynamic.Core.Parser.ExpressionParser.ParseUnary()"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "ParseException: No applicable method \u0027StartsWith\u0027 exists in type \u0027EmployeeRole\u0027",
+      "ErrorType": "ParseException",
+      "At": "System.Linq.Dynamic.Core.Parser.ExpressionParser.ParseMemberAccess(Type type, Expression expression, String id) \u003C System.Linq.Dynamic.Core.Parser.ExpressionParser.ParsePrimary() \u003C System.Linq.Dynamic.Core.Parser.ExpressionParser.ParseUnary()"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": "fails on EF Core Sqlite too: ParseException: No applicable method \u0027StartsWith\u0027 exists in type \u0027EmployeeRole\u0027",
+    "Cause": "library, not Elastic (fails on EF Core too): Contains/StartsWith on an enum member: Dynamic LINQ refuses it"
+  },
+  {
+    "Name": "IsNull Text (Phone)",
+    "Area": "Condition: Null",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "139 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM customers\n| WHERE phone IS NULL",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "IsNotNull Text (Phone)",
+    "Area": "Condition: Null",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "361 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM customers\n| WHERE phone IS NOT NULL",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "IsNull Number (DiscountPrice)",
+    "Area": "Condition: Null",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "325 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE discountPrice IS NULL",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "IsNotNull Number (DiscountPrice)",
+    "Area": "Condition: Null",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "175 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE discountPrice IS NOT NULL",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "IsNull DateTime (ShippedAt)",
+    "Area": "Condition: Null",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "244 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM orders\n| WHERE shippedAt IS NULL",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "IsNotNull DateTime (ShippedAt)",
+    "Area": "Condition: Null",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "256 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM orders\n| WHERE shippedAt IS NOT NULL",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "IsNull int (ManagerId)",
+    "Area": "Condition: Null",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "10 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM employees\n| WHERE managerId IS NULL",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Equal on nullable int (ManagerId)",
+    "Area": "Condition: Null",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "47 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM employees\n| WHERE (managerId IS NOT NULL AND managerId == 3)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "NotEqual Text skips nulls (Phone)",
+    "Area": "Condition: Null",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "361 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM customers\n| WHERE (phone IS NOT NULL AND phone != \u0022\u002B9647000000\u0022)",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Group AND of two",
+    "Area": "ConditionGroup",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "75 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE ((category IS NOT NULL AND category == \u0022Home\u0022) AND (price IS NOT NULL AND price \u003E 300))",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Group OR of two",
+    "Area": "ConditionGroup",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "108 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE ((category IS NOT NULL AND category == \u0022Toys\u0022) OR (stock IS NOT NULL AND stock \u003C 5))",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Group AND with nested OR",
+    "Area": "ConditionGroup",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "130 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE ((isActive IS NOT NULL AND isActive == true) AND ((status IS NOT NULL AND status == \u0022Draft\u0022) OR (price IS NOT NULL AND price \u003C 50)))",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Group three levels (OR \u003E AND \u003E OR) mixed types",
+    "Area": "ConditionGroup",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: DateTime method Parse is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.WhereClauseVisitor.VisitDateTimeMethod(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.WhereClauseVisitor.VisitBinary(BinaryExpression node)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: date literals arrive as DateTime.Parse(...), which LINQ to ES|QL does not evaluate (EF Core folds it to a constant)"
+  },
+  {
+    "Name": "Group three levels (OR \u003E AND \u003E OR) mixed types [workaround]",
+    "Area": "ConditionGroup",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "349 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (discountPrice IS NULL OR ((category IS NOT NULL AND (category == \u0022Electronics\u0022 OR category == \u0022Office\u0022)) AND ((name IS NOT NULL AND TO_LOWER(name) LIKE \u0022*phone*\u0022) OR createdAt \u003E \u00222025-01-01T00:00:00.000Z\u0022)))",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Order single asc (unique Id)",
+    "Area": "Order",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "500 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| SORT id",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Order single desc (Price, then Id)",
+    "Area": "Order",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "500 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| SORT price DESC, id",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Order multi (Category asc, Price desc, Id asc)",
+    "Area": "Order",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "500 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| SORT category, price DESC, id",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Order by date desc, Id",
+    "Area": "Order",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "500 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM orders\n| SORT orderDate DESC, id",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Order by enum, Id",
+    "Area": "Order",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "500 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM orders\n| SORT status, id",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Order by nullable desc, Id",
+    "Area": "Order",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Fail",
+      "Detail": "row 0 differ: elastic [Category=Outdoor|CreatedAt=2025-04-08T08:03:48|Description=A budget and wireless item number 1|DiscountPrice=null|Id=1|IsActive=true|Name=Ultra 001 Speaker|Pric\u2026] vs sqlite [Category=Toys|CreatedAt=2025-08-01T03:50:25|Description=A wireless and portable item number 23|DiscountPrice=792.37|Id=23|IsActive=true|Name=Classic 023 Desk|Pr\u2026]",
+      "ErrorType": "Mismatch",
+      "At": null
+    },
+    "Esql": "FROM products\n| SORT discountPrice DESC, id",
+    "Note": null,
+    "Cause": "match: null ordering differs: ES|QL puts nulls first on DESC, SQLite last (no NULLS FIRST/LAST in the request)"
+  },
+  {
+    "Name": "Page 1 of 10 (ordered)",
+    "Area": "Page",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: \u0027Skip\u0027 is not directly supported in ES|QL. Use SORT with pagination instead.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: \u0027Skip\u0027 is not directly supported in ES|QL. Use SORT with pagination instead.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.EsqlExpressionVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.EsqlExpressionVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.EsqlExpressionVisitor.Translate(Expression expression)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: Skip is not supported, so Page (any page, even page 1: Skip(0)) cannot translate"
+  },
+  {
+    "Name": "Page 3 of 10 (ordered)",
+    "Area": "Page",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: \u0027Skip\u0027 is not directly supported in ES|QL. Use SORT with pagination instead.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: \u0027Skip\u0027 is not directly supported in ES|QL. Use SORT with pagination instead.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.EsqlExpressionVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.EsqlExpressionVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.EsqlExpressionVisitor.Translate(Expression expression)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: Skip is not supported, so Page (any page, even page 1: Skip(0)) cannot translate"
+  },
+  {
+    "Name": "Page 1 of 10 (ordered) [workaround]",
+    "Area": "Page",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "10 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| SORT price, id\n| LIMIT 10",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Page 3 of 10 (ordered) [workaround]",
+    "Area": "Page",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "10 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| SORT price, id\n| LIMIT 30",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Select typed (Id, Name, Price)",
+    "Area": "Select",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "500 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| KEEP id, name, price",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "SelectDynamic (Id, Category, CreatedAt)",
+    "Area": "Select",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "500 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| KEEP id, category, createdAt",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Select after Where\u002BOrder",
+    "Area": "Select",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "101 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (category IS NOT NULL AND category == \u0022Office\u0022)\n| SORT price DESC, id\n| KEEP id, name, price",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Filter composable (no page)",
+    "Area": "Filter",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "111 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE ((isActive IS NOT NULL AND isActive == true) AND ((price IS NOT NULL AND price \u003E= 50) AND price \u003C= 400))\n| SORT price DESC, id",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Filter composable (page 3)",
+    "Area": "Filter",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: \u0027Skip\u0027 is not directly supported in ES|QL. Use SORT with pagination instead.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: \u0027Skip\u0027 is not directly supported in ES|QL. Use SORT with pagination instead.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.EsqlExpressionVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.EsqlExpressionVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.EsqlExpressionVisitor.Translate(Expression expression)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: Skip is not supported, so Page (any page, even page 1: Skip(0)) cannot translate"
+  },
+  {
+    "Name": "ToList(Filter) no page",
+    "Area": "Filter",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "111 rows, total=111 pages=1",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE ((isActive IS NOT NULL AND isActive == true) AND ((price IS NOT NULL AND price \u003E= 50) AND price \u003C= 400))\n| SORT price DESC, id",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "ToList(Filter) page 1",
+    "Area": "Filter",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: \u0027Skip\u0027 is not directly supported in ES|QL. Use SORT with pagination instead.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: \u0027Skip\u0027 is not directly supported in ES|QL. Use SORT with pagination instead.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.EsqlExpressionVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.EsqlExpressionVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.EsqlExpressionVisitor.Translate(Expression expression)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: Skip is not supported, so Page (any page, even page 1: Skip(0)) cannot translate"
+  },
+  {
+    "Name": "ToList(Filter) page 3",
+    "Area": "Filter",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: \u0027Skip\u0027 is not directly supported in ES|QL. Use SORT with pagination instead.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: \u0027Skip\u0027 is not directly supported in ES|QL. Use SORT with pagination instead.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.EsqlExpressionVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.EsqlExpressionVisitor.VisitMethodCall(MethodCallExpression node) \u003C Elastic.Esql.Translation.EsqlExpressionVisitor.Translate(Expression expression)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: Skip is not supported, so Page (any page, even page 1: Skip(0)) cannot translate"
+  },
+  {
+    "Name": "ToListAsync(Filter) no page",
+    "Area": "Filter",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "InvalidOperationException: The provider for the source \u0027IQueryable\u0027 doesn\u0027t implement \u0027IAsyncQueryProvider\u0027. Only providers that implement \u0027IAsyncQueryProvider\u0027 can be used for Entity Framework asynchronous operations.",
+      "ErrorType": "InvalidOperationException",
+      "At": "DynamicWhere.ex.Source.Extension.ToListAsync[T](IQueryable\u00601 query, Filter filter, Boolean getQueryString, CancellationToken cancellationToken) \u003C ElasticSpike.Cases.\u003C\u003Ec.\u003C\u003CBuild\u003Eb__6_55\u003Ed.MoveNext() \u003C ElasticSpike.Runner.Run(Func\u00602 terminal, Func\u00602 compose, ISource source)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE ((isActive IS NOT NULL AND isActive == true) AND ((price IS NOT NULL AND price \u003E= 50) AND price \u003C= 400))\n| SORT price DESC, id",
+    "Note": null,
+    "Cause": "execute: ToListAsync(Filter) calls EF Core\u0027s async operators directly, with no fallback for a non-EF provider"
+  },
+  {
+    "Name": "ToListAsync(Filter) page 3",
+    "Area": "Filter",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: \u0027Skip\u0027 is not directly supported in ES|QL. Use SORT with pagination instead.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "InvalidOperationException: The provider for the source \u0027IQueryable\u0027 doesn\u0027t implement \u0027IAsyncQueryProvider\u0027. Only providers that implement \u0027IAsyncQueryProvider\u0027 can be used for Entity Framework asynchronous operations.",
+      "ErrorType": "InvalidOperationException",
+      "At": "DynamicWhere.ex.Source.Extension.ToListAsync[T](IQueryable\u00601 query, Filter filter, Boolean getQueryString, CancellationToken cancellationToken) \u003C ElasticSpike.Cases.\u003C\u003Ec.\u003C\u003CBuild\u003Eb__6_57\u003Ed.MoveNext() \u003C ElasticSpike.Runner.Run(Func\u00602 terminal, Func\u00602 compose, ISource source)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: Skip is not supported, so Page (any page, even page 1: Skip(0)) cannot translate"
+  },
+  {
+    "Name": "ToList(Filter) with Selects",
+    "Area": "Filter",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "111 rows, total=111 pages=1",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE ((isActive IS NOT NULL AND isActive == true) AND ((price IS NOT NULL AND price \u003E= 50) AND price \u003C= 400))\n| SORT price DESC, id\n| KEEP id, name, price, status",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "ToListDynamic(Filter) with Selects",
+    "Area": "Filter",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "111 rows, total=111 pages=1",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE ((isActive IS NOT NULL AND isActive == true) AND ((price IS NOT NULL AND price \u003E= 50) AND price \u003C= 400))\n| SORT price DESC, id\n| KEEP id, name, price, status",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "ToList(Filter) page 3 [workaround]",
+    "Area": "Filter",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "10 rows, total=111 pages=12",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE ((isActive IS NOT NULL AND isActive == true) AND ((price IS NOT NULL AND price \u003E= 50) AND price \u003C= 400))\n| SORT price DESC, id\n| LIMIT 30",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Group by one field, five aggregates",
+    "Area": "Group",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "5 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| STATS cnt = COUNT(*), total = SUM(price), avg = AVG(price), low = MIN(price), high = MAX(stock) BY category",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Group by two fields (Category, IsActive)",
+    "Area": "Group",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: GroupBy key expression type MemberInitExpression is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: GroupBy key expression type MemberInitExpression is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.GroupByVisitor.ExtractGroupByFields(Expression expression) \u003C Elastic.Esql.Translation.GroupByVisitor.Translate(LambdaExpression keySelector, LambdaExpression resultSelector) \u003C Elastic.Esql.Translation.EsqlExpressionVisitor.VisitSelect(MethodCallExpression node)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: GroupBy on a composite key (more than one field) is not supported"
+  },
+  {
+    "Name": "Group by enum with CountDistinct",
+    "Area": "Group",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Fail",
+      "Detail": "rows differ: elastic [Buyers=117|Status=Pending] vs sqlite [Buyers=110|Status=Delivered]",
+      "ErrorType": "Mismatch",
+      "At": null
+    },
+    "Esql": "FROM orders\n| STATS buyers = COUNT(*) BY status",
+    "Note": null,
+    "Cause": "match: CountDistinct and FirstOrDefault are rendered as COUNT(*): wrong numbers, no error"
+  },
+  {
+    "Name": "Group with FirstOrDefault",
+    "Area": "Group",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Fail",
+      "Detail": "rows differ: elastic [AnyLevel=0|Department=Finance] vs sqlite [AnyLevel=1|Department=Finance]",
+      "ErrorType": "Mismatch",
+      "At": null
+    },
+    "Esql": "FROM employees\n| STATS count = COUNT(*) BY department",
+    "Note": null,
+    "Cause": "match: CountDistinct and FirstOrDefault are rendered as COUNT(*): wrong numbers, no error"
+  },
+  {
+    "Name": "Summary composable (Where, Having, Order)",
+    "Area": "Summary",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "5 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (price IS NOT NULL AND price \u003E 10)\n| STATS cnt = COUNT(*), total = SUM(price), avg = AVG(price), low = MIN(price), high = MAX(stock) BY category\n| WHERE (cnt IS NOT NULL AND cnt \u003E 50)\n| SORT total DESC",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "ToList(Summary) no page",
+    "Area": "Summary",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "InvalidCastException: Object must implement IConvertible.",
+      "ErrorType": "InvalidCastException",
+      "At": "System.Linq.Dynamic.Core.DynamicQueryableExtensions.ConvertResultIfNeeded[TResult](Object result) \u003C System.Linq.Dynamic.Core.DynamicQueryableExtensions.Execute[TResult](MethodInfo operatorMethodInfo, IQueryable source) \u003C System.Linq.Dynamic.Core.DynamicQueryableExtensions.Count(IQueryable source)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (price IS NOT NULL AND price \u003E 10)\n| STATS cnt = COUNT(*), total = SUM(price), avg = AVG(price), low = MIN(price), high = MAX(stock) BY category\n| WHERE (cnt IS NOT NULL AND cnt \u003E 50)\n| SORT total DESC",
+    "Note": null,
+    "Cause": "execute: Count() over a grouped (STATS) query does not return a number, so Summary terminals fail"
+  },
+  {
+    "Name": "ToList(Summary) page 1 of 2",
+    "Area": "Summary",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "InvalidCastException: Object must implement IConvertible.",
+      "ErrorType": "InvalidCastException",
+      "At": "System.Linq.Dynamic.Core.DynamicQueryableExtensions.ConvertResultIfNeeded[TResult](Object result) \u003C System.Linq.Dynamic.Core.DynamicQueryableExtensions.Execute[TResult](MethodInfo operatorMethodInfo, IQueryable source) \u003C System.Linq.Dynamic.Core.DynamicQueryableExtensions.Count(IQueryable source)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE (price IS NOT NULL AND price \u003E 10)\n| STATS cnt = COUNT(*), total = SUM(price), avg = AVG(price), low = MIN(price), high = MAX(stock) BY category\n| WHERE (cnt IS NOT NULL AND cnt \u003E 50)\n| SORT total DESC\n| LIMIT 2",
+    "Note": null,
+    "Cause": "execute: Count() over a grouped (STATS) query does not return a number, so Summary terminals fail"
+  },
+  {
+    "Name": "ToListAsync(Summary) page 2 of 2",
+    "Area": "Summary",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: \u0027Skip\u0027 is not directly supported in ES|QL. Use SORT with pagination instead.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "InvalidCastException: Object must implement IConvertible.",
+      "ErrorType": "InvalidCastException",
+      "At": "System.Linq.Dynamic.Core.DynamicQueryableExtensions.ConvertResultIfNeeded[TResult](Object result) \u003C System.Linq.Dynamic.Core.DynamicQueryableExtensions.Execute[TResult](MethodInfo operatorMethodInfo, IQueryable source) \u003C System.Linq.Dynamic.Core.DynamicQueryableExtensions.Count(IQueryable source)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: Skip is not supported, so Page (any page, even page 1: Skip(0)) cannot translate"
+  },
+  {
+    "Name": "ToList(Summary) group by date year",
+    "Area": "Summary",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "NotApplicable",
+      "Detail": "terminal only: no composable form",
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Type \u0027DateTime\u0027 uses a custom JsonConverter and cannot be used as an ES|QL entity type. ES|QL requires property-based serialization.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Core.JsonMetadataManager.\u003CGetPropertyBasedTypeInfo\u003Eb__10_0(Type t) \u003C Elastic.Esql.Core.JsonMetadataManager.GetPropertyBasedTypeInfo(Type type) \u003C Elastic.Esql.Core.JsonMetadataManager.\u003CGetMemberPropertyMap\u003Eb__17_0(Type t)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "execute: a member of a DateTime or Nullable (.Date, .Value, .Year) cannot be translated"
+  },
+  {
+    "Name": "Segment Union",
+    "Area": "Segment",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Method \u0027Queryable.Union\u0027 is not supported in ES|QL translation.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "InvalidOperationException: The provider for the source \u0027IQueryable\u0027 doesn\u0027t implement \u0027IAsyncQueryProvider\u0027. Only providers that implement \u0027IAsyncQueryProvider\u0027 can be used for Entity Framework asynchronous operations.",
+      "ErrorType": "InvalidOperationException",
+      "At": "DynamicWhere.ex.Source.Extension.ToListAsync[T](IQueryable\u00601 query, Filter filter, Boolean getQueryString, CancellationToken cancellationToken) \u003C DynamicWhere.ex.Source.Extension.ToListAsync[T](IQueryable\u00601 query, Segment segment, CancellationToken cancellationToken) \u003C ElasticSpike.Cases.\u003C\u003Ec__DisplayClass6_3.\u003C\u003CBuild\u003Eb__87\u003Ed.MoveNext()"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: set operators Union/Intersect/Except are not supported (Segment)"
+  },
+  {
+    "Name": "Segment Union [workaround]",
+    "Area": "Segment",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "300 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE ((category IS NOT NULL AND category == \u0022Home\u0022) OR (price IS NOT NULL AND price \u003E 500))\n| SORT id",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Segment Intersect",
+    "Area": "Segment",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Method \u0027Queryable.Intersect\u0027 is not supported in ES|QL translation.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "InvalidOperationException: The provider for the source \u0027IQueryable\u0027 doesn\u0027t implement \u0027IAsyncQueryProvider\u0027. Only providers that implement \u0027IAsyncQueryProvider\u0027 can be used for Entity Framework asynchronous operations.",
+      "ErrorType": "InvalidOperationException",
+      "At": "DynamicWhere.ex.Source.Extension.ToListAsync[T](IQueryable\u00601 query, Filter filter, Boolean getQueryString, CancellationToken cancellationToken) \u003C DynamicWhere.ex.Source.Extension.ToListAsync[T](IQueryable\u00601 query, Segment segment, CancellationToken cancellationToken) \u003C ElasticSpike.Cases.\u003C\u003Ec__DisplayClass6_3.\u003C\u003CBuild\u003Eb__87\u003Ed.MoveNext()"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: set operators Union/Intersect/Except are not supported (Segment)"
+  },
+  {
+    "Name": "Segment Intersect [workaround]",
+    "Area": "Segment",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "51 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE ((category IS NOT NULL AND category == \u0022Home\u0022) AND (price IS NOT NULL AND price \u003E 500))\n| SORT id",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Segment Except",
+    "Area": "Segment",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Method \u0027Queryable.Except\u0027 is not supported in ES|QL translation.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "InvalidOperationException: The provider for the source \u0027IQueryable\u0027 doesn\u0027t implement \u0027IAsyncQueryProvider\u0027. Only providers that implement \u0027IAsyncQueryProvider\u0027 can be used for Entity Framework asynchronous operations.",
+      "ErrorType": "InvalidOperationException",
+      "At": "DynamicWhere.ex.Source.Extension.ToListAsync[T](IQueryable\u00601 query, Filter filter, Boolean getQueryString, CancellationToken cancellationToken) \u003C DynamicWhere.ex.Source.Extension.ToListAsync[T](IQueryable\u00601 query, Segment segment, CancellationToken cancellationToken) \u003C ElasticSpike.Cases.\u003C\u003Ec__DisplayClass6_3.\u003C\u003CBuild\u003Eb__87\u003Ed.MoveNext()"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: set operators Union/Intersect/Except are not supported (Segment)"
+  },
+  {
+    "Name": "Segment Except [workaround]",
+    "Area": "Segment",
+    "Workaround": true,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Execute": {
+      "Outcome": "Pass",
+      "Detail": null,
+      "ErrorType": null,
+      "At": null
+    },
+    "Match": {
+      "Outcome": "Pass",
+      "Detail": "56 rows",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": "FROM products\n| WHERE ((category IS NOT NULL AND category == \u0022Home\u0022) AND NOT (price IS NOT NULL AND price \u003E 500))\n| SORT id",
+    "Note": null,
+    "Cause": null
+  },
+  {
+    "Name": "Join Orders -\u003E Customers (ToListDynamic)",
+    "Area": "Join",
+    "Workaround": false,
+    "Informational": false,
+    "Translate": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Expression type TypedParameterExpression (Parameter) is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "ElasticSpike.Runner.ToEsql(IQueryable q) \u003C ElasticSpike.Runner.\u003C\u003Ec__DisplayClass3_1.\u003CRunOneAsync\u003Eb__1() \u003C ElasticSpike.Runner.WithTimeout[T](Func\u00601 work)"
+    },
+    "Execute": {
+      "Outcome": "Fail",
+      "Detail": "NotSupportedException: Expression type TypedParameterExpression (Parameter) is not supported.",
+      "ErrorType": "NotSupportedException",
+      "At": "Elastic.Esql.Translation.SelectProjectionVisitor.ClassifyProjectionMember(String resultField, Expression sourceExpression) \u003C Elastic.Esql.Translation.SelectProjectionVisitor.VisitMemberInit(MemberInitExpression node) \u003C Elastic.Esql.Translation.SelectProjectionVisitor.TranslateCore(LambdaExpression lambda)"
+    },
+    "Match": {
+      "Outcome": "Skipped",
+      "Detail": "not executed",
+      "ErrorType": null,
+      "At": null
+    },
+    "Esql": null,
+    "Note": null,
+    "Cause": "translate: Join: the joined row\u0027s parameter expression is not supported"
+  }
+]

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A spike, not a product: measures how much of DynamicWhere.ex runs unchanged over Elastic's
+       LINQ to ES|QL provider, against EF Core on Sqlite as the oracle. Not part of the solution. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../DynamicWhere.ex/DynamicWhere.ex.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 9.5.4, not the latest 9.6.2: every 9.6.x client (Elastic.Esql 0.11.0) fails to read any ES|QL
+         response ("Stream ended before "columns" array was fully read"), against a 9.6.0 and a 9.5.8
+         server alike, while 9.5.3 and 9.5.4 read the same responses. Elastic.Esql 0.12.0 does not load
+         under 9.6.2 (TypeLoadException on EsqlQueryExecutor.ExecuteQuery). -->
+    <PackageReference Include="Elastic.Clients.Elasticsearch" Version="9.5.4" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.11" />
+  </ItemGroup>
+
+</Project>

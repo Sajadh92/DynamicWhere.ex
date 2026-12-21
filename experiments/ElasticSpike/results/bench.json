@@ -1,0 +1,323 @@
+{
+  "generated": "2026-12-21T01:11:30.793321Z",
+  "server": "9.6.0",
+  "client": "9.5.4",
+  "machine": "Apple M5 Pro, 18 logical CPUs, 24 GB RAM, Darwin 27.2.0 Darwin Kernel Version 27.2.0: Wed Oct 14 23:47:58 PDT 2026; root:xnu-13432.41.4~25/RELEASE_ARM64_T6050, .NET 8.0.30",
+  "documents": 200000,
+  "warmup": 20,
+  "measured": 200,
+  "scenarios": [
+    {
+      "Scenario": "Keyword equality (category = Home)",
+      "Esql": "FROM bench-products\n| WHERE (category IS NOT NULL AND category == \u0022Home\u0022)\n| SORT id\n| LIMIT 20",
+      "Paths": [
+        {
+          "Path": "(a) DynamicWhere over LINQ to ES|QL",
+          "MedianMs": 2.9492000000000003,
+          "P95Ms": 3.895084999999998,
+          "TookMedianMs": null,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(b) raw ES|QL string",
+          "MedianMs": 2.52345,
+          "P95Ms": 3.2274249999999998,
+          "TookMedianMs": 1,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(c) native Query DSL",
+          "MedianMs": 1.127,
+          "P95Ms": 1.39486,
+          "TookMedianMs": 0,
+          "Rows": 20,
+          "Error": null
+        }
+      ],
+      "BuildMeanUs": 96.69199999999981,
+      "BuildP95Us": 113.41,
+      "Verification": "(b) same rows as (a); (c) same rows as (a)",
+      "Notes": []
+    },
+    {
+      "Scenario": "Numeric range (price 100..200)",
+      "Esql": "FROM bench-products\n| WHERE ((price IS NOT NULL AND price \u003E= 100) AND price \u003C= 200)\n| SORT id\n| LIMIT 20",
+      "Paths": [
+        {
+          "Path": "(a) DynamicWhere over LINQ to ES|QL",
+          "MedianMs": 2.47505,
+          "P95Ms": 3.1397199999999996,
+          "TookMedianMs": null,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(b) raw ES|QL string",
+          "MedianMs": 2.029,
+          "P95Ms": 2.316195,
+          "TookMedianMs": 1,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(c) native Query DSL",
+          "MedianMs": 0.96635,
+          "P95Ms": 1.15778,
+          "TookMedianMs": 0,
+          "Rows": 20,
+          "Error": null
+        }
+      ],
+      "BuildMeanUs": 115.3382,
+      "BuildP95Us": 118.01499999999999,
+      "Verification": "(b) same rows as (a); (c) same rows as (a)",
+      "Notes": []
+    },
+    {
+      "Scenario": "Equality AND range AND bool",
+      "Esql": "FROM bench-products\n| WHERE (((category IS NOT NULL AND category == \u0022Home\u0022) AND ((price IS NOT NULL AND price \u003E= 100) AND price \u003C= 200)) AND (isActive IS NOT NULL AND isActive == true))\n| SORT id\n| LIMIT 20",
+      "Paths": [
+        {
+          "Path": "(a) DynamicWhere over LINQ to ES|QL",
+          "MedianMs": 2.5322,
+          "P95Ms": 3.377429999999998,
+          "TookMedianMs": null,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(b) raw ES|QL string",
+          "MedianMs": 2.0827,
+          "P95Ms": 2.439649999999999,
+          "TookMedianMs": 1,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(c) native Query DSL",
+          "MedianMs": 0.9366,
+          "P95Ms": 1.1561599999999996,
+          "TookMedianMs": 0,
+          "Rows": 20,
+          "Error": null
+        }
+      ],
+      "BuildMeanUs": 55.314499999999995,
+      "BuildP95Us": 53.699999999999996,
+      "Verification": "(b) same rows as (a); (c) same rows as (a)",
+      "Notes": []
+    },
+    {
+      "Scenario": "Contains on keyword (name *Lamp*)",
+      "Esql": "FROM bench-products\n| WHERE (name IS NOT NULL AND name LIKE \u0022*Lamp*\u0022)\n| SORT id\n| LIMIT 20",
+      "Paths": [
+        {
+          "Path": "(a) DynamicWhere over LINQ to ES|QL",
+          "MedianMs": 3.16165,
+          "P95Ms": 3.7425450000000002,
+          "TookMedianMs": null,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(b) raw ES|QL string",
+          "MedianMs": 3.4200999999999997,
+          "P95Ms": 4.77363,
+          "TookMedianMs": 2,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(c) native Query DSL",
+          "MedianMs": 2.0839,
+          "P95Ms": 3.290089999999997,
+          "TookMedianMs": 1,
+          "Rows": 20,
+          "Error": null
+        }
+      ],
+      "BuildMeanUs": 27.046700000000044,
+      "BuildP95Us": 25.704999999999995,
+      "Verification": "(b) same rows as (a); (c) same rows as (a)",
+      "Notes": []
+    },
+    {
+      "Scenario": "Same word on text field (description: LIKE vs match)",
+      "Esql": "FROM bench-products\n| WHERE (description IS NOT NULL AND description LIKE \u0022*wireless*\u0022)\n| SORT id\n| LIMIT 20",
+      "Paths": [
+        {
+          "Path": "(a) DynamicWhere over LINQ to ES|QL",
+          "MedianMs": 49.76535,
+          "P95Ms": 62.644895,
+          "TookMedianMs": null,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(b) raw ES|QL string",
+          "MedianMs": 52.865449999999996,
+          "P95Ms": 63.413979999999995,
+          "TookMedianMs": 51,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(c) native Query DSL",
+          "MedianMs": 2.1303,
+          "P95Ms": 3.9003449999999993,
+          "TookMedianMs": 0,
+          "Rows": 20,
+          "Error": null
+        }
+      ],
+      "BuildMeanUs": 32.946000000000055,
+      "BuildP95Us": 49.824999999999974,
+      "Verification": "(b) same rows as (a); (c) different rows, as expected: 2 of 20 ids shared with (a)",
+      "Notes": [
+        "total rows: ES|QL LIKE \u0022*wireless*\u0022 46,898, DSL match \u0022wireless\u0022 46,898; (a)/(b) take the first 20 by id, (c) the first 20 by score, so the pages differ even where the totals agree"
+      ]
+    },
+    {
+      "Scenario": "Case-insensitive contains (name ~ lamp)",
+      "Esql": "FROM bench-products\n| WHERE (name IS NOT NULL AND TO_LOWER(name) LIKE \u0022*lamp*\u0022)\n| SORT id\n| LIMIT 20",
+      "Paths": [
+        {
+          "Path": "(a) DynamicWhere over LINQ to ES|QL",
+          "MedianMs": 5.017250000000001,
+          "P95Ms": 6.897614999999999,
+          "TookMedianMs": null,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(b) raw ES|QL string",
+          "MedianMs": 5.32275,
+          "P95Ms": 7.070720000000001,
+          "TookMedianMs": 3,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(c) native Query DSL",
+          "MedianMs": 3.4411500000000004,
+          "P95Ms": 4.626395,
+          "TookMedianMs": 1,
+          "Rows": 20,
+          "Error": null
+        }
+      ],
+      "BuildMeanUs": 36.489000000000026,
+      "BuildP95Us": 45.72499999999997,
+      "Verification": "(b) same rows as (a); (c) same rows as (a)",
+      "Notes": []
+    },
+    {
+      "Scenario": "Sort by price desc top 20, projected (id, name, price)",
+      "Esql": "FROM bench-products\n| SORT price DESC, id\n| KEEP id, name, price\n| LIMIT 20",
+      "Paths": [
+        {
+          "Path": "(a) DynamicWhere over LINQ to ES|QL",
+          "MedianMs": 4.126200000000001,
+          "P95Ms": 5.7121249999999995,
+          "TookMedianMs": null,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(b) raw ES|QL string",
+          "MedianMs": 3.4577999999999998,
+          "P95Ms": 5.109234999999999,
+          "TookMedianMs": 2,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(c) native Query DSL",
+          "MedianMs": 2.1534,
+          "P95Ms": 3.4797349999999994,
+          "TookMedianMs": 1,
+          "Rows": 20,
+          "Error": null
+        }
+      ],
+      "BuildMeanUs": 16.849300000000028,
+      "BuildP95Us": 20,
+      "Verification": "(b) same rows as (a); (c) same rows as (a)",
+      "Notes": []
+    },
+    {
+      "Scenario": "Group by category: count, avg price",
+      "Esql": "FROM bench-products\n| STATS cnt = COUNT(*), avg = AVG(price) BY category",
+      "Paths": [
+        {
+          "Path": "(a) DynamicWhere over LINQ to ES|QL",
+          "MedianMs": 7.91045,
+          "P95Ms": 10.651449999999997,
+          "TookMedianMs": null,
+          "Rows": 5,
+          "Error": null
+        },
+        {
+          "Path": "(b) raw ES|QL string",
+          "MedianMs": 9.7767,
+          "P95Ms": 12.970234999999999,
+          "TookMedianMs": 7,
+          "Rows": 5,
+          "Error": null
+        },
+        {
+          "Path": "(c) native Query DSL",
+          "MedianMs": 4.72785,
+          "P95Ms": 9.91902499999999,
+          "TookMedianMs": 2,
+          "Rows": 5,
+          "Error": null
+        }
+      ],
+      "BuildMeanUs": 36.38489999999999,
+      "BuildP95Us": 35.5,
+      "Verification": "(b) same rows as (a); (c) same rows as (a)",
+      "Notes": []
+    },
+    {
+      "Scenario": "Deep page: rows 10,001-10,020 by price (keyset / search_after)",
+      "Esql": "FROM bench-products\n| WHERE ((price IS NOT NULL AND price \u003E 50.93) OR ((price IS NOT NULL AND price == 50.93) AND (id IS NOT NULL AND id \u003E 187222)))\n| SORT price, id\n| LIMIT 20",
+      "Paths": [
+        {
+          "Path": "(a) DynamicWhere over LINQ to ES|QL",
+          "MedianMs": 10.292349999999999,
+          "P95Ms": 17.546445,
+          "TookMedianMs": null,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(b) raw ES|QL string",
+          "MedianMs": 6.8398,
+          "P95Ms": 16.22619,
+          "TookMedianMs": 4,
+          "Rows": 20,
+          "Error": null
+        },
+        {
+          "Path": "(c) native Query DSL",
+          "MedianMs": 2.7092,
+          "P95Ms": 3.9219049999999993,
+          "TookMedianMs": 1,
+          "Rows": 20,
+          "Error": null
+        }
+      ],
+      "BuildMeanUs": 84.14649999999992,
+      "BuildP95Us": 139.17499999999993,
+      "Verification": "(b) same rows as (a); (c) same rows as (a); (a) equals rows 10,001-10,020 of the generated data sorted in memory",
+      "Notes": [
+        "cursor (price 50.93, id 187222) read once with a size-10,000 DSL search; not timed",
+        "DSL from=10000, size=20 refused: Result window is too large, from \u002B size must be less than or equal to: [10000] but was [10020]. See the scroll api for a more efficient way to request large data sets. This limit can be set by changin\u2026",
+        "ES|QL has no OFFSET; \u0060LIMIT 10020\u0060 (to drop 10,000 rows client-side) returned 10,000 rows"
+      ]
+    }
+  ]
+}

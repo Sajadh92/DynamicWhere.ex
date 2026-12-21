@@ -63,6 +63,10 @@ public class PolicySurfaceTests
             .Select(m => m.Name)
             .ToHashSet(StringComparer.Ordinal);
 
+        // From selects the root source from a dictionary before a typed PolicyQueryable<T> exists;
+        // its guarded counterpart lives on PolicySources.
+        unguarded.Remove("From");
+
         Assert.Empty(unguarded.Except(guarded));
     }
 

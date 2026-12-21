@@ -1658,6 +1658,9 @@ public sealed class JoinedQueryTests : JoinHardeningModel
             .Select(method => method.Name)
             .ToHashSet(StringComparer.Ordinal);
 
+        // From selects the root source from a dictionary before any typed query or join chain exists.
+        unguarded.Remove("From");
+
         Assert.Contains("Join", unguarded);
         Assert.Empty(unguarded.Except(joined));
     }

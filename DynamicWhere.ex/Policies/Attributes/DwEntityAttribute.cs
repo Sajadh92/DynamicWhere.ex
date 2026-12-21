@@ -151,4 +151,23 @@ public sealed class DwEntityAttribute : Attribute
     /// </para>
     /// </remarks>
     public bool RefuseJoins { get; set; }
+
+    /// <summary>
+    /// When true, a guarded query executed against a dictionary of named sources refuses to select
+    /// this type as the root <c>From</c> source.
+    /// </summary>
+    /// <remarks>
+    /// For internal or sensitive tables that may still be queried directly by server code, or reached
+    /// via a join when <see cref="RefuseJoins"/> is false, without letting callers pick them as the
+    /// root table of a single dynamic endpoint. Both tiers refuse with <c>PolicyException</c> and
+    /// <c>FromSourceDenied</c>. Under the strict tier a closed source is refused identically to one
+    /// the host never listed, so a caller cannot learn it exists. A dry run records the decision and
+    /// runs the query as written.
+    /// <para>
+    /// An unguarded query never reads it, so pair it with <see cref="RequirePolicy"/>;
+    /// <c>PolicyModelValidator</c> warns when it stands alone. A <c>[DwEntity]</c> on a derived type
+    /// replaces this one, so repeat it there.
+    /// </para>
+    /// </remarks>
+    public bool RefuseFrom { get; set; }
 }

@@ -51,6 +51,7 @@ Stop concatenating LINQ predicates by hand. Your front-end sends one JSON shape;
 - **JSON in → `IQueryable<T>` out.** No string LINQ. No manual expression trees.
 - **Three composable shapes** — `Filter`, `Segment`, `Summary` — cover where, set operations, and group-by reporting.
 - **Dynamic `JOIN` without EF navigation properties** — compose `Inner` and `Left` joins (single-hop, multi-hop, self-joins, composite `On` keys, nullable/numeric-widened keys) across any allowlisted `IReadOnlyDictionary<string, IQueryable>` in both `Filter` and `Summary`, or as a chain with `query.Join(...)`.
+- **Single-endpoint `From` selection** — use standalone `sources.From(name?)` (or `handle.From(name?)`) or set `from` on `Filter`, `Summary`, or `Segment` against an `IReadOnlyDictionary<string, IQueryable>`. Every shape method delegates to `sources.From(...)`. Configure optionality with `DwPolicyOptions.RequireFrom` and `DefaultFrom` (with single-source fallback when `RequireFrom` is `false`), and enforce `[DwEntity(RefuseFrom = true)]`, `DwPolicyOptions.RequireCatalogForFrom`, strict non-enumeration (`PolicyErrorCode.FromSourceDenied`), full join reuse, and refusal auditing.
 - **Forty-eight extension methods** on `IQueryable<T>` and `IEnumerable<T>`, every async one with overloads that take a `CancellationToken`, and every `Filter` and `Summary` one with overloads that take `joinSources`.
 - **Nested navigation** through references and collections, with auto-wrapped `.Any()` lambdas where needed.
 - **Heterogeneous `Condition.Values`** — pass raw numbers, booleans, strings; normalized per `DataType`.
@@ -115,6 +116,24 @@ using DynamicWhere.ex.Classes.Result;
 app.MapPost("/products/search", async (Filter filter, AppDbContext db) =>
 {
     FilterResult<Product> result = await db.Products.ToListAsync(filter);
+    return Results.Ok(result);
+});
+```
+
+Or expose a **single endpoint** for multiple tables using `From` and policies:
+
+```csharp
+var sources = new Dictionary<string, IQueryable>(StringComparer.OrdinalIgnoreCase)
+{
+    ["Products"]  = db.Products.AsNoTracking(),
+    ["Orders"]    = db.Orders.AsNoTracking(),
+    ["Customers"] = db.Customers.AsNoTracking(),
+};
+
+app.MapPost("/api/query", async (Filter filter, CancellationToken ct) =>
+{
+    DwPolicyContext ctx = await DwPolicy.PrepareAsync(new DwPolicyContext(), ct);
+    FilterResult<dynamic> result = await sources.ApplyPolicy(ctx).ToListAsyncDynamic(filter, ct);
     return Results.Ok(result);
 });
 ```

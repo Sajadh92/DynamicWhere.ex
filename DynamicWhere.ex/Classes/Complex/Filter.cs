@@ -8,6 +8,12 @@ namespace DynamicWhere.ex.Classes.Complex;
 public class Filter
 {
     /// <summary>
+    /// Represents the optional name of the root source (table/entity) to query from when executing
+    /// against a dictionary of named sources. Ignored when querying a single typed <see cref="IQueryable{T}"/> directly.
+    /// </summary>
+    public string? From { get; set; }
+
+    /// <summary>
     /// Represents an optional list of dynamic joins to compose onto the query before filtering, projecting, and sorting.
     /// </summary>
     public List<JoinBy>? Joins { get; set; }
@@ -64,6 +70,7 @@ public class Filter
     /// </remarks>
     public Filter Clone() => new()
     {
+        From = From,
         Joins = Joins?.ConvertAll(j => j?.Clone()!),
         ConditionGroup = ConditionGroup?.Clone(),
         Selects = Selects is null ? null : new List<string>(Selects),

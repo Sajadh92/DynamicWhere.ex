@@ -74,6 +74,7 @@ public static class PolicyModelValidator
         CheckTiebreak(type, warnings);
         CheckRefuseSelects(type, warnings);
         CheckRefuseJoins(type, warnings);
+        CheckRefuseFrom(type, warnings);
 
         foreach (PropertyInfo property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
@@ -173,6 +174,28 @@ public static class PolicyModelValidator
             warnings.Add(
                 $"{type.Name}: RefuseJoins is set without RequirePolicy, so a query that does not apply a "
                 + "policy still joins it.");
+        }
+    }
+
+    /// <summary>
+    /// Warns when <c>[DwEntity(RefuseFrom = true)]</c> stands without <c>RequirePolicy</c>.
+    /// </summary>
+    /// <remarks>
+    /// For the reason <see cref="CheckRefuseSelects"/> and <see cref="CheckRefuseJoins"/> warn: only a
+    /// guarded query makes the refusal, and without <c>RequirePolicy</c> the type can still be selected
+    /// via <c>From</c> on an unguarded sources dictionary.
+    /// </remarks>
+    private static void CheckRefuseFrom(Type type, List<string> warnings)
+    {
+        if (Attribute.GetCustomAttribute(type, typeof(DwEntityAttribute)) is DwEntityAttribute
+            {
+                RefuseFrom: true,
+                RequirePolicy: false
+            })
+        {
+            warnings.Add(
+                $"{type.Name}: RefuseFrom is set without RequirePolicy, so a query that does not apply a "
+                + "policy can still select it via From.");
         }
     }
 

@@ -220,5 +220,18 @@ public enum PolicyErrorCode
     /// tiers raise it, because dropping a join widens the result. A null or empty <c>Joins</c> is never refused
     /// with it.
     /// </remarks>
-    JoinsRefused = 26
+    JoinsRefused = 26,
+
+    /// <summary>
+    /// Selecting the requested <c>From</c> source name as the root table is refused.
+    /// </summary>
+    /// <remarks>
+    /// Raised when a guarded query executed against a sources dictionary names a <c>From</c> source
+    /// whose type declares <c>[DwEntity(RefuseFrom = true)]</c>, when
+    /// <c>DwPolicyOptions.RequireCatalogForFrom</c> is enabled and the source is not exposed in
+    /// <c>DwPolicyOptions.Entities</c>, or — under the strict tier — when the host did not list the
+    /// requested source name at all. Under the strict tier all three are refused alike with <c>"*"</c>
+    /// so a caller cannot enumerate available tables.
+    /// </remarks>
+    FromSourceDenied = 27
 }

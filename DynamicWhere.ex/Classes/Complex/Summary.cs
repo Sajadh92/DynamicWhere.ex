@@ -8,6 +8,12 @@ namespace DynamicWhere.ex.Classes.Complex;
 public class Summary
 { 
     /// <summary>
+    /// Represents the optional name of the root source (table/entity) to query from when executing
+    /// against a dictionary of named sources. Ignored when querying a single typed <see cref="IQueryable{T}"/> directly.
+    /// </summary>
+    public string? From { get; set; }
+
+    /// <summary>
     /// Represents an optional list of dynamic joins to compose onto the query before filtering, grouping, and aggregating.
     /// </summary>
     public List<JoinBy>? Joins { get; set; }
@@ -58,6 +64,7 @@ public class Summary
     /// </remarks>
     public Summary Clone() => new()
     {
+        From = From,
         Joins = Joins?.ConvertAll(j => j?.Clone()!),
         ConditionGroup = ConditionGroup?.Clone(),
         GroupBy = GroupBy?.Clone(),

@@ -392,7 +392,7 @@ public static class Extension
 
         // Skip the required number of items to reach the desired page,
         // and then take the specified number of items for the page.
-        return query.Skip(Offset(page)).Take(page.PageSize);
+        return QueryPaging.Apply(query, page);
     }
 
     /// <summary>
@@ -571,9 +571,7 @@ public static class Extension
         // Calculate the total page count based on the page size. An unpaged query is one page of
         // everything: dividing by one reported as many pages as there were rows, which read as a
         // paging shape nobody could page through.
-        int pageCount = pageSize == 0
-            ? (totalCount == 0 ? 0 : 1)
-            : (int)Math.Ceiling((double)totalCount / pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         // Create and return a FilterResult containing the result data and pagination information.
         return new FilterResult<T>
@@ -655,9 +653,7 @@ public static class Extension
         // Calculate the total page count based on the page size. An unpaged query is one page of
         // everything: dividing by one reported as many pages as there were rows, which read as a
         // paging shape nobody could page through.
-        int pageCount = pageSize == 0
-            ? (totalCount == 0 ? 0 : 1)
-            : (int)Math.Ceiling((double)totalCount / pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         // Create and return a FilterResult containing the dynamic result data and pagination information.
         return new FilterResult<dynamic>
@@ -803,9 +799,7 @@ public static class Extension
         // Calculate the total page count based on the page size. An unpaged query is one page of
         // everything: dividing by one reported as many pages as there were rows, which read as a
         // paging shape nobody could page through.
-        int pageCount = pageSize == 0
-            ? (totalCount == 0 ? 0 : 1)
-            : (int)Math.Ceiling((double)totalCount / pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         // Create and return a FilterResult containing the result data and pagination information.
         return new FilterResult<T>
@@ -918,9 +912,7 @@ public static class Extension
         // Calculate the total page count based on the page size. An unpaged query is one page of
         // everything: dividing by one reported as many pages as there were rows, which read as a
         // paging shape nobody could page through.
-        int pageCount = pageSize == 0
-            ? (totalCount == 0 ? 0 : 1)
-            : (int)Math.Ceiling((double)totalCount / pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         // Create and return a FilterResult containing the dynamic result data and pagination information.
         return new FilterResult<dynamic>
@@ -1005,8 +997,7 @@ public static class Extension
         // Apply pagination.
         if (summary.Page != null)
         {
-            result = result.Skip(Offset(summary.Page))
-                           .Take(summary.Page.PageSize);
+            result = QueryPaging.Apply(result, summary.Page);
         }
 
         // Return the summarized query.
@@ -1100,8 +1091,7 @@ public static class Extension
         // Apply pagination.
         if (summary.Page != null)
         {
-            newResult = newResult.Skip(Offset(summary.Page))
-                                 .Take(summary.Page.PageSize);
+            newResult = QueryPaging.Apply(newResult, summary.Page);
 
             pageNumber = summary.Page.PageNumber;
             pageSize = summary.Page.PageSize;
@@ -1110,9 +1100,7 @@ public static class Extension
         // Calculate the total page count based on the page size. An unpaged query is one page of
         // everything: dividing by one reported as many pages as there were rows, which read as a
         // paging shape nobody could page through.
-        int pageCount = pageSize == 0
-            ? (totalCount == 0 ? 0 : 1)
-            : (int)Math.Ceiling((double)totalCount / pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         // Create and return a SummaryResult containing the result data and pagination information.
         return new SummaryResult
@@ -1264,8 +1252,7 @@ public static class Extension
         // Apply pagination.
         if (summary.Page != null)
         {
-            newResult = newResult.Skip(Offset(summary.Page))
-                                 .Take(summary.Page.PageSize);
+            newResult = QueryPaging.Apply(newResult, summary.Page);
 
             pageNumber = summary.Page.PageNumber;
             pageSize = summary.Page.PageSize;
@@ -1274,9 +1261,7 @@ public static class Extension
         // Calculate the total page count based on the page size. An unpaged query is one page of
         // everything: dividing by one reported as many pages as there were rows, which read as a
         // paging shape nobody could page through.
-        int pageCount = pageSize == 0
-            ? (totalCount == 0 ? 0 : 1)
-            : (int)Math.Ceiling((double)totalCount / pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         // Create and return a SummaryResult containing the result data and pagination information.
         return new SummaryResult
@@ -1376,17 +1361,6 @@ public static class Extension
     /// <summary>True when the rows are objects in memory, which no provider answers null for what is missing from.</summary>
     private static bool InMemory(IQueryable query) => query.Provider is EnumerableQuery;
 
-    /// <summary>
-    /// The number of rows before a page, held to what <c>Skip</c> can take.
-    /// </summary>
-    /// <remarks>
-    /// Worked out in 64 bits. In 32 the product wraps for a large enough page number, and a negative
-    /// offset is an error on SQL Server and PostgreSQL and the first page again on SQLite and in memory,
-    /// where the answer to a page past the last row is an empty page.
-    /// </remarks>
-    private static int Offset(PageBy page) =>
-        (int)Math.Min((long)(page.PageNumber - 1) * page.PageSize, int.MaxValue);
-
     // =========================================================================
     // Dynamic JOIN Overloads (Filter & Summary over IReadOnlyDictionary<string, IQueryable>)
     // =========================================================================
@@ -1401,7 +1375,7 @@ public static class Extension
         Filter filter,
         IReadOnlyDictionary<string, IQueryable> joinSources)
         where T : class =>
-        JoinQueryEngine.FilterTyped(query, filter, joinSources);
+        JoinedQuery<T>.FilterDirect(query, filter, joinSources);
 
     /// <summary>
     /// Applies a <see cref="Classes.Complex.Filter"/> with dynamic <see cref="JoinBy"/> clauses to an <see cref="IQueryable{T}"/>
@@ -1412,7 +1386,7 @@ public static class Extension
         Filter filter,
         IReadOnlyDictionary<string, IQueryable> joinSources)
         where T : class =>
-        JoinQueryEngine.FilterDynamic(query, filter, joinSources);
+        JoinedQuery<T>.FilterDynamicDirect(query, filter, joinSources);
 
     /// <summary>
     /// Retrieves a paginated list of <typeparamref name="T"/> entities from <paramref name="query"/> after composing dynamic joins.
@@ -1423,7 +1397,7 @@ public static class Extension
         IReadOnlyDictionary<string, IQueryable> joinSources,
         bool getQueryString = false)
         where T : class =>
-        JoinQueryEngine.ToListTyped(query, filter, joinSources, getQueryString);
+        JoinedQuery<T>.ToListDirect(query, filter, joinSources, getQueryString);
 
     /// <summary>
     /// Retrieves a paginated list of <typeparamref name="T"/> entities from an in-memory <see cref="IEnumerable{T}"/> after composing dynamic joins.
@@ -1437,7 +1411,7 @@ public static class Extension
     {
         PolicyScope.Require<T>();
         if (query == null) throw new ArgumentNullException(nameof(query));
-        return JoinQueryEngine.ToListTyped(query.AsQueryable(), filter, joinSources, getQueryString);
+        return JoinedQuery<T>.ToListDirect(query.AsQueryable(), filter, joinSources, getQueryString);
     }
 
     /// <summary>
@@ -1449,7 +1423,7 @@ public static class Extension
         IReadOnlyDictionary<string, IQueryable> joinSources,
         bool getQueryString = false)
         where T : class =>
-        JoinQueryEngine.ToListTypedAsync(query, filter, joinSources, getQueryString, CancellationToken.None);
+        JoinedQuery<T>.ToListAsyncDirect(query, filter, joinSources, getQueryString, CancellationToken.None);
 
     /// <summary>
     /// Asynchronously retrieves a paginated list of <typeparamref name="T"/> entities after composing dynamic joins.
@@ -1460,7 +1434,7 @@ public static class Extension
         IReadOnlyDictionary<string, IQueryable> joinSources,
         CancellationToken cancellationToken)
         where T : class =>
-        JoinQueryEngine.ToListTypedAsync(query, filter, joinSources, false, cancellationToken);
+        JoinedQuery<T>.ToListAsyncDirect(query, filter, joinSources, false, cancellationToken);
 
     /// <summary>
     /// Asynchronously retrieves a paginated list of <typeparamref name="T"/> entities after composing dynamic joins.
@@ -1472,7 +1446,7 @@ public static class Extension
         bool getQueryString,
         CancellationToken cancellationToken)
         where T : class =>
-        JoinQueryEngine.ToListTypedAsync(query, filter, joinSources, getQueryString, cancellationToken);
+        JoinedQuery<T>.ToListAsyncDirect(query, filter, joinSources, getQueryString, cancellationToken);
 
     /// <summary>
     /// Retrieves a paginated list of dynamic objects projecting fields across <typeparamref name="T"/> and any joined sources.
@@ -1483,7 +1457,7 @@ public static class Extension
         IReadOnlyDictionary<string, IQueryable> joinSources,
         bool getQueryString = false)
         where T : class =>
-        JoinQueryEngine.ToListDynamic(query, filter, joinSources, getQueryString);
+        JoinedQuery<T>.ToListDynamicDirect(query, filter, joinSources, getQueryString);
 
     /// <summary>
     /// Retrieves a paginated list of dynamic objects from an in-memory <see cref="IEnumerable{T}"/> and any joined sources.
@@ -1497,7 +1471,7 @@ public static class Extension
     {
         PolicyScope.Require<T>();
         if (query == null) throw new ArgumentNullException(nameof(query));
-        return JoinQueryEngine.ToListDynamic(query.AsQueryable(), filter, joinSources, getQueryString);
+        return JoinedQuery<T>.ToListDynamicDirect(query.AsQueryable(), filter, joinSources, getQueryString);
     }
 
     /// <summary>
@@ -1509,7 +1483,7 @@ public static class Extension
         IReadOnlyDictionary<string, IQueryable> joinSources,
         bool getQueryString = false)
         where T : class =>
-        JoinQueryEngine.ToListDynamicAsync(query, filter, joinSources, getQueryString, CancellationToken.None);
+        JoinedQuery<T>.ToListDynamicAsyncDirect(query, filter, joinSources, getQueryString, CancellationToken.None);
 
     /// <summary>
     /// Asynchronously retrieves a paginated list of dynamic objects projecting fields across <typeparamref name="T"/> and any joined sources.
@@ -1520,7 +1494,7 @@ public static class Extension
         IReadOnlyDictionary<string, IQueryable> joinSources,
         CancellationToken cancellationToken)
         where T : class =>
-        JoinQueryEngine.ToListDynamicAsync(query, filter, joinSources, false, cancellationToken);
+        JoinedQuery<T>.ToListDynamicAsyncDirect(query, filter, joinSources, false, cancellationToken);
 
     /// <summary>
     /// Asynchronously retrieves a paginated list of dynamic objects projecting fields across <typeparamref name="T"/> and any joined sources.
@@ -1532,7 +1506,7 @@ public static class Extension
         bool getQueryString,
         CancellationToken cancellationToken)
         where T : class =>
-        JoinQueryEngine.ToListDynamicAsync(query, filter, joinSources, getQueryString, cancellationToken);
+        JoinedQuery<T>.ToListDynamicAsyncDirect(query, filter, joinSources, getQueryString, cancellationToken);
 
     /// <summary>
     /// Applies a <see cref="Classes.Complex.Summary"/> with dynamic <see cref="JoinBy"/> clauses and returns the grouped dynamic <see cref="IQueryable"/>.
@@ -1542,7 +1516,7 @@ public static class Extension
         Summary summary,
         IReadOnlyDictionary<string, IQueryable> joinSources)
         where T : class =>
-        JoinQueryEngine.SummaryQuery(query, summary, joinSources);
+        JoinedQuery<T>.SummaryDirect(query, summary, joinSources);
 
     /// <summary>
     /// Retrieves a paginated grouped <see cref="SummaryResult"/> across <typeparamref name="T"/> and any joined sources.
@@ -1553,7 +1527,7 @@ public static class Extension
         IReadOnlyDictionary<string, IQueryable> joinSources,
         bool getQueryString = false)
         where T : class =>
-        JoinQueryEngine.ToListSummary(query, summary, joinSources, getQueryString);
+        JoinedQuery<T>.ToListSummaryDirect(query, summary, joinSources, getQueryString);
 
     /// <summary>
     /// Retrieves a paginated grouped <see cref="SummaryResult"/> across an in-memory <see cref="IEnumerable{T}"/> and any joined sources.
@@ -1567,7 +1541,7 @@ public static class Extension
     {
         PolicyScope.Require<T>();
         if (query == null) throw new ArgumentNullException(nameof(query));
-        return JoinQueryEngine.ToListSummary(query.AsQueryable(), summary, joinSources, getQueryString);
+        return JoinedQuery<T>.ToListSummaryDirect(query.AsQueryable(), summary, joinSources, getQueryString);
     }
 
     /// <summary>
@@ -1579,7 +1553,7 @@ public static class Extension
         IReadOnlyDictionary<string, IQueryable> joinSources,
         bool getQueryString = false)
         where T : class =>
-        JoinQueryEngine.ToListSummaryAsync(query, summary, joinSources, getQueryString, CancellationToken.None);
+        JoinedQuery<T>.ToListSummaryAsyncDirect(query, summary, joinSources, getQueryString, CancellationToken.None);
 
     /// <summary>
     /// Asynchronously retrieves a paginated grouped <see cref="SummaryResult"/> across <typeparamref name="T"/> and any joined sources.
@@ -1590,7 +1564,7 @@ public static class Extension
         IReadOnlyDictionary<string, IQueryable> joinSources,
         CancellationToken cancellationToken)
         where T : class =>
-        JoinQueryEngine.ToListSummaryAsync(query, summary, joinSources, false, cancellationToken);
+        JoinedQuery<T>.ToListSummaryAsyncDirect(query, summary, joinSources, false, cancellationToken);
 
     /// <summary>
     /// Asynchronously retrieves a paginated grouped <see cref="SummaryResult"/> across <typeparamref name="T"/> and any joined sources.
@@ -1602,7 +1576,7 @@ public static class Extension
         bool getQueryString,
         CancellationToken cancellationToken)
         where T : class =>
-        JoinQueryEngine.ToListSummaryAsync(query, summary, joinSources, getQueryString, cancellationToken);
+        JoinedQuery<T>.ToListSummaryAsyncDirect(query, summary, joinSources, getQueryString, cancellationToken);
 
     /// <summary>
     /// Joins one source to <paramref name="query"/> and starts a chain of clauses over the joined rows.
@@ -1717,4 +1691,135 @@ public static class Extension
 
         return JoinedQuery<T>.Start(query, joins, joinSources);
     }
+
+    // ------------------------------------------------------------------ From (single-endpoint source selection)
+
+    /// <summary>
+    /// Resolves a named root source (<c>From</c>) from <paramref name="sources"/>, matching
+    /// case-insensitively and enforcing <c>[DwEntity(RequirePolicy = true)]</c>.
+    /// </summary>
+    /// <remarks>
+    /// When <paramref name="from"/> is null or whitespace, resolution follows configuration:
+    /// refused if <c>DwPolicy.Options.RequireFrom</c> is true, otherwise falls back to
+    /// <c>DwPolicy.Options.DefaultFrom</c>, or to the sole source when <paramref name="sources"/>
+    /// contains exactly one entry.
+    /// <para>
+    /// Every <c>Filter</c>, <c>Summary</c>, and <c>Segment</c> dictionary extension delegates to this
+    /// method to resolve its root source.
+    /// </para>
+    /// </remarks>
+    public static IQueryable From(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        string? from = null) =>
+        FromQueryEngine.Resolve(sources, from, requirePolicyCheck: true).Query;
+
+    /// <summary>
+    /// Builds a dynamic query against the root source named by <see cref="Filter.From"/> in <paramref name="sources"/>.
+    /// Any dynamic <see cref="Filter.Joins"/> resolve targets from the same dictionary.
+    /// </summary>
+    public static IQueryable FilterDynamic(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Filter filter) =>
+        FromQueryEngine.FilterDynamic(sources, filter);
+
+    /// <summary>
+    /// Executes a dynamic filter against the root source named by <see cref="Filter.From"/> in <paramref name="sources"/>.
+    /// Any dynamic <see cref="Filter.Joins"/> resolve targets from the same dictionary.
+    /// </summary>
+    public static FilterResult<dynamic> ToListDynamic(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Filter filter,
+        bool getQueryString = false) =>
+        FromQueryEngine.ToListDynamic(sources, filter, getQueryString);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic filter against the root source named by <see cref="Filter.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    public static Task<FilterResult<dynamic>> ToListAsyncDynamic(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Filter filter,
+        bool getQueryString = false) =>
+        FromQueryEngine.ToListAsyncDynamic(sources, filter, getQueryString, CancellationToken.None);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic filter against the root source named by <see cref="Filter.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    public static Task<FilterResult<dynamic>> ToListAsyncDynamic(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Filter filter,
+        CancellationToken cancellationToken) =>
+        FromQueryEngine.ToListAsyncDynamic(sources, filter, getQueryString: false, cancellationToken);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic filter against the root source named by <see cref="Filter.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    public static Task<FilterResult<dynamic>> ToListAsyncDynamic(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Filter filter,
+        bool getQueryString,
+        CancellationToken cancellationToken) =>
+        FromQueryEngine.ToListAsyncDynamic(sources, filter, getQueryString, cancellationToken);
+
+    /// <summary>
+    /// Builds a dynamic summary query against the root source named by <see cref="Summary.From"/> in <paramref name="sources"/>.
+    /// Any dynamic <see cref="Summary.Joins"/> resolve targets from the same dictionary.
+    /// </summary>
+    public static IQueryable Summary(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Summary summary) =>
+        FromQueryEngine.Summary(sources, summary);
+
+    /// <summary>
+    /// Executes a dynamic summary against the root source named by <see cref="Summary.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    public static SummaryResult ToList(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Summary summary,
+        bool getQueryString = false) =>
+        FromQueryEngine.ToList(sources, summary, getQueryString);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic summary against the root source named by <see cref="Summary.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    public static Task<SummaryResult> ToListAsync(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Summary summary,
+        bool getQueryString = false) =>
+        FromQueryEngine.ToListAsync(sources, summary, getQueryString, CancellationToken.None);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic summary against the root source named by <see cref="Summary.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    public static Task<SummaryResult> ToListAsync(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Summary summary,
+        CancellationToken cancellationToken) =>
+        FromQueryEngine.ToListAsync(sources, summary, getQueryString: false, cancellationToken);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic summary against the root source named by <see cref="Summary.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    public static Task<SummaryResult> ToListAsync(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Summary summary,
+        bool getQueryString,
+        CancellationToken cancellationToken) =>
+        FromQueryEngine.ToListAsync(sources, summary, getQueryString, cancellationToken);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic segment against the root source named by <see cref="Segment.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    public static Task<SegmentResult<dynamic>> ToListAsync(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Segment segment) =>
+        FromQueryEngine.ToListAsync(sources, segment, CancellationToken.None);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic segment against the root source named by <see cref="Segment.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    public static Task<SegmentResult<dynamic>> ToListAsync(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Segment segment,
+        CancellationToken cancellationToken) =>
+        FromQueryEngine.ToListAsync(sources, segment, cancellationToken);
 }

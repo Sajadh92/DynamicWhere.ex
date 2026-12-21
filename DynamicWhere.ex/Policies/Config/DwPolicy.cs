@@ -160,6 +160,9 @@ public static class DwPolicy
             || inForce.TraceInResult != asked.TraceInResult
             || inForce.AuditRefusals != asked.AuditRefusals
             || inForce.DefaultOrderAsTiebreak != asked.DefaultOrderAsTiebreak
+            || inForce.RequireCatalogForFrom != asked.RequireCatalogForFrom
+            || inForce.RequireFrom != asked.RequireFrom
+            || !string.Equals(inForce.DefaultFrom, asked.DefaultFrom, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(inForce.HashSalt, asked.HashSalt, StringComparison.Ordinal)
             || inForce.StoreFailure != asked.StoreFailure
             || inForce.MaxSnapshotAge != asked.MaxSnapshotAge

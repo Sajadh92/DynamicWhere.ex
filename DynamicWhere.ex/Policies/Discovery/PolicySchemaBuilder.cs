@@ -154,7 +154,8 @@ public static class PolicySchemaBuilder
             walker.Nodes)
         {
             RefusesSelects = SelectsRefusal.Declared(entityType),
-            RefusesJoins = JoinsRefusal.Declared(entityType)
+            RefusesJoins = JoinsRefusal.Declared(entityType),
+            RefusesFrom = FromRefusal.Declared(entityType)
         };
     }
 

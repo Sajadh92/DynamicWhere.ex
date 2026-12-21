@@ -35,6 +35,19 @@ export default function Page() {
         <tbody>
           <tr>
             <td>
+              <code>From</code>
+            </td>
+            <td>
+              <code>string?</code>
+            </td>
+            <td>
+              Optional root source name when executing against a sources dictionary via{" "}
+              <Link href="/docs/extensions/from"><code>sources.ToListAsync(segment)</code></Link> or{" "}
+              <code>sources.ApplyPolicy(ctx)</code>. Ignored on typed <code>IQueryable&lt;T&gt;</code> calls.
+            </td>
+          </tr>
+          <tr>
+            <td>
               <code>ConditionSets</code>
             </td>
             <td>

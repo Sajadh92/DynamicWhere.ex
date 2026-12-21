@@ -109,6 +109,7 @@ export const NAV: NavGroup[] = [
       { title: ".Select<T>", href: "/docs/extensions/select" },
       { title: ".SelectDynamic<T>", href: "/docs/extensions/select-dynamic" },
       { title: ".Join<T>", href: "/docs/extensions/join" },
+      { title: "From (Single Endpoint)", href: "/docs/extensions/from" },
       { title: ".Where<T>", href: "/docs/extensions/where" },
       { title: ".Group<T>", href: "/docs/extensions/group" },
       { title: ".Order<T>", href: "/docs/extensions/order" },

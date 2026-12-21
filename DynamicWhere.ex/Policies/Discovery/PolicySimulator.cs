@@ -6,8 +6,10 @@ using DynamicWhere.ex.Exceptions;
 using DynamicWhere.ex.Policies.Config;
 using DynamicWhere.ex.Policies.Context;
 using DynamicWhere.ex.Policies.DTOs;
+using DynamicWhere.ex.Policies.Enums;
 using DynamicWhere.ex.Policies.Resolution;
 using DynamicWhere.ex.Policies.Source;
+using DynamicWhere.ex.Source;
 
 namespace DynamicWhere.ex.Policies.Discovery;
 
@@ -243,6 +245,288 @@ public static class PolicySimulator
         throw new ArgumentException(
             $"'{clauseType.Name}' is not a clause this library simulates. Pass a Filter, a Summary, "
             + "or a Segment.");
+    }
+
+    /// <summary>
+    /// Simulates a filter driven by <see cref="Filter.From"/> against a map of allowed source types.
+    /// Any dynamic joins in the filter are simulated against the same map.
+    /// </summary>
+    public static PolicySimulation<Filter> Simulate(
+        Filter filter,
+        IReadOnlyDictionary<string, Type> fromSources,
+        DwPolicyContext context,
+        DwPolicyOptions options,
+        PolicyResolver resolver)
+    {
+        if (filter is null) throw new ArgumentNullException(nameof(filter));
+        if (fromSources is null) throw new ArgumentNullException(nameof(fromSources));
+        if (resolver is null) throw new ArgumentNullException(nameof(resolver));
+
+        return RunFrom<Filter>(
+            filter.From,
+            fromSources,
+            context,
+            options,
+            (entityType, probe, trace) =>
+                InvokeSanitizeFilter(entityType, filter, fromSources, resolver, probe, options, trace));
+    }
+
+    /// <summary>
+    /// Simulates a summary driven by <see cref="Summary.From"/> against a map of allowed source types.
+    /// Any dynamic joins in the summary are simulated against the same map.
+    /// </summary>
+    public static PolicySimulation<Summary> Simulate(
+        Summary summary,
+        IReadOnlyDictionary<string, Type> fromSources,
+        DwPolicyContext context,
+        DwPolicyOptions options,
+        PolicyResolver resolver)
+    {
+        if (summary is null) throw new ArgumentNullException(nameof(summary));
+        if (fromSources is null) throw new ArgumentNullException(nameof(fromSources));
+        if (resolver is null) throw new ArgumentNullException(nameof(resolver));
+
+        return RunFrom<Summary>(
+            summary.From,
+            fromSources,
+            context,
+            options,
+            (entityType, probe, trace) =>
+                InvokeSanitizeSummary(entityType, summary, fromSources, resolver, probe, options, trace));
+    }
+
+    /// <summary>
+    /// Simulates a segment driven by <see cref="Segment.From"/> against a map of allowed source types.
+    /// </summary>
+    public static PolicySimulation<Segment> Simulate(
+        Segment segment,
+        IReadOnlyDictionary<string, Type> fromSources,
+        DwPolicyContext context,
+        DwPolicyOptions options,
+        PolicyResolver resolver)
+    {
+        if (segment is null) throw new ArgumentNullException(nameof(segment));
+        if (fromSources is null) throw new ArgumentNullException(nameof(fromSources));
+        if (resolver is null) throw new ArgumentNullException(nameof(resolver));
+
+        return RunFrom<Segment>(
+            segment.From,
+            fromSources,
+            context,
+            options,
+            (entityType, probe, trace) =>
+                InvokeSanitizeSegment(entityType, segment, resolver, probe, options, trace));
+    }
+
+    private static readonly ConcurrentDictionary<Type, MethodInfo> SanitizeJoinFilterDispatch = new();
+    private static readonly ConcurrentDictionary<Type, MethodInfo> SanitizeJoinSummaryDispatch = new();
+    private static readonly ConcurrentDictionary<Type, MethodInfo> SanitizeSegmentDispatch = new();
+
+    private static readonly MethodInfo SanitizeJoinFilterTemplate =
+        typeof(PolicySimulator).GetMethod(nameof(RunSanitizeJoinFilter), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo SanitizeJoinSummaryTemplate =
+        typeof(PolicySimulator).GetMethod(nameof(RunSanitizeJoinSummary), BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly MethodInfo SanitizeSegmentTemplate =
+        typeof(PolicySimulator).GetMethod(nameof(RunSanitizeSegment), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+    private static Filter InvokeSanitizeFilter(
+        Type entityType,
+        Filter filter,
+        IReadOnlyDictionary<string, Type> fromSources,
+        PolicyResolver resolver,
+        DwPolicyContext probe,
+        DwPolicyOptions options,
+        PolicyTrace trace)
+    {
+        MethodInfo method = SanitizeJoinFilterDispatch.GetOrAdd(
+            entityType, static t => SanitizeJoinFilterTemplate.MakeGenericMethod(t));
+        return InvokeUnwrapped<Filter>(method, filter, fromSources, resolver, probe, options, trace);
+    }
+
+    private static Summary InvokeSanitizeSummary(
+        Type entityType,
+        Summary summary,
+        IReadOnlyDictionary<string, Type> fromSources,
+        PolicyResolver resolver,
+        DwPolicyContext probe,
+        DwPolicyOptions options,
+        PolicyTrace trace)
+    {
+        MethodInfo method = SanitizeJoinSummaryDispatch.GetOrAdd(
+            entityType, static t => SanitizeJoinSummaryTemplate.MakeGenericMethod(t));
+        return InvokeUnwrapped<Summary>(method, summary, fromSources, resolver, probe, options, trace);
+    }
+
+    private static Filter RunSanitizeJoinFilter<T>(
+        Filter filter,
+        IReadOnlyDictionary<string, Type> fromSources,
+        PolicyResolver resolver,
+        DwPolicyContext probe,
+        DwPolicyOptions options,
+        PolicyTrace trace)
+        where T : class =>
+        filter is { Joins.Count: > 0 }
+            ? FilterSanitizer.SanitizeWithJoins<T>(
+                filter,
+                joinSources: null,
+                resolver,
+                probe,
+                options,
+                trace,
+                isTypedRootProjection: false,
+                simulationJoinTargets: fromSources).Clause
+            : FilterSanitizer.Sanitize<T>(filter, resolver, probe, options, trace);
+
+    private static Summary RunSanitizeJoinSummary<T>(
+        Summary summary,
+        IReadOnlyDictionary<string, Type> fromSources,
+        PolicyResolver resolver,
+        DwPolicyContext probe,
+        DwPolicyOptions options,
+        PolicyTrace trace)
+        where T : class =>
+        summary is { Joins.Count: > 0 }
+            ? FilterSanitizer.SanitizeWithJoins<T>(
+                summary,
+                joinSources: null,
+                resolver,
+                probe,
+                options,
+                trace,
+                simulationJoinTargets: fromSources).Clause
+            : FilterSanitizer.Sanitize<T>(summary, resolver, probe, options, trace);
+
+    private static Segment InvokeSanitizeSegment(
+        Type entityType,
+        Segment segment,
+        PolicyResolver resolver,
+        DwPolicyContext probe,
+        DwPolicyOptions options,
+        PolicyTrace trace)
+    {
+        MethodInfo method = SanitizeSegmentDispatch.GetOrAdd(
+            entityType, static t => SanitizeSegmentTemplate.MakeGenericMethod(t));
+        return InvokeUnwrapped<Segment>(method, segment, resolver, probe, options, trace);
+    }
+
+    private static Segment RunSanitizeSegment<T>(
+        Segment segment,
+        PolicyResolver resolver,
+        DwPolicyContext probe,
+        DwPolicyOptions options,
+        PolicyTrace trace)
+        where T : class =>
+        FilterSanitizer.Sanitize<T>(segment, resolver, probe, options, trace);
+
+    private static TResult InvokeUnwrapped<TResult>(MethodInfo method, params object?[] args)
+    {
+        try
+        {
+            return (TResult)method.Invoke(null, args)!;
+        }
+        catch (TargetInvocationException wrapped) when (wrapped.InnerException is not null)
+        {
+            ExceptionDispatchInfo.Capture(wrapped.InnerException).Throw();
+            throw;
+        }
+    }
+
+    private static PolicySimulation<TClause> RunFrom<TClause>(
+        string? from,
+        IReadOnlyDictionary<string, Type> fromSources,
+        DwPolicyContext context,
+        DwPolicyOptions options,
+        Func<Type, DwPolicyContext, PolicyTrace, TClause> execute)
+        where TClause : class
+    {
+        if (context is null) throw new ArgumentNullException(nameof(context));
+        if (options is null) throw new ArgumentNullException(nameof(options));
+
+        DwPolicyContext probe = context.ForSimulation();
+        bool strict = options.Tier == DwTier.Strict;
+        bool dryRun = options.DryRun || context.DryRun;
+        PolicyTrace trace = new(options.Tier, dryRun);
+
+        string wanted = FromQueryEngine.ResolveName(fromSources, from, options.RequireFrom, options.DefaultFrom);
+
+        Type? entityType = FindType(fromSources, wanted);
+        if (entityType is null)
+        {
+            if (strict)
+            {
+                trace.Add(new PolicyDecision(wanted, PolicyFeature.None, PolicyAction.Denied, "Unlisted From source"));
+                PolicyException refusal = new(PolicyErrorCode.FromSourceDenied, "*", PolicyFeature.None, options.Tier)
+                {
+                    SourceOrigin = "Unlisted From source",
+                    AuditPath = wanted
+                };
+                return new PolicySimulation<TClause>(clause: null, trace, refusal);
+            }
+
+            throw new LogicException(ErrorCode.FromSourceNotFound(wanted));
+        }
+
+        if (entityType.IsValueType)
+        {
+            throw new LogicException(ErrorCode.FromSourceMustBeClassType(wanted));
+        }
+
+        if (options.RequireCatalogForFrom && options.Entities.Resolve(wanted) != entityType)
+        {
+            trace.Add(new PolicyDecision(wanted, PolicyFeature.None, PolicyAction.Denied, FromRefusal.CatalogOrigin));
+            if (!dryRun)
+            {
+                PolicyException refusal = new(
+                    PolicyErrorCode.FromSourceDenied, strict ? "*" : wanted, PolicyFeature.None, options.Tier)
+                {
+                    SourceOrigin = FromRefusal.CatalogOrigin,
+                    AuditPath = wanted
+                };
+                return new PolicySimulation<TClause>(clause: null, trace, refusal);
+            }
+        }
+
+        if (FromRefusal.Declared(entityType))
+        {
+            trace.Add(new PolicyDecision(wanted, PolicyFeature.None, PolicyAction.Denied, FromRefusal.Origin));
+            if (!dryRun)
+            {
+                PolicyException refusal = new(
+                    PolicyErrorCode.FromSourceDenied, strict ? "*" : wanted, PolicyFeature.None, options.Tier)
+                {
+                    SourceOrigin = FromRefusal.Origin,
+                    AuditPath = wanted
+                };
+                return new PolicySimulation<TClause>(clause: null, trace, refusal);
+            }
+        }
+
+        try
+        {
+            return new PolicySimulation<TClause>(execute(entityType, probe, trace), trace, refusal: null);
+        }
+        catch (PolicyException refused)
+        {
+            return new PolicySimulation<TClause>(clause: null, trace, refused);
+        }
+    }
+
+    private static Type? FindType(IReadOnlyDictionary<string, Type> fromSources, string wanted)
+    {
+        if (fromSources.TryGetValue(wanted, out Type? direct) && direct is not null)
+        {
+            return direct;
+        }
+
+        foreach (KeyValuePair<string, Type> entry in fromSources)
+        {
+            if (string.Equals(entry.Key, wanted, StringComparison.OrdinalIgnoreCase) && entry.Value is not null)
+            {
+                return entry.Value;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

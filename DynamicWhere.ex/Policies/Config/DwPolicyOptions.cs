@@ -19,6 +19,9 @@ public sealed class DwPolicyOptions
     private bool? _includeTraceInResult;
     private bool _auditRefusals;
     private bool _defaultOrderAsTiebreak;
+    private bool _requireCatalogForFrom;
+    private bool _requireFrom;
+    private string? _defaultFrom;
     private string _hashSalt = string.Empty;
     private IServiceProvider? _services;
     private IDwTokenVault? _tokenVault;
@@ -127,6 +130,55 @@ public sealed class DwPolicyOptions
         {
             Guard();
             _defaultOrderAsTiebreak = value;
+        }
+    }
+
+    /// <summary>
+    /// When true, a guarded query executed with <c>From</c> against a sources dictionary only accepts
+    /// sources exposed in <see cref="Entities"/>, even if the dictionary contains additional keys.
+    /// Off by default.
+    /// </summary>
+    /// <remarks>
+    /// Enables a single dynamic endpoint to share the same allow-list as the administrative surface:
+    /// exposing a type with <c>options.Entities.Expose&lt;Order&gt;("orders")</c> controls both schema
+    /// discovery and which root tables callers may select via <c>From</c>. Under <see cref="DwTier.Strict"/>,
+    /// an unlisted source is refused identically to an unknown one with <c>FromSourceDenied</c> and <c>"*"</c>.
+    /// </remarks>
+    public bool RequireCatalogForFrom
+    {
+        get => _requireCatalogForFrom;
+        set
+        {
+            Guard();
+            _requireCatalogForFrom = value;
+        }
+    }
+
+    /// <summary>
+    /// When true, a request executed against a sources dictionary must explicitly specify <c>From</c>,
+    /// disabling <see cref="DefaultFrom"/> and single-source fallback. Off by default.
+    /// </summary>
+    public bool RequireFrom
+    {
+        get => _requireFrom;
+        set
+        {
+            Guard();
+            _requireFrom = value;
+        }
+    }
+
+    /// <summary>
+    /// The default source name used when a request executed against a sources dictionary omits
+    /// <c>From</c> and <see cref="RequireFrom"/> is false. Null by default.
+    /// </summary>
+    public string? DefaultFrom
+    {
+        get => _defaultFrom;
+        set
+        {
+            Guard();
+            _defaultFrom = string.IsNullOrWhiteSpace(value) ? null : value!.Trim();
         }
     }
 

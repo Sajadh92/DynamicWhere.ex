@@ -70,7 +70,7 @@ internal static class JoinQueryEngine
         if (filter.Page is not null)
         {
             filter.Page.Validate<T>();
-            carrier = carrier.Skip(Offset(filter.Page)).Take(filter.Page.PageSize);
+            carrier = QueryPaging.Apply(carrier, filter.Page);
         }
 
         IQueryable<T> rootProjected = JoinComposer.SelectRoot<T>(carrier, scope);
@@ -123,7 +123,7 @@ internal static class JoinQueryEngine
         if (filter.Page is not null)
         {
             filter.Page.Validate<T>();
-            carrier = carrier.Skip(Offset(filter.Page)).Take(filter.Page.PageSize);
+            carrier = QueryPaging.Apply(carrier, filter.Page);
         }
 
         return carrier.Project(selector);
@@ -172,7 +172,7 @@ internal static class JoinQueryEngine
         if (filter.Page is not null)
         {
             filter.Page.Validate<T>();
-            pagedCarrier = pagedCarrier.Skip(Offset(filter.Page)).Take(filter.Page.PageSize);
+            pagedCarrier = QueryPaging.Apply(pagedCarrier, filter.Page);
             pageNumber = filter.Page.PageNumber;
             pageSize = filter.Page.PageSize;
         }
@@ -185,7 +185,7 @@ internal static class JoinQueryEngine
         }
 
         int totalCount = carrier.Count();
-        int pageCount = PageCount(totalCount, pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         return new FilterResult<T>
         {
@@ -242,7 +242,7 @@ internal static class JoinQueryEngine
         if (filter.Page is not null)
         {
             filter.Page.Validate<T>();
-            pagedCarrier = pagedCarrier.Skip(Offset(filter.Page)).Take(filter.Page.PageSize);
+            pagedCarrier = QueryPaging.Apply(pagedCarrier, filter.Page);
             pageNumber = filter.Page.PageNumber;
             pageSize = filter.Page.PageSize;
         }
@@ -255,7 +255,7 @@ internal static class JoinQueryEngine
         }
 
         int totalCount = await AsyncReads.CountAsync(carrier, cancellationToken);
-        int pageCount = PageCount(totalCount, pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         List<T> data = rootProjected.Provider is Microsoft.EntityFrameworkCore.Query.IAsyncQueryProvider
             ? await rootProjected.ToListAsync(cancellationToken)
@@ -327,13 +327,13 @@ internal static class JoinQueryEngine
         if (filter.Page is not null)
         {
             filter.Page.Validate<T>();
-            pagedCarrier = pagedCarrier.Skip(Offset(filter.Page)).Take(filter.Page.PageSize);
+            pagedCarrier = QueryPaging.Apply(pagedCarrier, filter.Page);
             pageNumber = filter.Page.PageNumber;
             pageSize = filter.Page.PageSize;
         }
 
         IQueryable projected = pagedCarrier.Project(selector);
-        int pageCount = PageCount(totalCount, pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         return new FilterResult<dynamic>
         {
@@ -402,13 +402,13 @@ internal static class JoinQueryEngine
         if (filter.Page is not null)
         {
             filter.Page.Validate<T>();
-            pagedCarrier = pagedCarrier.Skip(Offset(filter.Page)).Take(filter.Page.PageSize);
+            pagedCarrier = QueryPaging.Apply(pagedCarrier, filter.Page);
             pageNumber = filter.Page.PageNumber;
             pageSize = filter.Page.PageSize;
         }
 
         IQueryable projected = pagedCarrier.Project(selector);
-        int pageCount = PageCount(totalCount, pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         return new FilterResult<dynamic>
         {
@@ -479,7 +479,7 @@ internal static class JoinQueryEngine
 
         if (summary.Page is not null)
         {
-            grouped = grouped.Skip(Offset(summary.Page)).Take(summary.Page.PageSize);
+            grouped = QueryPaging.Apply(grouped, summary.Page);
         }
 
         return grouped;
@@ -560,12 +560,12 @@ internal static class JoinQueryEngine
 
         if (summary.Page is not null)
         {
-            pagedResult = pagedResult.Skip(Offset(summary.Page)).Take(summary.Page.PageSize);
+            pagedResult = QueryPaging.Apply(pagedResult, summary.Page);
             pageNumber = summary.Page.PageNumber;
             pageSize = summary.Page.PageSize;
         }
 
-        int pageCount = PageCount(totalCount, pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         return new SummaryResult
         {
@@ -654,12 +654,12 @@ internal static class JoinQueryEngine
 
         if (summary.Page is not null)
         {
-            pagedResult = pagedResult.Skip(Offset(summary.Page)).Take(summary.Page.PageSize);
+            pagedResult = QueryPaging.Apply(pagedResult, summary.Page);
             pageNumber = summary.Page.PageNumber;
             pageSize = summary.Page.PageSize;
         }
 
-        int pageCount = PageCount(totalCount, pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         return new SummaryResult
         {
@@ -1557,11 +1557,4 @@ internal static class JoinQueryEngine
             .OrderBy(x => x.Sort)
             .Select(x => $"{x.Field?.Replace(".", string.Empty)} {(x.Direction == Direction.Ascending ? "asc" : "desc")}"));
 
-    private static int PageCount(int totalCount, int pageSize) =>
-        pageSize == 0
-            ? (totalCount == 0 ? 0 : 1)
-            : (int)Math.Ceiling((double)totalCount / pageSize);
-
-    private static int Offset(PageBy page) =>
-        (int)Math.Min((long)(page.PageNumber - 1) * page.PageSize, int.MaxValue);
 }

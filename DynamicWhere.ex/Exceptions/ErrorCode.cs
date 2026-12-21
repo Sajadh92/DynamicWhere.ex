@@ -348,4 +348,24 @@ internal static class ErrorCode
     /// not add more of either.
     /// </remarks>
     public static string JoinsBelongInJoin => "JoinedQueryTakesJoinsThroughJoin";
+
+    /// <summary>
+    /// Indicates that a request executed against a dictionary of named sources must specify a non-empty <c>From</c> name.
+    /// </summary>
+    public static string InvalidFrom => "FromMustHasValidSource";
+
+    /// <summary>
+    /// Indicates that the requested <c>From</c> source name could not be found in the supplied sources dictionary.
+    /// </summary>
+    /// <param name="from">The source name, as the request wrote it.</param>
+    /// <returns>A formatted error message naming the source.</returns>
+    public static string FromSourceNotFound(string from) => $"FromSource[{from}]NotFound";
+
+    /// <summary>
+    /// Indicates that a <c>From</c> source's element type must be a reference type (class).
+    /// </summary>
+    /// <param name="from">The source name, as the request wrote it.</param>
+    /// <returns>A formatted error message naming the source.</returns>
+    public static string FromSourceMustBeClassType(string from) =>
+        $"FromSource[{from}]ElementTypeMustBeReferenceType";
 }

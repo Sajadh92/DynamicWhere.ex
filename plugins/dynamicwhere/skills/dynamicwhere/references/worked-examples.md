@@ -245,3 +245,6 @@ app.MapPost("/tenants/export", async (Filter filter, HttpContext http, AppDbCont
     return Results.Ok(new { file.Data, file.TotalCount, truncated });
 });
 ```
+
+---
+

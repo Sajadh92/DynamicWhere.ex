@@ -113,3 +113,82 @@ Accept: application/json
 ### Guarded Join extension: DwCaps.MaxJoins counts the joins of every Join call in the chain
 GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/extension-cap-counts-the-chain
 Accept: application/json
+
+### Dynamic From: Filter Customers from named sources dictionary
+POST {{DynamicWhere.API_HostAddress}}/api/FromTest/filter?getQueryString=true
+Content-Type: application/json
+
+{
+  "from": "Customers",
+  "selects": ["Id", "FirstName", "LastName"],
+  "page": { "pageNumber": 1, "pageSize": 3 }
+}
+
+### Dynamic From: Filter Orders with LEFT JOIN Customers
+POST {{DynamicWhere.API_HostAddress}}/api/FromTest/filter?getQueryString=true
+Content-Type: application/json
+
+{
+  "from": "Orders",
+  "joins": [
+    {
+      "sort": 1,
+      "type": 1,
+      "target": "Customers",
+      "alias": "c",
+      "on": [{ "leftField": "CustomerId", "rightField": "Id" }]
+    }
+  ],
+  "selects": ["Id", "TotalAmount", "c.FirstName"],
+  "page": { "pageNumber": 1, "pageSize": 3 }
+}
+
+### Dynamic From: Summary Orders by Status
+POST {{DynamicWhere.API_HostAddress}}/api/FromTest/summary?getQueryString=true
+Content-Type: application/json
+
+{
+  "from": "Orders",
+  "groupBy": {
+    "fields": ["Status"],
+    "aggregateBy": [
+      { "alias": "Count", "aggregator": 0 },
+      { "alias": "Total", "field": "TotalAmount", "aggregator": 2 }
+    ]
+  },
+  "page": { "pageNumber": 1, "pageSize": 5 }
+}
+
+### Dynamic From: Segment Products with Price > 10
+POST {{DynamicWhere.API_HostAddress}}/api/FromTest/segment
+Content-Type: application/json
+
+{
+  "from": "Products",
+  "conditionSets": [
+    {
+      "sort": 1,
+      "conditionGroup": {
+        "conditions": [
+          { "field": "Price", "dataType": 2, "operator": 20, "values": [10] }
+        ]
+      }
+    }
+  ],
+  "page": { "pageNumber": 1, "pageSize": 2 }
+}
+
+### Dynamic From (Guarded): Employee with required Department filter and Email masking
+POST {{DynamicWhere.API_HostAddress}}/api/FromTest/policy/filter?tenantId=tenant-a&role=viewer
+Content-Type: application/json
+
+{
+  "from": "Employee",
+  "conditionGroup": {
+    "conditions": [
+      { "field": "Department", "dataType": 0, "operator": 0, "values": ["Engineering"] }
+    ]
+  },
+  "selects": ["Id", "FirstName", "LastName", "Email"],
+  "page": { "pageNumber": 1, "pageSize": 3 }
+}

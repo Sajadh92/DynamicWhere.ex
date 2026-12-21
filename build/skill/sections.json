@@ -214,6 +214,12 @@
       "parts": [
         { "file": "worked-examples.md", "readWhen": "Starting new code from a complete C# example: join chain, filter, summary, segment, ASP.NET Core endpoint, policy-protected entity, policy wiring, purpose export." }
       ]
+    },
+    {
+      "title": "Dynamic `From` — Single-Endpoint Source Selection",
+      "parts": [
+        { "file": "dynamic-from.md", "readWhen": "Selecting the root table/entity dynamically from a dictionary of sources via Filter.From, Summary.From, Segment.From, sources.From(), or PolicySources." }
+      ]
     }
   ]
 }

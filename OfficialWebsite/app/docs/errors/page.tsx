@@ -18,7 +18,7 @@ export default function Page() {
       <p>
         Every validation failure in DynamicWhere.ex throws a{" "}
         <code>LogicException</code> (which inherits from <code>Exception</code>).
-        The <code>Message</code> property carries one of the 51 stable error strings
+        The <code>Message</code> property carries one of the 54 stable error strings
         listed below, so you can pattern‑match them in middleware and surface
         meaningful problems to API callers.
       </p>
@@ -99,7 +99,7 @@ export default function Page() {
 });`}</Code>
       </Callout>
 
-      <h2 id="all-errors">All 51 error codes</h2>
+      <h2 id="all-errors">All 54 error codes</h2>
       <p>
         Codes wrapped in <code>(parens)</code> are parameterized — the bracketed
         token in the message is replaced at runtime with the offending operator,
@@ -513,6 +513,21 @@ export default function Page() {
             <td><code>JoinsBelongInJoin</code></td>
             <td><code>JoinedQueryTakesJoinsThroughJoin</code></td>
             <td>A filter or summary ending a joined query carries <code>Joins</code> of its own (3.7.0)</td>
+          </tr>
+          <tr>
+            <td><code>InvalidFrom</code></td>
+            <td><code>FromMustHasValidSource</code></td>
+            <td>A <code>From</code> request omits the source name when <code>RequireFrom</code> is true, or when no <code>DefaultFrom</code> or single-source fallback applies</td>
+          </tr>
+          <tr>
+            <td><code>FromSourceNotFound(from)</code></td>
+            <td><code>{`FromSource[{from}]NotFound`}</code></td>
+            <td>The requested <code>From</code> name is missing or maps to <code>null</code> in the sources dictionary (on a strict-tier guarded query this is <code>PolicyErrorCode.FromSourceDenied</code> instead)</td>
+          </tr>
+          <tr>
+            <td><code>FromSourceMustBeClassType(from)</code></td>
+            <td><code>{`FromSource[{from}]ElementTypeMustBeReferenceType`}</code></td>
+            <td>The matched <code>From</code> source has a value-type element type</td>
           </tr>
         </tbody>
       </table>

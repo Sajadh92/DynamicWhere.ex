@@ -96,6 +96,13 @@ export default function Page() {
             <td>No</td>
             <td><Link href="/docs/extensions/join">Docs</Link></td>
           </tr>
+          <tr>
+            <td><code>From</code></td>
+            <td><code>sources.From(string? from = null)</code></td>
+            <td><code>IQueryable</code></td>
+            <td>No</td>
+            <td><Link href="/docs/extensions/from">Docs</Link></td>
+          </tr>
         </tbody>
       </table>
 

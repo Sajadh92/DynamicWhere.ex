@@ -51,8 +51,12 @@ JoinAlias[<alias>]CollidesWithRootMember                               Alias mat
                                                                        no clause
 JoinAlias[<alias>]MustBeUnique                                         duplicate JoinBy.Alias (case-insensitive)
 JoinMustHasValidTarget                                                 Target null or whitespace
-JoinTarget[<target>]NotFound                                           Target missing from joinSources (or ambiguous case match)
-JoinSource[<target>]ElementTypeMustBeReferenceType                     joinSources entry element type is a value type
+JoinTarget[<target>]NotFound                                           Target missing from joinSources (or ambiguous case match).
+                                                                       Under ApplyPolicy <target> is at most the first 256
+                                                                       characters of the name, then … when it was longer (3.8.0)
+JoinSource[<target>]ElementTypeMustBeReferenceType                     joinSources entry element type is a value type. Under
+                                                                       ApplyPolicy, also an entry that is not an IQueryable<T>
+                                                                       of its own element type (3.8.0, section 17)
 JoinSource[<target>]QueryProviderMismatch                              mixes EnumerableQuery and EF Core database IQueryable
 JoinMustHasAtLeastOneOnCondition                                       JoinBy.On null or empty
 JoinMustHasAtMost[8]OnConditions                                       more than eight On conditions
@@ -68,6 +72,22 @@ JoinedQueryTakesNoClauseAfterPage                                      a joined 
                                                                        order or a page. 3.7.0
 JoinedQueryTakesJoinsThroughJoin                                       a filter or summary ending a joined query carries Joins.
                                                                        3.7.0
+FromMustHasValidSource                                                 a request run on a dictionary of named sources names no
+                                                                       source: From is null or blank and nothing stands in for it
+                                                                       (the sole source of a one-entry dictionary; under
+                                                                       ApplyPolicy, DefaultFrom, unless RequireFrom is set), or
+                                                                       From is longer than 256 characters. 3.8.0, section 6
+FromSource[<from>]NotFound                                             no source answers to From: no key matches, the key holds
+                                                                       null, two keys equal it ignoring case, or From<T> asks for
+                                                                       another row type than the source's. Under ApplyPolicy in
+                                                                       the Strict tier, outside a dry run, a PolicyException
+                                                                       FromSourceDenied instead (section 13). 3.8.0
+FromSource[<from>]ElementTypeMustBeReferenceType                       the source From names has rows no request can run on: its
+                                                                       element type is not a class, or is string or object, or
+                                                                       the source is not an IQueryable<T> of its own element
+                                                                       type. A host's mistake. Under ApplyPolicy in the Strict
+                                                                       tier, outside a dry run, a PolicyException
+                                                                       FromSourceDenied instead (section 13). 3.8.0
 ConditionWithOperator[<Operator>]MustHasOnlyOneValue                   an operator other than those below has 0 or 2+ values
 ConditionWithOperator[Between-NotBetween]MustHasOnlyTwoValues          Between / NotBetween without exactly 2 values
 ConditionWithOperator[In-IIn-NotIn-INotIn]MustHasOneOrMoreValues       an In-family operator with no values
@@ -140,6 +160,9 @@ EF Core / provider exceptions  unwrapped (for example SQLite NotSupportedExcepti
 ### Checks by shape, in order
 
 ```
+From             on a dictionary of named sources only, before every other clause (3.8.0): shape not null, sources
+                 not null (ArgumentNullException) → a name, of at most 256 characters → one source answers to it →
+                 its rows are of a class, in an IQueryable<T> of that class → the RequirePolicy guard for that class
 Selects          list not null (ArgumentNullException) → not empty → no null or blank entry → each resolves →
                  constructor (Select<T>)
 Joins            before the other clauses: no null join or On entry → Type named → joinSources given →

@@ -52,9 +52,13 @@ public class PolicySurfaceTests
     {
         // The comparison is by name rather than by signature: the handle takes no `this` parameter
         // and drops the ones that are now ambient, so the shapes differ on purpose.
+        // The methods that start from a dictionary of sources are left out by what they extend, not by
+        // name: no typed handle exists before one of them has run, and their counterparts are on
+        // PolicySources, compared signature for signature below.
         HashSet<string> unguarded = typeof(Extension)
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Where(m => m.DeclaringType == typeof(Extension))
+            .Where(m => !StartsFromSources(m))
             .Select(m => m.Name)
             .ToHashSet(StringComparer.Ordinal);
 
@@ -63,7 +67,41 @@ public class PolicySurfaceTests
             .Select(m => m.Name)
             .ToHashSet(StringComparer.Ordinal);
 
+        Assert.Contains("Filter", unguarded);
         Assert.Empty(unguarded.Except(guarded));
+    }
+
+    private static bool StartsFromSources(MethodInfo method) =>
+        method.GetParameters() is { Length: > 0 } parameters
+        && parameters[0].ParameterType == typeof(IReadOnlyDictionary<string, IQueryable>);
+
+    [Fact]
+    public void Every_dictionary_extension_has_the_same_shape_on_the_guarded_dictionary()
+    {
+        // Name, type parameters, parameters and return type. A typed query comes back from the guarded
+        // dictionary as a typed handle, which is the one difference and the point of it.
+        static string Shape(MethodInfo method, int skip) =>
+            $"{method.Name}`{method.GetGenericArguments().Length}"
+            + $"({string.Join(", ", method.GetParameters().Skip(skip).Select(p => $"{p.ParameterType} {p.Name}{(p.HasDefaultValue ? " = " + (p.DefaultValue ?? "null") : string.Empty)}"))})"
+            + $" : {(method.ReturnType.IsGenericType && method.ReturnType.GetGenericTypeDefinition() == typeof(IQueryable<>) ? "PolicyQueryable<" + method.ReturnType.GetGenericArguments()[0].Name + ">" : method.ReturnType.IsGenericType && method.ReturnType.GetGenericTypeDefinition() == typeof(PolicyQueryable<>) ? "PolicyQueryable<" + method.ReturnType.GetGenericArguments()[0].Name + ">" : method.ReturnType.ToString())}";
+
+        List<string> unguarded = typeof(Extension)
+            .GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .Where(StartsFromSources)
+            .Select(m => Shape(m, 1))
+            .OrderBy(shape => shape, StringComparer.Ordinal)
+            .ToList();
+
+        List<string> guarded = typeof(PolicySources)
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(m => !m.IsSpecialName)
+            .Select(m => Shape(m, 0))
+            .OrderBy(shape => shape, StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(13, unguarded.Count);
+        Assert.Equal(unguarded, guarded);
+        Assert.Contains("From`1(System.String from = null) : PolicyQueryable<T>", guarded);
     }
 
     [Fact]

@@ -1647,9 +1647,13 @@ public sealed class JoinedQueryTests : JoinHardeningModel
     [Fact]
     public void Every_extension_method_has_a_counterpart_on_a_joined_query()
     {
+        // The methods that start from a dictionary of sources come before any typed query or join chain
+        // exists. They are left out by what they extend rather than by name, so a method added beside
+        // them on a typed query is still held to having a counterpart here.
         HashSet<string> unguarded = typeof(Extension)
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Where(method => method.DeclaringType == typeof(Extension))
+            .Where(method => method.GetParameters()[0].ParameterType != typeof(IReadOnlyDictionary<string, IQueryable>))
             .Select(method => method.Name)
             .ToHashSet(StringComparer.Ordinal);
 

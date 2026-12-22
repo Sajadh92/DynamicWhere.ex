@@ -25,8 +25,10 @@ export default function Page() {
         Every extension method lives in{" "}
         <code>DynamicWhere.ex.Source.Extension</code> and operates on{" "}
         <code>IQueryable&lt;T&gt;</code> — with <code>IEnumerable&lt;T&gt;</code>{" "}
-        overloads for in-memory variants. The methods fall into five intents:
-        projection, joining, filtering, composition, and materialization.
+        overloads for in-memory variants, and, since 3.8.0, thirteen on a
+        dictionary of named sources a request picks its table from. The methods
+        fall into five intents: projection, sources and joining, filtering,
+        composition, and materialization.
       </p>
 
       <h2 id="projection">Projection</h2>
@@ -63,7 +65,21 @@ export default function Page() {
         </tbody>
       </table>
 
-      <h2 id="joining">Joining</h2>
+      <h2 id="joining">Sources and joining</h2>
+      <p>
+        New in 3.8.0. <code>From</code> picks the root source by name from an{" "}
+        <code>IReadOnlyDictionary&lt;string, IQueryable&gt;</code>, so one
+        endpoint serves several tables: <code>From&lt;T&gt;</code> returns the
+        typed query, and <code>FilterDynamic</code>, <code>ToListDynamic</code>,{" "}
+        <code>ToListAsyncDynamic</code>, <code>Summary</code>,{" "}
+        <code>ToList</code> and <code>ToListAsync</code> run a{" "}
+        <code>Filter</code>, a <code>Summary</code> or a <code>Segment</code> on
+        the source its <code>From</code> names. Under{" "}
+        <Link href="/docs/policies"><code>ApplyPolicy</code></Link> the same
+        methods are on <code>PolicySources</code>, whose{" "}
+        <code>From&lt;T&gt;</code> returns a guarded{" "}
+        <code>PolicyQueryable&lt;T&gt;</code>.
+      </p>
       <p>
         New in 3.7.0. <code>Join</code> joins sources that share no navigation
         and returns a <code>JoinedQuery&lt;T&gt;</code>, on which{" "}
@@ -86,6 +102,13 @@ export default function Page() {
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td><code>From</code></td>
+            <td><code>sources.From&lt;T&gt;(string? from = null)</code></td>
+            <td><code>IQueryable&lt;T&gt;</code></td>
+            <td>No</td>
+            <td><Link href="/docs/extensions/from">Docs</Link></td>
+          </tr>
           <tr>
             <td><code>Join</code></td>
             <td>
@@ -362,7 +385,10 @@ export default function Page() {
         for unit tests and in-process pipelines. Nothing else has one: there is
         no <code>ToListDynamic(Summary)</code>, and no async or composable
         method works on an <code>IEnumerable&lt;T&gt;</code> source. Counting every
-        overload, the library ships <strong>48</strong> extension methods.
+        overload, the library ships <strong>61</strong> extension methods: 48 on{" "}
+        <code>IQueryable&lt;T&gt;</code> and <code>IEnumerable&lt;T&gt;</code>, and
+        the 13 of <Link href="/docs/extensions/from"><code>From</code></Link> on a
+        dictionary of named sources.
       </p>
 
       <Callout tone="note">
@@ -376,8 +402,9 @@ export default function Page() {
       </Callout>
 
       <Callout tone="note">
-        Every one of the 48 begins by asking the policy layer whether this type
-        may be queried at all. A type marked{" "}
+        Every one of the 61 asks the policy layer whether this type may be
+        queried at all: the 48 typed ones first of all, and the 13 of{" "}
+        <code>From</code> once the source is found. A type marked{" "}
         <code>[DwEntity(RequirePolicy = true)]</code> throws{" "}
         <code>PolicyException</code> with <code>PolicyRequired</code> when it is
         reached through any of them without{" "}

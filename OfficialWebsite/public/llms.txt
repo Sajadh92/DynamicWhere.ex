@@ -4,7 +4,7 @@
 > opt-in field-level policy layer that decides what each caller may filter, sort, select, group,
 > aggregate and see, and a reflection cache that needs no setup.
 >
-> Version 3.7.0 · targets net6.0 · runs on .NET 6, 7, 8, 9, 10 · EF Core 6+ · MIT
+> Version 3.8.0 · targets net6.0 · runs on .NET 6, 7, 8, 9, 10 · EF Core 6+ · MIT
 > Docs: https://doc.dynamicwhere.com · Source: https://github.com/Sajadh92/DynamicWhere.ex
 
 This file is the whole library in one pass: every public type and member of the four packages, the
@@ -14,7 +14,7 @@ library. No other page is needed; where another page disagrees with this file, t
 Where a name is not in this file, it does not exist — do not invent members.
 
 ```
-dotnet add package DynamicWhere.ex --version 3.7.0
+dotnet add package DynamicWhere.ex --version 3.8.0
 dotnet add package DynamicWhere.ex.Policies.Redis                 # optional, same version as the core
 dotnet add package DynamicWhere.ex.Policies.EntityFrameworkCore   # optional, same version as the core
 dotnet add package DynamicWhere.ex.Policies.AspNetCore            # optional, same version as the core
@@ -117,6 +117,7 @@ DynamicWhere.ex.Enums                     JoinType (3.6.0) DataType Operator Con
 DynamicWhere.ex.Exceptions                LogicException PolicyException
 
 DynamicWhere.ex.Policies.Source           PolicyExtensions (ApplyPolicy) PolicyQueryable<T> PolicyJoinedQuery<T> (3.7.0)
+                                          PolicySources (named sources under a policy, 3.8.0)
 DynamicWhere.ex.Policies.Config           DwPolicy DwPolicyOptions DwCaps DwPolicyConfiguration (AddDwPolicies, Bind)
                                           DwPurposeCaps DwPageCaps (3.4.0)
 DynamicWhere.ex.Policies.Context          DwPolicyContext DwSubject
@@ -211,14 +212,19 @@ ConditionSet    Sort                int                   0           order of t
 
 ```
 Complex — DynamicWhere.ex.Classes.Complex
-Filter          Joins               List<JoinBy>?         null        null/[] = single-entity fast path; requires joinSources overload when non-empty
+Filter          From                string?               null        3.8.0. the root source's name, read only by a call on a dictionary of
+                                                                      named sources (section 6, From) or on PolicySources (section 13). A
+                                                                      call on IQueryable<T>, IEnumerable<T>, PolicyQueryable<T> or a joined
+                                                                      query never reads it
+                Joins               List<JoinBy>?         null        null/[] = single-entity fast path; requires joinSources overload when non-empty
                 ConditionGroup      ConditionGroup?       null        null = no where
                 Selects             List<string>?         null        null = whole entities (with Joins: the root's own columns and included
                                                                       navigations, and each alias whole); [] throws MustHasFields; typed
                                                                       Filter<T>/ToList<T> allows root fields only
                 Orders              List<OrderBy>?        null        [] = no ordering; guarded: T's DefaultOrder (section 13)
                 Page                PageBy?               null        null = every row
-Summary         Joins               List<JoinBy>?         null        optional dynamic joins executed before ConditionGroup, GroupBy and AggregateBy
+Summary         From                string?               null        3.8.0. as Filter.From
+                Joins               List<JoinBy>?         null        optional dynamic joins executed before ConditionGroup, GroupBy and AggregateBy
                 ConditionGroup      ConditionGroup?       null        where, before grouping
                 GroupBy             GroupBy?              null        required; null is refused (3.5.0) as
                                                                       GroupByMustHasAtLeastOneField; it was
@@ -226,7 +232,8 @@ Summary         Joins               List<JoinBy>?         null        optional d
                 Having              ConditionGroup?       null        each Condition.Field is an AggregateBy.Alias, not a path
                 Orders              List<OrderBy>?        null        each Field is a GroupBy field or an Alias
                 Page                PageBy?               null        pages the groups
-Segment         ConditionSets       List<ConditionSet>    []          [] = runs as ToListAsync(new Filter { Selects, Orders, Page })
+Segment         From                string?               null        3.8.0. as Filter.From
+                ConditionSets       List<ConditionSet>    []          [] = runs as ToListAsync(new Filter { Selects, Orders, Page })
                 Selects             List<string>?         null        projected last, after ordering and paging
                 Orders              List<OrderBy>?        []          applied in SQL to the combined rows; [] as for Filter
                 Page                PageBy?               null        applied in SQL after ordering
@@ -244,6 +251,7 @@ Clone()         on Filter, Segment and Summary                        public sin
                                                                       NullReferenceException. Use it to read one
                                                                       request again with a different page or order
                                                                       without editing what the caller handed in.
+                                                                      From is copied with the rest (3.8.0).
 ```
 
 ```
@@ -252,6 +260,8 @@ FilterResult<T>   PageNumber:int  PageSize:int  PageCount:int  TotalCount:int  D
 SummaryResult     a separate class, not a FilterResult: the same seven members with Data:List<dynamic>
 SegmentResult<T>  : FilterResult<T>, no members of its own
 FilterResult<dynamic> is what ToListDynamic and ToListAsyncDynamic return
+SegmentResult<dynamic> is what ToListAsync(Segment) returns on a dictionary of named sources and on PolicySources
+(3.8.0): the rows are whole entities of the source's type, held as dynamic (section 6, From)
 
 PageNumber    Page.PageNumber; 0 when Page is null
 PageSize      Page.PageSize; 0 when Page is null
@@ -800,9 +810,11 @@ Path                              Where predicate generated
 ## 6. Extension methods
 
 `public static class Extension`, namespace `DynamicWhere.ex.Source` (the source file is spelled `Extention.cs`;
-the class is `Extension`). 48 public methods, all generic with `where T : class`: the 28 below, the 18 taking
-`joinSources` (3.6.0) and the two `Join` (3.7.0), each listed in its own subsection after `SelectDynamic<T>`. Every asynchronous one also has
-overloads taking a `CancellationToken` (3.2.0).
+the class is `Extension`). 61 public methods. 48 are on `IQueryable<T>` or `IEnumerable<T>`, all generic with
+`where T : class`: the 28 below, the 18 taking `joinSources` (3.6.0) and the two `Join` (3.7.0). 13 are on
+`IReadOnlyDictionary<string, IQueryable>` (3.8.0), a dictionary of named sources a request picks its root from with
+`From`; of those only `From<T>` is generic. Each group is listed in its own subsection after `SelectDynamic<T>`. Every
+asynchronous one also has overloads taking a `CancellationToken` (3.2.0).
 
 ```
 On IQueryable<T> query — composable (validates and builds, executes nothing)
@@ -850,7 +862,8 @@ against 3.1 still binds.
 ### Rules for every method
 
 - The first statement is the `[DwEntity(RequirePolicy = true)]` guard: on such a T, a call outside `ApplyPolicy`
-  throws `PolicyException` `PolicyRequired` (section 13). Then null arguments throw `ArgumentNullException`, then a
+  throws `PolicyException` `PolicyRequired` (section 13). The 13 dictionary methods (3.8.0) learn the type from the
+  source `From` names, so there the guard follows the lookup (From, below). Then null arguments throw `ArgumentNullException`, then a
   `Summary` whose `GroupBy` is null throws `GroupByMustHasAtLeastOneField` (3.5.0, section 7), then a null entry in
   one of the shape's lists throws `ListOf[<list>]MustNotHasNullEntry` (3.3.0, section 8), then the validation rules
   of section 8 throw `LogicException`.
@@ -952,6 +965,87 @@ fields                           emitted selector                               
   a value.")`). A whole-navigation entry (`"Category"`) is null when the navigation is null. In memory the same paths give
   the same nested object with null members (3.6.0).
 - If `"Category"` and `"Category.Name"` are both listed, the whole-object entry is dropped.
+
+### From<T> and the dictionary overloads (`From`, 3.8.0)
+
+One endpoint for several tables. The host lists the sources a request may read in an
+`IReadOnlyDictionary<string, IQueryable>`, and `Filter.From`, `Summary.From` or `Segment.From` names the root.
+
+```
+On IReadOnlyDictionary<string, IQueryable> sources — composable (validates and builds, executes nothing)
+  From<T>(string? from = null)  where T : class                                               -> IQueryable<T>
+  FilterDynamic(Filter filter)                                                                -> IQueryable
+  Summary(Summary summary)                                                                    -> IQueryable
+
+On IReadOnlyDictionary<string, IQueryable> sources — terminal
+  ToListDynamic(Filter filter, bool getQueryString = false)                                   -> FilterResult<dynamic>
+  ToListAsyncDynamic(Filter filter, bool getQueryString = false)                              -> Task<FilterResult<dynamic>>
+  ToListAsyncDynamic(Filter filter, CancellationToken cancellationToken)                      -> Task<FilterResult<dynamic>>
+  ToListAsyncDynamic(Filter filter, bool getQueryString, CancellationToken cancellationToken) -> Task<FilterResult<dynamic>>
+  ToList(Summary summary, bool getQueryString = false)                                        -> SummaryResult
+  ToListAsync(Summary summary, bool getQueryString = false)                                   -> Task<SummaryResult>
+  ToListAsync(Summary summary, CancellationToken cancellationToken)                           -> Task<SummaryResult>
+  ToListAsync(Summary summary, bool getQueryString, CancellationToken cancellationToken)      -> Task<SummaryResult>
+  ToListAsync(Segment segment)                                                                -> Task<SegmentResult<dynamic>>
+  ToListAsync(Segment segment, CancellationToken cancellationToken)                           -> Task<SegmentResult<dynamic>>
+```
+
+These do not exist: a `From` without a type argument, or one returning a plain `IQueryable`; a typed `Filter`,
+`ToList(Filter)` or `ToListAsync(Filter)` on the dictionary (the row type is not known at compile time, so the rows
+are dynamic); a synchronous Segment; `Select`, `Where`, `Order`, `Page`, `Group` or `Join` on the dictionary (call
+`From<T>` first). Under a policy the same thirteen are on `PolicySources`, from `sources.ApplyPolicy(context)`
+(section 13).
+
+- The twelve shape methods find the root and then call the typed method a host would have called on that source, so
+  the validation, SQL, result and errors are those of `source.ToListDynamic(filter)` and its siblings. With `Joins`,
+  they call the `joinSources` overload with the same dictionary: every key is a root a request may name and a target
+  it may join (below).
+- How a name finds its source, the rule a join target follows too:
+  - `From` is trimmed. A name longer than 256 characters is refused as no name: `FromMustHasValidSource`.
+  - A key the dictionary itself finds for the name ends the lookup, a null beneath it included (not found).
+  - Otherwise the name stands for the one key equal to it once the key is trimmed, ignoring case, whatever comparer
+    the dictionary was built with: `"orders"` finds `"Orders"` in a `StringComparer.Ordinal` dictionary. Two such keys
+    (`"dup"` and `"DUP"` asked for as `"Dup"`) are refused as not found, so the order the dictionary was filled in
+    never decides which source is read.
+  - A null, empty or blank `From` names the sole source of a one-entry dictionary. With any other count it is
+    `FromMustHasValidSource`.
+  - These methods read no policy configuration. `DwPolicyOptions.RequireFrom`, `DefaultFrom` and
+    `RequireCatalogForFrom` belong to `PolicySources` alone (section 12).
+- A source is an `IQueryable<TRow>` whose `TRow` is a class other than `string` and `object`. A value type, an
+  interface, an `IQueryable<object>` (what `Cast<object>()` makes), a wrapper that is not an `IQueryable<T>` of its
+  own element type and a source whose `ElementType` is null are refused with
+  `FromSource[<from>]ElementTypeMustBeReferenceType`.
+- The row type is the source's own element type, and it alone decides which `[DwEntity]` and which field policies
+  apply. A source typed as a base class, by `Cast<BaseRow>()` or as an `IQueryable<BaseRow>`, is a source of
+  `BaseRow`, whatever rows it holds (section 13, PolicySources).
+- `From<T>` hands back the query the host put in the dictionary, as `IQueryable<T>`, to start a chain of `Where`,
+  `Order`, `Select`, `Page` or `Join`. `T` must be the source's exact element type: a base type, an interface or
+  `object` is `FromSource[<from>]NotFound`.
+- Errors, in the order they are checked: a null shape, then null `sources` → `ArgumentNullException`;
+  `FromMustHasValidSource`; `FromSource[<from>]NotFound`; `FromSource[<from>]ElementTypeMustBeReferenceType`; the
+  `[DwEntity(RequirePolicy = true)]` guard for the source's row type → `PolicyRequired`; then everything the typed
+  method checks. `<from>` is the trimmed name as the request sent it.
+  - In the two messages that carry `<from>`, every character of the name in Unicode category Control (Cc), Format
+    (Cf), Line Separator (Zl) or Paragraph Separator (Zp) is written as `\u` and four lowercase hex digits, as the
+    refusal audit writes a path (section 22): a line feed as `\u000a`, a NUL as `\u0000`. The name is text a
+    caller wrote, and a line break in it would start a line of its own in a log that writes the message. A name
+    with no such character is answered as it was sent.
+  - That `PolicyRequired` carries the name the request sent as `FieldPath` (the sole key when it sent none), never
+    the CLR type name: the caller chose a key and never saw the type behind it. A joined target that requires a
+    policy is named the same way, by the `Target` the request wrote, here and by the `joinSources` overloads
+    (section 13).
+  - The asynchronous methods are `async`: a null argument, an unknown `From` and every refusal arrive in the task.
+- `ToListAsync(Segment)` returns `SegmentResult<dynamic>`, and its rows are whole entities of the source's type,
+  exactly the rows of the typed `ToListAsync<T>(Segment)`: with `Selects`, a member not named holds its default
+  (section 9). They are not the nested rows `ToListDynamic` projects.
+- A typed call never reads `From`: `db.Orders.ToListAsync(filter)` queries orders whatever `filter.From` says, and
+  refuses nothing. So do the `IEnumerable<T>` methods, `PolicyQueryable<T>` and a joined query. Bind a request to a
+  typed method only where the host chose the table.
+- Build the dictionary for each request, from that request's own `DbContext`. A dictionary of `db.Orders` built once
+  for the application shares one context between concurrent requests, and EF Core refuses the second query ("A
+  second operation was started on this context instance").
+- Without a policy the dictionary is the whole allow-list: a caller reads every row of every key, as a root or
+  through a join. Guard a public endpoint with `sources.ApplyPolicy(context)` (section 13).
 
 ### Dynamic JOIN overloads (`joinSources`, 3.6.0)
 
@@ -1376,8 +1470,12 @@ JoinAlias[<alias>]CollidesWithRootMember                               Alias mat
                                                                        no clause
 JoinAlias[<alias>]MustBeUnique                                         duplicate JoinBy.Alias (case-insensitive)
 JoinMustHasValidTarget                                                 Target null or whitespace
-JoinTarget[<target>]NotFound                                           Target missing from joinSources (or ambiguous case match)
-JoinSource[<target>]ElementTypeMustBeReferenceType                     joinSources entry element type is a value type
+JoinTarget[<target>]NotFound                                           Target missing from joinSources (or ambiguous case match).
+                                                                       Under ApplyPolicy <target> is at most the first 256
+                                                                       characters of the name, then … when it was longer (3.8.0)
+JoinSource[<target>]ElementTypeMustBeReferenceType                     joinSources entry element type is a value type. Under
+                                                                       ApplyPolicy, also an entry that is not an IQueryable<T>
+                                                                       of its own element type (3.8.0, section 17)
 JoinSource[<target>]QueryProviderMismatch                              mixes EnumerableQuery and EF Core database IQueryable
 JoinMustHasAtLeastOneOnCondition                                       JoinBy.On null or empty
 JoinMustHasAtMost[8]OnConditions                                       more than eight On conditions
@@ -1393,6 +1491,22 @@ JoinedQueryTakesNoClauseAfterPage                                      a joined 
                                                                        order or a page. 3.7.0
 JoinedQueryTakesJoinsThroughJoin                                       a filter or summary ending a joined query carries Joins.
                                                                        3.7.0
+FromMustHasValidSource                                                 a request run on a dictionary of named sources names no
+                                                                       source: From is null or blank and nothing stands in for it
+                                                                       (the sole source of a one-entry dictionary; under
+                                                                       ApplyPolicy, DefaultFrom, unless RequireFrom is set), or
+                                                                       From is longer than 256 characters. 3.8.0, section 6
+FromSource[<from>]NotFound                                             no source answers to From: no key matches, the key holds
+                                                                       null, two keys equal it ignoring case, or From<T> asks for
+                                                                       another row type than the source's. Under ApplyPolicy in
+                                                                       the Strict tier, outside a dry run, a PolicyException
+                                                                       FromSourceDenied instead (section 13). 3.8.0
+FromSource[<from>]ElementTypeMustBeReferenceType                       the source From names has rows no request can run on: its
+                                                                       element type is not a class, or is string or object, or
+                                                                       the source is not an IQueryable<T> of its own element
+                                                                       type. A host's mistake. Under ApplyPolicy in the Strict
+                                                                       tier, outside a dry run, a PolicyException
+                                                                       FromSourceDenied instead (section 13). 3.8.0
 ConditionWithOperator[<Operator>]MustHasOnlyOneValue                   an operator other than those below has 0 or 2+ values
 ConditionWithOperator[Between-NotBetween]MustHasOnlyTwoValues          Between / NotBetween without exactly 2 values
 ConditionWithOperator[In-IIn-NotIn-INotIn]MustHasOneOrMoreValues       an In-family operator with no values
@@ -1465,6 +1579,9 @@ EF Core / provider exceptions  unwrapped (for example SQLite NotSupportedExcepti
 ### Checks by shape, in order
 
 ```
+From             on a dictionary of named sources only, before every other clause (3.8.0): shape not null, sources
+                 not null (ArgumentNullException) → a name, of at most 256 characters → one source answers to it →
+                 its rows are of a class, in an IQueryable<T> of that class → the RequirePolicy guard for that class
 Selects          list not null (ArgumentNullException) → not empty → no null or blank entry → each resolves →
                  constructor (Select<T>)
 Joins            before the other clauses: no null join or On entry → Type named → joinSources given →
@@ -1522,6 +1639,16 @@ JSON body                                                   Bind to             
   selects, orders, page }                                   Segment                   ToListAsync
 ```
 
+Each of the three shapes also takes `from` (3.8.0), a string naming the root source, and `Filter` and `Summary` take
+`joins` (3.6.0, section 10). Only a call on a dictionary of named sources reads `from` (section 6):
+`sources.ToListAsyncDynamic(filter)`, or `sources.ApplyPolicy(context).ToListAsyncDynamic(filter)` under a policy.
+
+```jsonc
+{ "from": "Products",                   // a key of the host's dictionary; trimmed, case ignored
+  "selects": ["Id", "Name"],
+  "page": { "pageNumber": 1, "pageSize": 25 } }
+```
+
 ### Property names
 
 - Keys are the C# property names. ASP.NET Core's defaults (`JsonSerializerDefaults.Web`) bind them
@@ -1557,6 +1684,11 @@ and enum-typed members and group keys in `data`.
 - Omitted or null `values` means `[]`. An `aggregateBy` entry may omit `field` only for Count.
 - In Filter, Summary and Segment an omitted or null `conditionGroup`, `selects`, `orders`, `page` or `having` is
   skipped; an omitted `intersection` is null.
+- An omitted, null or blank `from` (3.8.0) names nothing. A typed call never reads it. A dictionary call then takes
+  the sole source of a one-entry dictionary, or under a policy `DefaultFrom`, and otherwise throws
+  `FromMustHasValidSource` (sections 6 and 12).
+- A shape written back as JSON carries the new member: `"from": null` when unset (3.8.0), as `"joins": null` has
+  been since 3.6.0. A client that rejects unknown members of a stored or echoed request has to know it.
 - `"selects": []` throws `MustHasFields` — omit the key instead. `"fields": []` throws `GroupByMustHasAtLeastOneField`.
 - `"orders": []` and a group with no conditions change nothing. `"conditionSets": []` runs the segment as a plain filter.
   Under `ApplyPolicy` a Filter or Segment with no orders takes the type's declared `DefaultOrder`, if any
@@ -1588,7 +1720,8 @@ and enum-typed members and group keys in `data`.
 data rows by method
 ToList, ToListAsync (Filter)       T with every member. With selects, unselected members hold defaults (0, "", null,
 ToListAsync (Segment)              "0001-01-01T00:00:00"); a selected reference navigation also carries its Id and is an
-                                   empty object, not null, when missing
+                                   empty object, not null, when missing. The same rows come from ToListAsync (Segment)
+                                   on a dictionary of named sources (3.8.0), whose row type is the source's
 ToListDynamic, ToListAsyncDynamic  no selects: the entity. With selects: only what was asked, nested by path —
                                    "Category.Name" -> { "category": { "name": … } }, "OrderItems.Quantity" ->
                                    { "orderItems": [ { "quantity": … } ] }; no Id added
@@ -1961,7 +2094,8 @@ DwPolicy                                                                    stat
   the lock that configures, so a caller needs no `IsConfigured` check of its own — that check is a check-then-act two
   hosts starting at once can both pass. This is what lets an integration suite start several
   `WebApplicationFactory<Program>` hosts over one composition root.
-  - Compared: `Tier`, `DryRun`, `IncludeTraceInResult`, `AuditRefusals`, `DefaultOrderAsTiebreak` (3.5.0), `HashSalt`, `StoreFailure`,
+  - Compared: `Tier`, `DryRun`, `IncludeTraceInResult`, `AuditRefusals`, `DefaultOrderAsTiebreak` (3.5.0), `RequireFrom`,
+    `RequireCatalogForFrom` and `DefaultFrom` (3.8.0; the name ignoring case), `HashSalt`, `StoreFailure`,
     `MaxSnapshotAge`, `RefreshInterval`, every `DwCaps` value and every purpose's page caps (3.4.0), the exposed
     catalogue — the same types under the same names, every name each type answers to, and the name each type is
     reported under — and the provider **types**, in the order supplied, with `AttributePolicyProvider` left out of
@@ -2058,6 +2192,9 @@ DryRun                  true | false
 IncludeTraceInResult    true | false; leave it out to follow the tier (3.1.0)
 AuditRefusals           true | false (3.1.0)
 DefaultOrderAsTiebreak  true | false (3.5.0)
+RequireFrom             true | false (3.8.0)
+DefaultFrom             string: the source a request with no From reads (3.8.0)
+RequireCatalogForFrom   true | false (3.8.0)
 HashSalt                string; supply via user secrets, an environment variable or a vault, never a committed file
 StoreFailure            "LastKnownGood" | "FailClosed" | "StaticOnly"
 MaxSnapshotAge          TimeSpan "hh:mm:ss", e.g. "00:15:00"
@@ -2097,6 +2234,11 @@ DwPolicyOptions                            sealed class; every setter throws Inv
   AuditRefusals           bool               false         3.1.0. true also writes every refused guarded query to the audit
   DefaultOrderAsTiebreak  bool               false         3.5.0. true ends every guarded caller's orders with the type's
                                                            DefaultOrder fields they did not name, on every type declaring one
+  RequireFrom             bool               false         3.8.0. true: a request run through PolicySources must name its From
+  DefaultFrom             string?            null          3.8.0. the source a request with no From reads through
+                                                           PolicySources; stored trimmed, blank → null
+  RequireCatalogForFrom   bool               false         3.8.0. true: PolicySources reads, as root or as join target, only
+                                                           a source Entities exposes under the name asked for
   HashSalt                string             ""            "" = none; null → ArgumentNullException; 1–15 chars → ArgumentException
   TokenVault              IDwTokenVault?     null          required only by MaskStrategy.Tokenize
   Services                IServiceProvider?  null          resolves [DwMutate] transformers
@@ -2134,6 +2276,26 @@ StoreFailureMode  LastKnownGood=0  FailClosed=1  StaticOnly=2
   - Off by default because it changes what reaches a sink, and the ASP.NET Core audit middleware warns on every request whose events find no sink.
 - `DefaultOrderAsTiebreak` (3.5.0, default false) ends every guarded caller's orders with the fields of the type's `[DwEntity(DefaultOrder)]` the caller did not name, on every type that declares one, as `[DwEntity(DefaultOrderAsTiebreak = true)]` does for one type (section 13).
   - Off by default because it changes the order, and so the pages, a caller who sends orders has always received. A type cannot opt out while it is on; a type without a default is unaffected.
+- `RequireFrom`, `DefaultFrom` and `RequireCatalogForFrom` (3.8.0) are read by `PolicySources`, the handle
+  `sources.ApplyPolicy(context)` returns, and by the simulator's `fromSources` overloads (sections 13 and 23). An
+  unguarded dictionary call has no posture and reads none of them, and a typed handle never reads `From` at all.
+  - A request with no `From`: refused with `FromMustHasValidSource` when `RequireFrom` is true. Otherwise it reads
+    `DefaultFrom` when one is set, otherwise the sole source of a one-entry dictionary, and otherwise is refused
+    the same way.
+  - `DefaultFrom` is gated as a name the caller wrote. A default that `RequireCatalogForFrom` or
+    `[DwEntity(RefuseFrom = true)]` refuses fails every request relying on it, under `Strict` with a refusal that
+    names nothing. `ValidateModel` reports that as an error, and a `DefaultFrom` beside `RequireFrom`, which is
+    never read, as a warning (section 20).
+  - `RequireCatalogForFrom`: a source is exposed when `Entities.Resolve(name)` answers with the source's own row
+    type, so `options.Entities.Expose<Order>("Orders")` opens the name `"Orders"` over an `IQueryable<Order>` and
+    nothing else. One allow-list then decides schema discovery and `From`. Any other source is refused with
+    `FromSourceDenied` (27), whatever the dictionary holds.
+  - It also limits the joins of a request run through the same `PolicySources`: their targets resolve among the
+    exposed sources only, so a source closed as a root is refused as a join target exactly as one the host never
+    listed. A typed handle, `From<T>` included, joins against the `joinSources` its own call is given, which this
+    does not narrow.
+  - All three freeze with the posture, bind from configuration under their own names, and are compared by a second
+    `Configure`. Off, null and off by default: with none set, a guarded request names any key of the dictionary.
 - `DryRun` takes effect per query as `DwPolicyOptions.DryRun || DwPolicyContext.DryRun`.
   - Decisions that would throw or drop are recorded in the trace and not enforced, and `PolicyTrace.DryRun` is true.
   - The group floor is recorded but not applied.
@@ -2377,10 +2539,15 @@ PolicyExtensions                                                          static
   ApplyPolicy<T>(this IEnumerable<T> query, DwPolicyContext context)      -> PolicyQueryable<T>   in-memory, via AsQueryable()
   ApplyPolicy<T>(this IQueryable<T> query, DwPolicyContext context,
                  DwPolicyOptions options, PolicyResolver resolver)        -> PolicyQueryable<T>   explicit posture; DwPolicy not read
+  ApplyPolicy(this IReadOnlyDictionary<string, IQueryable> sources,
+              DwPolicyContext context)                                    -> PolicySources        3.8.0; reads DwPolicy.Options + DwPolicy.Resolver
+  ApplyPolicy(this IReadOnlyDictionary<string, IQueryable> sources,
+              DwPolicyContext context,
+              DwPolicyOptions options, PolicyResolver resolver)           -> PolicySources        3.8.0; explicit posture; DwPolicy not read
   where T : class; any null argument → ArgumentNullException
 ```
 
-- `ApplyPolicy` builds the handle and resolves no policy. The two overloads that read `DwPolicy` refuse an unprepared context at the call, with `PolicyContextNotPrepared` (3.1.0), and write that refusal to the context's audit buffer when `DwPolicy.Options.AuditRefusals` is on; the four-argument overload checks nothing. Every other refusal comes from the method called on the handle.
+- `ApplyPolicy` builds the handle and resolves no policy. The overloads that read `DwPolicy`, the dictionary one included (3.8.0), refuse an unprepared context at the call, with `PolicyContextNotPrepared` (3.1.0), and write that refusal to the context's audit buffer when `DwPolicy.Options.AuditRefusals` is on; the four-argument overload checks nothing. Every other refusal comes from the method called on the handle.
 - A resolver built with `new PolicyResolver(...)` for the four-argument overload does not include `AttributePolicyProvider`. Add `new AttributePolicyProvider()` yourself, or attributes are ignored.
 
 ### PolicyQueryable<T>
@@ -2535,6 +2702,94 @@ Terminal endings
 - `LastTrace` is the handle's `PolicyQueryable<T>.LastTrace`: set by the method that ends the chain, and the only place
   a composable ending's decisions can be read.
 
+### PolicySources (3.8.0)
+
+```
+PolicySources                          sealed class, namespace DynamicWhere.ex.Policies.Source; no public constructor.
+                                       Returned by sources.ApplyPolicy(context). One per request.
+  LastTrace                                                                           : PolicyTrace?
+Composable
+  From<T>(string? from = null)  where T : class                                       -> PolicyQueryable<T>
+  FilterDynamic(Filter filter)                                                        -> IQueryable
+  Summary(Summary summary)                                                            -> IQueryable
+Terminal
+  ToListDynamic(Filter filter, bool getQueryString = false)                           -> FilterResult<dynamic>
+  ToListAsyncDynamic(Filter filter, bool getQueryString = false)                      -> Task<FilterResult<dynamic>>
+  ToListAsyncDynamic(Filter filter, CancellationToken cancellationToken)              -> Task<FilterResult<dynamic>>
+  ToListAsyncDynamic(Filter filter, bool getQueryString, CancellationToken cancellationToken) -> Task<FilterResult<dynamic>>
+  ToList(Summary summary, bool getQueryString = false)                                -> SummaryResult
+  ToListAsync(Summary summary, bool getQueryString = false)                           -> Task<SummaryResult>
+  ToListAsync(Summary summary, CancellationToken cancellationToken)                   -> Task<SummaryResult>
+  ToListAsync(Summary summary, bool getQueryString, CancellationToken cancellationToken) -> Task<SummaryResult>
+  ToListAsync(Segment segment)                                                        -> Task<SegmentResult<dynamic>>
+  ToListAsync(Segment segment, CancellationToken cancellationToken)                   -> Task<SegmentResult<dynamic>>
+```
+
+- The guarded mirror of the 13 dictionary extensions (section 6), method for method. Each call resolves `From`,
+  passes it through one gate, and runs the request on the `PolicyQueryable<T>` of the source it names, so forced
+  predicates, masks, transforms, caps, the group floor, the default order, joins and the audit are that handle's.
+  `FilterDynamic` and `Summary` throw `TransformRequiresMaterialization` as they do there.
+- Nothing here hands a source back as a plain query. `From<T>` returns a guarded `PolicyQueryable<T>`, which carries
+  what the gate recorded, and `AsUnguardedQueryable()` on it is the one way out. `T` is the source's exact element
+  type.
+- The name: `From`, trimmed and resolved as in section 6 (a key the dictionary finds, else the one key equal to it
+  ignoring case and outer spaces; 256 characters at most). With no `From`: `FromMustHasValidSource` when
+  `DwPolicyOptions.RequireFrom` is set; else `DefaultFrom`; else the sole source of a one-entry dictionary; else
+  `FromMustHasValidSource` (section 12).
+- The gate, in order:
+  1. no source answers to the name, or `From<T>` asks for another row type than the source's;
+  2. `DwPolicyOptions.RequireCatalogForFrom` is on and `Entities.Resolve(name)` is not the source's row type;
+  3. the row type declares `[DwEntity(RefuseFrom = true)]`;
+  4. no request can run on the source: its rows are not of a class, or it is not an `IQueryable<T>` of them. The
+     host's mistake and not the caller's, so it fails on the first call.
+
+```
+                               Convenience                               Strict, outside a dry run
+1 unknown name, other type     LogicException                            PolicyException FromSourceDenied (27),
+                               FromSource[<from>]NotFound                FieldPath "*", SourceOrigin null
+2 outside the catalogue        FromSourceDenied, FieldPath the name,     the refusal of row 1
+                               SourceOrigin
+                               "DwPolicyOptions.RequireCatalogForFrom"
+3 RefuseFrom                   FromSourceDenied, FieldPath the name,     the refusal of row 1
+                               SourceOrigin
+                               "DwEntityAttribute(RefuseFrom = true)"
+4 no request can run on it     LogicException FromSource[<from>]         the refusal of row 1
+                               ElementTypeMustBeReferenceType
+```
+
+- Under `Strict` the four are one answer, member for member, so a caller cannot tell a table that does not exist
+  from one it may not read, or from one the host listed and no request can run on, and cannot list the names. An
+  answer of its own for row 4 would say the name is listed. `Feature` is `None`, and `Segment` for a segment.
+  - The reason is in `LastTrace`: a `Denied` decision whose `FieldPath` is the name sent and whose reason is
+    `Unlisted From source`, `DwPolicyOptions.RequireCatalogForFrom`, `DwEntityAttribute(RefuseFrom = true)` or
+    `From source is not a typed query of a class`.
+  - With `AuditRefusals` it is also in the audit: one `DwAuditEvent` for each refusal, carrying the name, and as
+    `EntityType` the row type the source holds (`System.Object` for a name that matches nothing).
+- A dry run hides nothing, in either tier: rows 2 and 3 are recorded and the query runs, and rows 1 and 4 are the
+  plain `FromSource[<from>]NotFound` and `FromSource[<from>]ElementTypeMustBeReferenceType`, since there is nothing
+  to read.
+- The policy is the source's own element type's, exactly as for a typed `ApplyPolicy<T>`. A source the host typed
+  as a base class, by `Cast<BaseRow>()` or as an `IQueryable<BaseRow>`, is read under `BaseRow`'s policy even where
+  every row in it is of a derived type: the derived type's `RefuseFrom`, `RequirePolicy`, forced predicates and
+  field policies do not apply to it, and the catalogue compares `BaseRow`. List a source by the type whose policy it
+  must obey. The other direction is inherited: a derived type with no `[DwEntity]` of its own takes its base
+  type's, `RefuseFrom` included (section 14).
+- Joins: a request's `Joins` resolve their targets among the same sources. With `RequireCatalogForFrom`, among the
+  exposed ones only: a target outside the catalogue is refused exactly as one absent from the dictionary,
+  `JoinTargetDenied` (25) under `Strict` and `JoinTarget[<target>]NotFound` under `Convenience`. A dry run joins it
+  and records `join target '<target>': DwPolicyOptions.RequireCatalogForFrom`. `RefuseFrom` is not read for a target;
+  `[DwEntity(RefuseJoins = true)]` closes that. A `PolicyQueryable<T>` from `From<T>` joins against the `joinSources`
+  its own call is given, which the catalogue does not narrow.
+  - The exposed sources are worked out from the dictionary for each joined request and kept by none: a key the
+    host removes is gone from the joins of the next request on the same handle, as it is gone as a root.
+- `ToListAsync(Segment)` returns `SegmentResult<dynamic>` whose rows are whole entities of the source's type, with
+  the values the typed guarded segment returns.
+- `LastTrace` is set by every call that reaches the gate, refused or not, whatever the tier.
+- A null shape → `ArgumentNullException`. The asynchronous methods are `async`: every refusal arrives in the task.
+- One `PolicySources` for each request, built from that request's `DbContext` and its prepared context, as a
+  `PolicyQueryable<T>` is. Never share one between concurrent requests: it keeps the last trace, and its sources
+  would share one `DbContext`.
+
 ### Default order — `[DwEntity(DefaultOrder = ...)]` (3.1.0)
 
 ```csharp
@@ -2582,7 +2837,7 @@ public class Ticket { … }
 - `[DwEntity]` allows one attribute per type and is inherited the .NET way: a `[DwEntity]` on a derived type replaces
   its base type's instead of merging with it. `[DwEntity(RequirePolicy = true)]` on a type whose base declares
   `DefaultOrder` has no default order, and the reverse drops `RequirePolicy`; either drops a base type's
-  `DefaultOrderAsTiebreak` and `RefuseSelects` (3.5.0) and `RefuseJoins` (3.6.0). Repeat every setting on the derived type.
+  `DefaultOrderAsTiebreak` and `RefuseSelects` (3.5.0), `RefuseJoins` (3.6.0) and `RefuseFrom` (3.8.0). Repeat every setting on the derived type.
 - An entry naming a field the type does not have, one that is not a field and a direction (`"Id sideways"`), one
   the core refuses to order by, a path ending on a collection of entities (`"Tags"`), or one whose name the parser
   keeps for itself (`"Null"`, section 5) is skipped, never refused, and `PolicyModelValidator` reports all four
@@ -2646,12 +2901,15 @@ DwPolicy.Configure(new DwPolicyOptions { DefaultOrderAsTiebreak = true });   // 
 
 ### [DwEntity(RequirePolicy = true)] enforcement
 
-- All 48 public methods of `DynamicWhere.ex.Source.Extension` (the `IQueryable<T>` and `IEnumerable<T>` overloads, the 18
-  taking `joinSources` and the two `Join` included) run the guard first, and those also run it for the type of every joined source.
+- All 61 public methods of `DynamicWhere.ex.Source.Extension` run the guard. The 48 on `IQueryable<T>` and
+  `IEnumerable<T>` (the 18 taking `joinSources` and the two `Join` included) run it first, and those also run it for the type of every joined source.
+  The 13 on a dictionary of named sources (3.8.0) run it for the row type of the source `From` names, once that source is found.
   - They throw `PolicyException` with `ErrorCode = PolicyRequired` (10) when `T` requires a policy and the call is not running inside a `PolicyQueryable<T>` method.
 - Composables such as `Select` and `Where` throw when called, not when enumerated.
 - The exception carries:
-  - `FieldPath` = `typeof(T).Name`;
+  - `FieldPath` = `typeof(T).Name`; from a dictionary method (3.8.0) the name the request sent instead, since the
+    caller chose a key and never saw the type behind it; for a joined source the `JoinBy.Target` as written,
+    trimmed (3.8.0; the joined type's short name until then), from every method that takes joins;
   - `Feature` = `None`;
   - `Tier` = `Strict` (whatever is configured);
   - `SourceOrigin` = `"DwEntityAttribute(RequirePolicy = true)"`.
@@ -2731,6 +2989,27 @@ public class Payslip { public int Id { get; set; } }
   `"{Type}: RefuseJoins is set without RequirePolicy, so a query that does not apply a policy still joins it."` A `[DwEntity]`
   on a derived type replaces it.
 
+### [DwEntity(RefuseFrom = true)] (3.8.0)
+
+```csharp
+[DwEntity(RequirePolicy = true, RefuseFrom = true)]   // joined by other requests, never the root of one
+public class Currency { public int Id { get; set; } public string? Code { get; set; } }
+```
+
+- A request run through `PolicySources` that names the type's source as its `From` throws `PolicyException`
+  `FromSourceDenied` (27), in both tiers. Under `Convenience` `FieldPath` is the name sent and `SourceOrigin` is
+  `"DwEntityAttribute(RefuseFrom = true)"`. Under `Strict`, outside a dry run, it is the refusal an unknown name gets:
+  `FieldPath` `"*"`, `SourceOrigin` null (PolicySources, above). A dry run records the decision and runs the query.
+- It closes the root only, and hides nothing a join reaches. A request rooted at another source that names this type
+  as a `JoinBy.Target` reads its rows, and the join answering tells a caller the type is there. Set `RefuseJoins` as
+  well to close it to callers altogether. A lookup table other requests join is what the flag alone is for.
+- Read for the name a request sent, for `DefaultFrom` and for `PolicySources.From<T>` alike. A typed handle,
+  `db.Currencies.ApplyPolicy(context)`, never reads it, so server code still queries the type.
+- An unguarded dictionary call never reads it either, so pair it with `RequirePolicy`; `PolicyModelValidator` warns
+  when it stands alone:
+  `"{Type}: RefuseFrom is set without RequirePolicy, so a query that does not apply a policy can still select it via From."`
+- `PolicySchema.RefusesFrom`, `refusesFrom` in `POST /schema`, is true. A `[DwEntity]` on a derived type replaces it.
+
 ---
 
 ## 14. Policy attributes
@@ -2772,6 +3051,7 @@ Access control
                                                  DefaultOrderAsTiebreak:bool = false (3.5.0)
                                                  RefuseSelects:bool = false (3.5.0)
                                                  RefuseJoins:bool = false (3.6.0)
+                                                 RefuseFrom:bool = false (3.8.0)
   [DwDeny(PolicyFeature features)]               Features:PolicyFeature
   [DwDenied]                                     DwDeny(PolicyFeature.All)
   [DwNoWhere]                                    DwDeny(PolicyFeature.Where)
@@ -2828,8 +3108,12 @@ No named attribute refuses `Segment`: write `[DwDeny(PolicyFeature.Segment)]`.
   it, so pair it with `RequirePolicy`; `ValidateModel` warns when it stands alone. Details in section 13.
 - `RefuseJoins` (3.6.0): no guarded query joins the type, as the root (`JoinsRefused`, 26) or as a target (`JoinTargetDenied`,
   25), in both tiers. Unguarded calls ignore it, so pair it with `RequirePolicy`. Details in section 13.
+- `RefuseFrom` (3.8.0): no request run through `PolicySources` names the type's source as its `From`
+  (`FromSourceDenied`, 27), in both tiers. It closes the root only: a request rooted elsewhere still joins the type,
+  unless `RefuseJoins` is set too. Unguarded calls and typed handles ignore it, so pair it with `RequirePolicy`.
+  Details in section 13.
 - A derived type reads its own `[DwEntity]` when it has one, and that attribute replaces the base type's whole: set
-  `RequirePolicy`, `DefaultOrder`, `DefaultOrderAsTiebreak`, `RefuseSelects` and `RefuseJoins` again on it.
+  `RequirePolicy`, `DefaultOrder`, `DefaultOrderAsTiebreak`, `RefuseSelects`, `RefuseJoins` and `RefuseFrom` again on it.
 
 ### DwDeny family
 
@@ -3145,7 +3429,8 @@ GeneralizeMode    Round=0 Bucket=1 DatePart=2 Truncate=3
 DatePart          Year=0 Quarter=1 Month=2 Day=3
 TransformKind     Mutate=0 Generalize=1 Format=2 Mask=3 Truncate=4 Default=5
 StoreFailureMode  LastKnownGood=0 FailClosed=1 StaticOnly=2
-PolicyErrorCode   FieldDeniedForWhere=1 … SelectsRefused=23 (3.5.0) FieldDeniedForJoin=24 JoinTargetDenied=25 JoinsRefused=26; every member, numbered,
+PolicyErrorCode   FieldDeniedForWhere=1 … SelectsRefused=23 (3.5.0) FieldDeniedForJoin=24 JoinTargetDenied=25 JoinsRefused=26
+                  FromSourceDenied=27 (3.8.0); every member, numbered,
                   with when it is raised: section 30. Members are only appended, so a number never changes
 ```
 
@@ -3368,6 +3653,22 @@ any SELECT left after the rows above, on a type declaring
   [DwEntity(RefuseSelects = true)] (3.5.0)                   throw             throw    SelectsRefused
 Joins on a type declaring [DwEntity(RefuseJoins = true)]
   (3.6.0); a join target declaring it                        throw             throw    JoinsRefused; JoinTargetDenied
+From naming a source whose type declares
+  [DwEntity(RefuseFrom = true)], or one outside the
+  catalogue under RequireCatalogForFrom (3.8.0)              throw             throw    FromSourceDenied
+From naming no source, or From<T> asking for another
+  row type than the source's (3.8.0)                         throw             throw    Convenience: FromSource[<from>]NotFound
+                                                                                        Strict: FromSourceDenied
+From naming a source no request can run on (3.8.0)           throw             throw    Convenience: FromSource[<from>]
+                                                                                        ElementTypeMustBeReferenceType
+                                                                                        Strict: FromSourceDenied
+a join target that is not an IQueryable<T> of its own
+  row type (3.8.0)                                           throw             throw    Convenience: JoinSource[<target>]
+                                                                                        ElementTypeMustBeReferenceType
+                                                                                        Strict: JoinTargetDenied
+a join target outside the catalogue under
+  RequireCatalogForFrom, through PolicySources (3.8.0)       throw             throw    Convenience: JoinTarget[<target>]NotFound
+                                                                                        Strict: JoinTargetDenied
 no Selects while a denied field can reach the result (3.2.0) allowed members   allowed members
 GROUP BY a denied field                                      throw             throw    FieldDeniedForGroup
 AGGREGATE a denied field, or a transformed field lacking
@@ -3609,6 +3910,10 @@ DefaultOrder field denied for Segment, in a Segment (3.1.0)  left out          l
   - the group-size column is added without its predicate;
   - a default order keeps the fields the caller may not order by;
   - a path that matches nothing fails validation with `ConditionMustHasValidFieldName`, in both tiers;
+  - a `From` that `RefuseFrom` or `RequireCatalogForFrom` would refuse is recorded and read, and so is a join target
+    outside the catalogue; a `From` that names no source fails with `FromSource[<from>]NotFound`, and one naming a
+    source no request can run on with `FromSource[<from>]ElementTypeMustBeReferenceType`, in both tiers
+    (3.8.0, section 13);
   - output transforms still run.
   - a dry run therefore returns what the policy would have withheld: denied fields, and rows a forced
     predicate would have excluded. Only the transforms still apply.
@@ -3978,8 +4283,11 @@ DwPolicy.Configure(options, providers);
 - Validation never runs automatically.
 - It reads only the public instance properties of the listed types, so pass DTO and navigated types too.
 - It does not check runtime rules.
-- Each message starts with `Type.Member: `, except the `DefaultOrder`, `DefaultOrderAsTiebreak` and `RefuseSelects`
-  messages, which start with `Type: `.
+- Each message starts with `Type.Member: `, except the `DefaultOrder`, `DefaultOrderAsTiebreak`, `RefuseSelects`,
+  `RefuseJoins` and `RefuseFrom` messages, which start with `Type: `, and the three about the posture's default
+  source (3.8.0), which start with `DwPolicyOptions.DefaultFrom: `.
+- The posture's `DefaultFrom` is checked once per call, whatever types are listed, and only when `options` is passed
+  and sets one (3.8.0).
 
 Errors:
 - two members of one type with the same `[DwAlias]`, compared case-insensitively
@@ -4019,6 +4327,14 @@ Errors:
   - `MaskStrategy.Null` on a non-nullable value type
   - `Format`, `Truncate`, `Bucket`, or any mask other than `Null`, on a member that is not `string`
     (after unwrapping `Nullable<T>`)
+- `DwPolicyOptions.DefaultFrom` naming a source the gate refuses (3.8.0), so that every request relying on the
+  default fails, under `Strict` with a refusal that names nothing:
+  - the catalogue does not expose the name while `RequireCatalogForFrom` is set:
+    `"DwPolicyOptions.DefaultFrom: '{name}' is not exposed in Entities while RequireCatalogForFrom is set, so every request that omits From is refused."`
+  - the catalogue answers the name with a type declaring `[DwEntity(RefuseFrom = true)]`:
+    `"DwPolicyOptions.DefaultFrom: '{name}' names {Type}, which declares RefuseFrom, so every request that omits From is refused."`
+  - Only the catalogue says which type a name stands for, so a default it does not hold is not checked for the
+    second. Neither reads the host's dictionary: a default naming a key no request's dictionary holds is not seen.
 
 Warnings:
 - the member has a transform other than `[DwDefault]`, and no DwDeny-family attribute on it covers `Order`.
@@ -4036,6 +4352,12 @@ Warnings:
   `"{Type}: RefuseSelects is set without RequirePolicy, so a query that does not apply a policy still honours Selects."`
 - `[DwEntity(RefuseJoins = true)]` without `RequirePolicy`, for the same reason (3.6.0):
   `"{Type}: RefuseJoins is set without RequirePolicy, so a query that does not apply a policy still joins it."`
+- `[DwEntity(RefuseFrom = true)]` without `RequirePolicy`, for the same reason (3.8.0): an unguarded dictionary call
+  still names the type's source as its root:
+  `"{Type}: RefuseFrom is set without RequirePolicy, so a query that does not apply a policy can still select it via From."`
+- `DwPolicyOptions.DefaultFrom` set while `RequireFrom` is set too (3.8.0). Nothing fails, but the default is never
+  read, so one of the two is not what the host meant:
+  `"DwPolicyOptions.DefaultFrom: '{name}' is never read, because RequireFrom refuses a request that omits From."`
 - `[DwEntity(DefaultOrderAsTiebreak = true)]`, declared or inherited, on a type whose `DefaultOrder` names no usable
   field (3.5.0), so nothing is appended. Whether the default ends with a unique field is not checked: without the
   model a key configured in code is invisible to the scan. The posture's switch is never reported:
@@ -4445,6 +4767,9 @@ PolicySchema                                        sealed class
                                                     whole rows. Said once for the entity, whatever Paths roots the view
   RefusesJoins   : bool { get; init; }              (3.6.0) the entity declares [DwEntity(RefuseJoins = true)]: no
                                                     guarded query joins it, and CanJoin is false for every field
+  RefusesFrom    : bool { get; init; }              (3.8.0) the entity declares [DwEntity(RefuseFrom = true)]: no
+                                                    request run through PolicySources names it as its From. It
+                                                    can still be a join target, unless RefusesJoins is true too
   Fields      : IReadOnlyList<PolicySchemaField>    by Group (ungrouped last), Order (null last), Name; case-insensitive
   Nodes       : IReadOnlyList<PolicySchemaNode>     by Path
 
@@ -4510,6 +4835,21 @@ PolicySimulator                                     static class
                     DwPolicyOptions options, PolicyResolver resolver)                                      -> PolicySimulation<TClause>
   where T : class; where TClause : class
 
+With joins (3.6.0): each JoinBy.Target is the type joinTargets maps it to
+  Simulate<T>(Filter filter, IReadOnlyDictionary<string, Type> joinTargets, DwPolicyContext context,
+              DwPolicyOptions options, PolicyResolver resolver)                                            -> PolicySimulation<Filter>
+  Simulate<T>(Summary summary, IReadOnlyDictionary<string, Type> joinTargets, DwPolicyContext context,
+              DwPolicyOptions options, PolicyResolver resolver)                                            -> PolicySimulation<Summary>
+  where T : class
+
+By From, not generic (3.8.0): the root is the type fromSources maps the request's From to
+  Simulate(Filter filter, IReadOnlyDictionary<string, Type> fromSources, DwPolicyContext context,
+           DwPolicyOptions options, PolicyResolver resolver)                                               -> PolicySimulation<Filter>
+  Simulate(Summary summary, IReadOnlyDictionary<string, Type> fromSources, DwPolicyContext context,
+           DwPolicyOptions options, PolicyResolver resolver)                                               -> PolicySimulation<Summary>
+  Simulate(Segment segment, IReadOnlyDictionary<string, Type> fromSources, DwPolicyContext context,
+           DwPolicyOptions options, PolicyResolver resolver)                                               -> PolicySimulation<Segment>
+
 PolicySimulation<TClause> where TClause : class     sealed class
   PolicySimulation(TClause? clause, PolicyTrace trace, PolicyException? refusal)
   Clause    : TClause?            sanitized copy: drops applied, forced predicates injected, names canonical; null when refused
@@ -4542,6 +4882,26 @@ if (!sim.WouldRun) logger.LogInformation("{Code}", sim.Refusal!.ErrorCode);
 - Runtime overload errors:
   - a value-type `entityType`, or a `TClause` other than `Filter`, `Summary` or `Segment` → `ArgumentException`;
   - null entity, context or options → `ArgumentNullException`.
+- The `joinTargets` overloads (3.6.0) simulate a `Filter` or a `Summary` that carries `Joins` on a root `T`.
+  `joinTargets` maps each target name the request may join to its row type, and stands for the `joinSources` of the
+  guarded call: a target is found by the key written exactly as it, or else by the one key equal to it ignoring
+  case and outer spaces, and one the map does not hold is refused as the guarded call refuses a target absent from
+  `joinSources`. The two overloads without the map resolve a request's targets from `options.Entities` instead. A
+  null `joinTargets` → `ArgumentNullException`.
+- The `fromSources` overloads (3.8.0) simulate a request run through `PolicySources` (section 13). `fromSources` maps
+  each name a guarded call would offer to its row type, and stands for the dictionary of queries.
+  - `From` passes the gate the guarded call passes it through, with the same `RequireFrom`, `DefaultFrom`,
+    `RequireCatalogForFrom` and `RefuseFrom`, so a refused source is a `Refusal` equal to the one enforcement
+    raises, member for member: `FromSourceDenied`, with `Feature` `Segment` for a segment.
+  - What the guarded call throws as a `LogicException` propagates here too: `FromMustHasValidSource`, and,
+    outside the strict tier or in a dry run, `FromSource[<from>]NotFound` and
+    `FromSource[<from>]ElementTypeMustBeReferenceType` for a name mapped to a type that is not a class other than
+    `string` and `object`: a value type, an interface, an open generic type such as `typeof(List<>)`, a pointer or
+    a by-reference type. Under `Strict`, outside a dry run, each is the `FromSourceDenied` `Refusal` of a name the
+    map does not hold. A map holds types, so it cannot say a source is a wrapper that is not generic.
+  - A filter's or a summary's joins are simulated against the same map, limited to the exposed names under
+    `RequireCatalogForFrom` as the guarded call limits them.
+  - A null clause, map, context, options or resolver → `ArgumentNullException`. Nothing is audited.
 - Handle-level refusals are not simulated: `QueryStringDenied`, `TransformRequiresMaterialization`, `PolicyRequired`,
   and the `PolicyContextNotPrepared` that `ApplyPolicy(context)` raises. The simulator never reads `IsPrepared`, so
   without a store an unprepared context simulates as `WouldRun`; a store provider still refuses a context it never
@@ -4957,7 +5317,7 @@ DwPolicyContext caller = await DwPolicy.PrepareAsync(new DwPolicyContext().WithS
 ## 27. Redis package — DynamicWhere.ex.Policies.Redis
 
 ```
-net6.0   dependencies: DynamicWhere.ex 3.7.0, StackExchange.Redis 2.8.24   namespace DynamicWhere.ex.Policies.Redis
+net6.0   dependencies: DynamicWhere.ex 3.8.0, StackExchange.Redis 2.8.24   namespace DynamicWhere.ex.Policies.Redis
 
 new RedisPolicyStore(IConnectionMultiplexer redis, string? prefix = null, Func<string, Type?>? resolveType = null)
     : IDwPolicyWritableStore
@@ -5018,7 +5378,7 @@ DwPolicy.Configure(options, await StorePolicyProvider.CreateAsync(store, options
 ## 28. Entity Framework Core package — DynamicWhere.ex.Policies.EntityFrameworkCore
 
 ```
-net6.0   dependencies: DynamicWhere.ex 3.7.0, Microsoft.EntityFrameworkCore.Relational 6.0.22
+net6.0   dependencies: DynamicWhere.ex 3.8.0, Microsoft.EntityFrameworkCore.Relational 6.0.22
 namespace DynamicWhere.ex.Policies.EntityFrameworkCore      no raw SQL; any EF Core relational provider; ships no migrations
 
 new EfPolicyStore(Func<DbContext> contexts, Func<string, Type?>? resolveType = null)    : IDwPolicyWritableStore
@@ -5107,7 +5467,7 @@ EfTokenVault:
 ## 29. ASP.NET Core package — DynamicWhere.ex.Policies.AspNetCore
 
 ```
-net6.0   dependencies: DynamicWhere.ex 3.7.0, FrameworkReference Microsoft.AspNetCore.App
+net6.0   dependencies: DynamicWhere.ex 3.8.0, FrameworkReference Microsoft.AspNetCore.App
 namespace DynamicWhere.ex.Policies.AspNetCore
 ```
 
@@ -5180,7 +5540,7 @@ RuleRequest(Guid? Id, string? SubjectKind, string? SubjectKey, string? EntityTyp
   - a path naming a value field the caller can see.
 - **404:** a path naming nothing, or a value field the caller cannot see: `'{path}' is not a navigation of '{entity}'.`
 ```
-{ entity, entityType, roots[], depth, maxDepth, truncated, refusesSelects,
+{ entity, entityType, roots[], depth, maxDepth, truncated, refusesSelects, refusesJoins, refusesFrom,
   fields[ { path, name, parent, dataType, canWhere, canSelect, canOrder, canGroup, canAggregate, canSegment, canJoin,
             isMasked, allowedOperators, allowedValues, isRequiredInWhere, costWeight, label, description, group, order } ],
   nodes[  { path, name, parent, entity, depth, expanded, remainingDepth } ] }
@@ -5192,6 +5552,8 @@ RuleRequest(Guid? Id, string? SubjectKind, string? SubjectKey, string? EntityTyp
   - `refusesSelects` (3.5.0) = the entity declares `[DwEntity(RefuseSelects = true)]`, so its guarded queries refuse
     any `selects` and return whole rows. A field's `canSelect` is unchanged: it still says whether the value comes back.
   - `refusesJoins` (3.6.0) = the entity declares `[DwEntity(RefuseJoins = true)]`; `canJoin` is then false for every field.
+  - `refusesFrom` (3.8.0) = the entity declares `[DwEntity(RefuseFrom = true)]`: a single-endpoint request may join it
+    and may not name it as its `from`. A front end leaves it out of the list of tables to start from.
 - **Field entries:** `name` = the alias, or the path. `parent` = the owning node's path, or null.
 - **Node entries:**
   - `expanded` = its fields were described.
@@ -5344,9 +5706,12 @@ PolicyException : LogicException                                   namespace Dyn
                                       codes 1–6, CapExceeded and MissingContextValue too (3.1.0), and for
                                       AmbiguousGroupKey, TransformRequiresMaterialization, MissingHashSalt and
                                       MissingTokenVault (3.3.0); "*" in both tiers for SelectsRefused
-                                      (3.5.0); the entity's
+                                      (3.5.0); for FromSourceDenied (3.8.0) the source name the request sent,
+                                      and "*" under the Strict tier outside a dry run; the entity's
                                       short type name for PolicyRequired, StoreUnavailable and a store provider's
-                                      PolicyContextNotPrepared;
+                                      PolicyContextNotPrepared, except that a PolicyRequired raised by a
+                                      dictionary method carries the source name the request sent, and one
+                                      raised for a joined source the JoinBy.Target as written (3.8.0);
                                       the transformed paths joined by ", " for TransformRequiresMaterialization and
                                       AmbiguousGroupKey outside the Strict tier
   Feature       : PolicyFeature       None for ApplyPolicy's PolicyContextNotPrepared; All for a store provider's refusals
@@ -5360,7 +5725,10 @@ PolicyException : LogicException                                   namespace Dyn
                                       AmbiguousGroupKey, MissingHashSalt and MissingTokenVault (3.3.0).
                                       TransformRequiresMaterialization keeps its origin, which names the method
                                       and what to call instead, never a field. SelectsRefused (3.5.0) carries
-                                      "DwEntityAttribute(RefuseSelects = true)" in both tiers
+                                      "DwEntityAttribute(RefuseSelects = true)" in both tiers. FromSourceDenied
+                                      (3.8.0) carries "DwEntityAttribute(RefuseFrom = true)" or
+                                      "DwPolicyOptions.RequireCatalogForFrom", and null under the Strict tier
+                                      outside a dry run
   Message       "<Code>: field '<FieldPath>', feature '<Feature>', tier '<Tier>'."
 ```
 
@@ -5435,15 +5803,32 @@ through `PolicySimulator` or in dry run to see the decisions).
 24  FieldDeniedForJoin                a LeftField or RightField in JoinBy.On is denied for PolicyFeature.Join    recorded
                                       ([DwNoJoin], [DwDenied], rules), or under Strict names nothing (FieldPath "*")
 25  JoinTargetDenied                  Strict tier: JoinBy.Target is absent from joinSources / DwEntityCatalog    recorded
-                                      (FieldPath "*", anti-oracle parity with unexposed vs non-existent targets).
-                                      Both tiers: the target's type declares [DwEntity(RefuseJoins = true)];
-                                      SourceOrigin names the attribute under Convenience and is null under Strict
+                                      (FieldPath "*", anti-oracle parity with unexposed vs non-existent targets),
+                                      or names an entry that is not an IQueryable<T> of its own row type (3.8.0),
+                                      refused alike. Both tiers: the target's type declares
+                                      [DwEntity(RefuseJoins = true)]; SourceOrigin names the attribute under
+                                      Convenience and is null under Strict
 26  JoinsRefused                      a non-empty Joins on a type declaring [DwEntity(RefuseJoins = true)]        recorded
                                       (3.6.0), after the caps. Both tiers; FieldPath "*", Feature Join, SourceOrigin
                                       "DwEntityAttribute(RefuseJoins = true)"
+27  FromSourceDenied                  the From of a request run through PolicySources names a source it may not   recorded
+                                      read as its root (3.8.0). Both tiers: the source's type declares
+                                      [DwEntity(RefuseFrom = true)], or RequireCatalogForFrom is on and the
+                                      catalogue does not expose it; FieldPath the name sent, SourceOrigin the
+                                      attribute or the option. Strict tier, outside a dry run: also a name that
+                                      matches no source, a From<T> of another row type and a listed source no
+                                      request can run on, and all five alike with FieldPath "*" and no
+                                      SourceOrigin, so the names cannot be listed. Feature None; Segment for a
+                                      segment. A dry run reads the source; a name that matches none is then the
+                                      LogicException FromSource[<from>]NotFound, and a source no request can
+                                      run on FromSource[<from>]ElementTypeMustBeReferenceType
 ```
 
 "recorded" means dry run writes a `Denied` decision to the trace and runs the query anyway.
+
+`FromSourceDenied` (3.8.0) under the Strict tier names no source either: an unknown name, a source outside the
+catalogue, a closed one, one of another row type and one no request can run on are one exception, with one message.
+The trace and the refusal event keep the name and the reason (section 13).
 
 Under the Strict tier (3.1.0) codes 1–6 name no field and no source, so a denied field, an alias and a name that
 matches nothing on `T` answer with the same exception and the same message. Outside dry run, a condition, select,
@@ -5549,6 +5934,9 @@ a purpose's page caps       the purpose set by the host        a caller picks it
 a composed value's parts    an initializer, not a constructor  every clause on a part is refused under Strict
 RefuseSelects (3.5.0)       RequirePolicy                      an unguarded query narrows the row as asked
 RefuseJoins (3.6.0)         RequirePolicy                      an unguarded query joins the type as asked
+RefuseFrom (3.8.0)          RequirePolicy                      an unguarded dictionary call names it as its root
+RefuseFrom (3.8.0)          RefuseJoins, to close the table    a request rooted elsewhere joins it and reads its rows
+a From dictionary (3.8.0)   ApplyPolicy on the dictionary      every key is a whole table for any caller
 joinSources (3.6.0)         ApplyPolicy on the root            no cap, no key check and no mask on any joined source
 ```
 
@@ -5782,6 +6170,28 @@ Read before generating policy attributes.
     to the policy layer. A public endpoint that takes `joins` without `ApplyPolicy` lets a caller pair any two listed
     sources on any column, so one request can ask for more rows than the database can count. Guard it, or check the
     request's `Joins` before running it.
+45. **`RefuseFrom` closes the root, not the table (3.8.0).** A request rooted at another source still joins a
+    `[DwEntity(RefuseFrom = true)]` type and reads its rows, and the join answering says the type is there. Add
+    `RefuseJoins = true` to close it to callers. And the flag refuses nothing without a policy: an unguarded
+    dictionary call names the type as its root, so write `[DwEntity(RequirePolicy = true, RefuseFrom = true)]`.
+46. **A dictionary of sources is an allow-list of whole tables (3.8.0).** Every key is a root and a join target for
+    any caller of the endpoint. Go through `sources.ApplyPolicy(context)`, list only what those callers may read,
+    and prefer `Strict` with `RequireCatalogForFrom`: an unknown, an unexposed and a closed name, and a listed
+    source no request can run on, are then refused alike. Under `Convenience` the answers differ, so a caller can
+    list the names the host holds.
+47. **A typed call ignores `From` (3.8.0).** `db.Orders.ApplyPolicy(caller).ToListAsync(filter)` reads orders when
+    the body says `"from": "Invoices"`, and refuses nothing. Only `PolicySources` and the dictionary extensions
+    read `From`, so a body's `from` was not checked merely because the call was guarded.
+48. **One dictionary, and one `PolicySources`, for each request (3.8.0).** A dictionary of `db.Orders` built once at
+    startup shares one `DbContext` between concurrent requests, and EF Core fails the second query. Build both
+    inside the handler, from the injected context and the prepared caller.
+49. **`PolicySources.From<T>` is guarded; `AsUnguardedQueryable()` after it is not (3.8.0).** `From<T>` returns a
+    `PolicyQueryable<T>`: finish with one of its terminals. Composing LINQ on `AsUnguardedQueryable()` reads every
+    tenant's rows unmasked, as on any handle. The unguarded `sources.From<T>` is a plain `IQueryable<T>` from the
+    start.
+50. **A source typed as a base class obeys the base class's policy (3.8.0).** `["People"] = db.Managers.Cast<Employee>()`
+    is a source of `Employee`: `Manager`'s `RefuseFrom`, `RequirePolicy`, forced scope and field policies are not
+    read for it, exactly as for a typed `ApplyPolicy<Employee>`. List a source by the type whose policy it must obey.
 
 ---
 
@@ -6228,6 +6638,32 @@ MemoryCalculationInput
 ### History
 
 ```
+3.8.0   One endpoint can serve several tables: a request names its root source with From, under the policy of the
+        source it names.
+        - New. Filter.From, Summary.From and Segment.From (string?), copied by Clone(), and 13 Extension methods on
+          IReadOnlyDictionary<string, IQueryable>: From<T> -> IQueryable<T>, and FilterDynamic, ToListDynamic,
+          ToListAsyncDynamic, Summary, ToList and ToListAsync for a Filter, a Summary and a Segment, which find the
+          root by name and join against the same dictionary. Extension has 61 public methods. Sections 2 and 6.
+        - New. sources.ApplyPolicy(context) -> PolicySources, the same 13 under a policy: From<T> returns a guarded
+          PolicyQueryable<T>, and no method returns a source by name as a plain query. Section 13.
+        - New. DwPolicyOptions.RequireFrom, DefaultFrom and RequireCatalogForFrom, [DwEntity(RefuseFrom = true)],
+          PolicySchema.RefusesFrom, PolicyErrorCode.FromSourceDenied (27), and three PolicySimulator.Simulate
+          overloads taking IReadOnlyDictionary<string, Type> fromSources. Under Strict an unknown, an unexposed and
+          a closed source, and a listed one no request can run on, are refused alike. Sections 12, 13, 14, 23 and 30.
+        - New. 3 core error strings: FromMustHasValidSource, FromSource[<from>]NotFound and
+          FromSource[<from>]ElementTypeMustBeReferenceType (section 8). The two that carry the name write its
+          control, format and line or paragraph separator characters as escapes (section 6). ValidateModel reports
+          a DefaultFrom no request could be answered from (section 20).
+        - Visible to existing code. A Filter, Summary or Segment written as JSON carries "from", null when unset. A
+          class deriving from one of the three that declares a From of its own now hides the inherited member
+          (compiler warning CS0108). A typed call ignores From, as it ignored an unknown "from" before.
+        - Changed, join targets. PolicyRequired for a joined source that requires a policy carries the JoinBy.Target
+          the request wrote as FieldPath, where it carried the joined type's short name (section 13).
+        - Changed, join targets under ApplyPolicy. A target that is not an IQueryable<T> of its own row type is
+          refused with JoinSource[<target>]ElementTypeMustBeReferenceType, and JoinTargetDenied under Strict, where
+          it failed with an ArgumentException naming CLR types. A target that matches nothing is named by at most
+          its first 256 characters in JoinTarget[<target>]NotFound and in the trace (sections 8 and 17).
+        - No existing signature changes, and no other behaviour does.
 3.7.0   Join is an extension method of its own, returning a chain whose Where, Order and Page can name the aliases.
         - New. Extension.Join<T>(JoinBy, joinSources) and Join<T>(List<JoinBy>, joinSources) -> JoinedQuery<T>, and
           PolicyQueryable<T>.Join -> PolicyJoinedQuery<T>, each run as the Filter or Summary carrying the same Joins.
@@ -6926,6 +7362,17 @@ MemoryCalculationInput
   (section 8). A `Summary` whose `GroupBy` is null is refused as a malformed request since 3.5.0.
 - `[DwEntity(RefuseSelects = true)]` is read by guarded queries only (3.5.0, section 13): an unguarded query on such
   a type honours `Selects`, so pair the flag with `RequirePolicy`. So is `RefuseJoins` (3.6.0).
+- `From` is read by the dictionary methods and `PolicySources` only (3.8.0, section 6). A typed call ignores it and
+  refuses nothing, so a request bound to `db.Orders.ToListAsync(filter)` reads orders whatever its `from` says.
+- A `Segment` run by `From` returns whole rows of the source's type, as the typed segment does (3.8.0). There is no
+  dynamic projection of a segment: a member outside `Selects` holds its default.
+- One dictionary is the list of roots and the list of join targets of a `From` request (3.8.0). To keep a table
+  joinable and not a root, declare `[DwEntity(RefuseFrom = true)]`; for two separate lists, call `From<T>` and pass
+  another dictionary to the `joinSources` overloads.
+- `[DwEntity(RefuseFrom = true)]` hides nothing a join reaches, and only `PolicySources` reads it (3.8.0, section
+  13). Pair it with `RequirePolicy`, and with `RefuseJoins` to close the type to callers.
+- A source is governed by its own element type (3.8.0, section 13). One typed as a base class is read under the
+  base type's policy, and nothing a derived type declares applies to it, whatever rows it holds.
 - Each new choice or order of `Selects` in a dynamic projection, and of grouping fields, makes the parser emit a type that
   is never unloaded. These are bounded by the entity's members, not by the limit on aliases (section 6).
 - Values are inlined as escaped literals, not SQL parameters. EF Core escapes them for SQL, so this is not an
@@ -7298,4 +7745,64 @@ app.MapPost("/tenants/export", async (Filter filter, HttpContext http, AppDbCont
 
     return Results.Ok(new { file.Data, file.TotalCount, truncated });
 });
+```
+
+### One endpoint for several tables, with From (3.8.0)
+
+```csharp
+using DynamicWhere.ex.Policies.Config;
+using DynamicWhere.ex.Policies.Context;
+using DynamicWhere.ex.Policies.Enums;
+using DynamicWhere.ex.Policies.Source;
+
+// Program.cs — once. The catalogue is the allow-list of From, and Strict answers every refused name alike.
+builder.Services.AddDwPolicies(builder.Configuration.GetSection("DynamicWhere:Policies"), options =>
+{
+    options.Tier = DwTier.Strict;
+    options.RequireFrom = true;              // a request says which table it reads
+    options.RequireCatalogForFrom = true;    // and only an exposed one answers, as root or as join target
+    options.Entities.Expose<Product>("Products").Expose<Category>("Categories");
+});
+
+// per request
+app.MapPost("/query", async (Filter filter, HttpContext http, AppDbContext db, CancellationToken ct) =>
+{
+    // Built here, from this request's DbContext. One dictionary for the application would share a context.
+    Dictionary<string, IQueryable> sources = new()
+    {
+        ["Products"]   = db.Products,
+        ["Categories"] = db.Categories,
+    };
+
+    DwPolicyContext caller = await DwPolicy.PrepareAsync(new DwPolicyContext()
+        .WithSubject(DwSubjectKind.User, http.User.FindFirstValue(ClaimTypes.NameIdentifier)!)
+        .WithValue("TenantId", int.Parse(http.User.FindFirstValue("tenant_id")!)), ct);
+
+    try
+    {
+        FilterResult<dynamic> result = await sources.ApplyPolicy(caller).ToListAsyncDynamic(filter, ct);
+        return Results.Ok(result);
+    }
+    catch (PolicyException ex) { return Results.Json(new { error = ex.Code, field = ex.FieldPath }, statusCode: 403); }
+    catch (LogicException ex)  { return Results.BadRequest(new { error = ex.Message }); }
+}).RequireAuthorization();
+```
+
+```jsonc
+// POST /query — enum names need JsonStringEnumConverter (section 9); send 1 for "Left" without it
+{ "from": "Products",
+  "joins": [ { "sort": 1, "type": "Left", "target": "Categories", "alias": "cat",
+               "on": [ { "leftField": "CategoryId", "rightField": "Id" } ] } ],
+  "selects": ["Id", "Name", "cat.Name"],
+  "page": { "pageNumber": 1, "pageSize": 25 } }
+```
+
+```csharp
+// The host chooses the row type and the request the rest: a guarded, typed chain from a name.
+PolicyQueryable<Product> products = sources.ApplyPolicy(caller).From<Product>("Products");
+FilterResult<Product> page = await products.ToListAsync(filter, ct);
+
+// Without a policy, for an internal tool. The dictionary is then the only allow-list.
+FilterResult<dynamic> rows = await sources.ToListAsyncDynamic(filter, ct);
+IQueryable<Product> plain = sources.From<Product>("Products");
 ```

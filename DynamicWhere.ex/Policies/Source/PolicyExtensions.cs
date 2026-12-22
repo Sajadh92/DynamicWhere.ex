@@ -115,6 +115,65 @@ public static class PolicyExtensions
     }
 
     /// <summary>
+    /// Attaches a caller to a dictionary of named query sources, so a single endpoint can execute
+    /// <c>From</c>-driven filter, summary, and segment requests under each target entity's policy.
+    /// </summary>
+    /// <param name="sources">The named queryable sources the caller may select from via <c>From</c> (and join against).</param>
+    /// <param name="context">Who is asking. Must be prepared via <see cref="DwPolicy.PrepareAsync"/>.</param>
+    /// <returns>A guarded handle mirroring the unguarded dictionary extensions.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="context"/> is null.</exception>
+    /// <exception cref="PolicyException">Thrown with <c>PolicyContextNotPrepared</c> when <paramref name="context"/> was not prepared.</exception>
+    public static PolicySources ApplyPolicy(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        DwPolicyContext context)
+    {
+        if (sources is null)
+        {
+            throw new ArgumentNullException(nameof(sources));
+        }
+
+        return ApplyPolicy(sources, RequirePrepared<object>(context, DwPolicy.Options), DwPolicy.Options, DwPolicy.Resolver);
+    }
+
+    /// <summary>
+    /// Attaches a caller to a dictionary of named query sources using an explicit posture and resolver.
+    /// </summary>
+    /// <param name="sources">The named queryable sources the caller may select from via <c>From</c> (and join against).</param>
+    /// <param name="context">Who is asking.</param>
+    /// <param name="options">The posture to enforce.</param>
+    /// <param name="resolver">The resolver to consult.</param>
+    /// <returns>A guarded handle mirroring the unguarded dictionary extensions.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when any argument is null.</exception>
+    public static PolicySources ApplyPolicy(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        DwPolicyContext context,
+        DwPolicyOptions options,
+        PolicyResolver resolver)
+    {
+        if (sources is null)
+        {
+            throw new ArgumentNullException(nameof(sources));
+        }
+
+        if (context is null)
+        {
+            throw new ArgumentNullException(nameof(context));
+        }
+
+        if (options is null)
+        {
+            throw new ArgumentNullException(nameof(options));
+        }
+
+        if (resolver is null)
+        {
+            throw new ArgumentNullException(nameof(resolver));
+        }
+
+        return new PolicySources(sources, context, resolver, options);
+    }
+
+    /// <summary>
     /// Refuses a context that never went through <c>DwPolicy.PrepareAsync</c>.
     /// </summary>
     /// <remarks>

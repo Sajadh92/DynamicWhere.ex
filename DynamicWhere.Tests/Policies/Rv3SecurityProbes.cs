@@ -888,6 +888,7 @@ namespace DynamicWhere.Tests.Policies
                 Tier = inForce.Tier,
                 DryRun = inForce.DryRun,
                 AuditRefusals = inForce.AuditRefusals,
+                RequireFrom = inForce.RequireFrom,
                 StoreFailure = inForce.StoreFailure,
                 MaxSnapshotAge = inForce.MaxSnapshotAge,
                 RefreshInterval = inForce.RefreshInterval

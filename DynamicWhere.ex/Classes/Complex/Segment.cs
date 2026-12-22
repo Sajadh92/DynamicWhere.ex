@@ -8,6 +8,12 @@ namespace DynamicWhere.ex.Classes.Complex;
 public class Segment
 {
     /// <summary>
+    /// Represents the optional name of the root source (table/entity) to query from when executing
+    /// against a dictionary of named sources. Ignored when querying a single typed <see cref="IQueryable{T}"/> directly.
+    /// </summary>
+    public string? From { get; set; }
+
+    /// <summary>
     /// Represents a list of condition sets in the segment.
     /// </summary>
     public List<ConditionSet> ConditionSets { get; set; } = new();
@@ -46,6 +52,7 @@ public class Segment
     /// </remarks>
     public Segment Clone() => new()
     {
+        From = From,
         ConditionSets = ConditionSets is null ? null! : ConditionSets.ConvertAll(s => s?.Clone()!),
         Selects = Selects is null ? null : new List<string>(Selects),
         Orders = Orders?.ConvertAll(o => o?.Clone()!),

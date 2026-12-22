@@ -18,7 +18,8 @@ GeneralizeMode    Round=0 Bucket=1 DatePart=2 Truncate=3
 DatePart          Year=0 Quarter=1 Month=2 Day=3
 TransformKind     Mutate=0 Generalize=1 Format=2 Mask=3 Truncate=4 Default=5
 StoreFailureMode  LastKnownGood=0 FailClosed=1 StaticOnly=2
-PolicyErrorCode   FieldDeniedForWhere=1 … SelectsRefused=23 (3.5.0) FieldDeniedForJoin=24 JoinTargetDenied=25 JoinsRefused=26; every member, numbered,
+PolicyErrorCode   FieldDeniedForWhere=1 … SelectsRefused=23 (3.5.0) FieldDeniedForJoin=24 JoinTargetDenied=25 JoinsRefused=26
+                  FromSourceDenied=27 (3.8.0); every member, numbered,
                   with when it is raised: section 30. Members are only appended, so a number never changes
 ```
 

@@ -90,3 +90,26 @@ public class EmployeeDirectoryRow
     [DwNoSelect]
     public string InternalNote { get; set; } = string.Empty;
 }
+
+/// <summary>
+/// The line a directory shows for an employee's manager, projected from <see cref="Employee"/> and read
+/// through a join only.
+/// </summary>
+/// <remarks>
+/// New in 3.8.0: <see cref="DwEntityAttribute.RefuseFrom"/>. One endpoint offers several sources by name and
+/// the request's <c>From</c> picks the root. A source declared with it is never that root: the policy
+/// refuses it with <c>FromSourceDenied</c>, and under the strict tier exactly as a name the host never
+/// listed. A join still reaches it, which is what it is there for; <c>RefuseJoins</c> would close that too.
+/// Paired with <c>RequirePolicy</c>, because an unguarded query never reads the flag.
+/// </remarks>
+[DwEntity(RequirePolicy = true, RefuseFrom = true)]
+public class EmployeeManagerRow
+{
+    public Guid Id { get; set; }
+
+    public string FirstName { get; set; } = string.Empty;
+
+    public string LastName { get; set; } = string.Empty;
+
+    public string Department { get; set; } = string.Empty;
+}

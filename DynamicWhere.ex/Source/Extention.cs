@@ -392,7 +392,7 @@ public static class Extension
 
         // Skip the required number of items to reach the desired page,
         // and then take the specified number of items for the page.
-        return query.Skip(Offset(page)).Take(page.PageSize);
+        return QueryPaging.Apply(query, page);
     }
 
     /// <summary>
@@ -571,9 +571,7 @@ public static class Extension
         // Calculate the total page count based on the page size. An unpaged query is one page of
         // everything: dividing by one reported as many pages as there were rows, which read as a
         // paging shape nobody could page through.
-        int pageCount = pageSize == 0
-            ? (totalCount == 0 ? 0 : 1)
-            : (int)Math.Ceiling((double)totalCount / pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         // Create and return a FilterResult containing the result data and pagination information.
         return new FilterResult<T>
@@ -655,9 +653,7 @@ public static class Extension
         // Calculate the total page count based on the page size. An unpaged query is one page of
         // everything: dividing by one reported as many pages as there were rows, which read as a
         // paging shape nobody could page through.
-        int pageCount = pageSize == 0
-            ? (totalCount == 0 ? 0 : 1)
-            : (int)Math.Ceiling((double)totalCount / pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         // Create and return a FilterResult containing the dynamic result data and pagination information.
         return new FilterResult<dynamic>
@@ -803,9 +799,7 @@ public static class Extension
         // Calculate the total page count based on the page size. An unpaged query is one page of
         // everything: dividing by one reported as many pages as there were rows, which read as a
         // paging shape nobody could page through.
-        int pageCount = pageSize == 0
-            ? (totalCount == 0 ? 0 : 1)
-            : (int)Math.Ceiling((double)totalCount / pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         // Create and return a FilterResult containing the result data and pagination information.
         return new FilterResult<T>
@@ -918,9 +912,7 @@ public static class Extension
         // Calculate the total page count based on the page size. An unpaged query is one page of
         // everything: dividing by one reported as many pages as there were rows, which read as a
         // paging shape nobody could page through.
-        int pageCount = pageSize == 0
-            ? (totalCount == 0 ? 0 : 1)
-            : (int)Math.Ceiling((double)totalCount / pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         // Create and return a FilterResult containing the dynamic result data and pagination information.
         return new FilterResult<dynamic>
@@ -1005,8 +997,7 @@ public static class Extension
         // Apply pagination.
         if (summary.Page != null)
         {
-            result = result.Skip(Offset(summary.Page))
-                           .Take(summary.Page.PageSize);
+            result = QueryPaging.Apply(result, summary.Page);
         }
 
         // Return the summarized query.
@@ -1100,8 +1091,7 @@ public static class Extension
         // Apply pagination.
         if (summary.Page != null)
         {
-            newResult = newResult.Skip(Offset(summary.Page))
-                                 .Take(summary.Page.PageSize);
+            newResult = QueryPaging.Apply(newResult, summary.Page);
 
             pageNumber = summary.Page.PageNumber;
             pageSize = summary.Page.PageSize;
@@ -1110,9 +1100,7 @@ public static class Extension
         // Calculate the total page count based on the page size. An unpaged query is one page of
         // everything: dividing by one reported as many pages as there were rows, which read as a
         // paging shape nobody could page through.
-        int pageCount = pageSize == 0
-            ? (totalCount == 0 ? 0 : 1)
-            : (int)Math.Ceiling((double)totalCount / pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         // Create and return a SummaryResult containing the result data and pagination information.
         return new SummaryResult
@@ -1264,8 +1252,7 @@ public static class Extension
         // Apply pagination.
         if (summary.Page != null)
         {
-            newResult = newResult.Skip(Offset(summary.Page))
-                                 .Take(summary.Page.PageSize);
+            newResult = QueryPaging.Apply(newResult, summary.Page);
 
             pageNumber = summary.Page.PageNumber;
             pageSize = summary.Page.PageSize;
@@ -1274,9 +1261,7 @@ public static class Extension
         // Calculate the total page count based on the page size. An unpaged query is one page of
         // everything: dividing by one reported as many pages as there were rows, which read as a
         // paging shape nobody could page through.
-        int pageCount = pageSize == 0
-            ? (totalCount == 0 ? 0 : 1)
-            : (int)Math.Ceiling((double)totalCount / pageSize);
+        int pageCount = QueryPaging.PageCount(totalCount, pageSize);
 
         // Create and return a SummaryResult containing the result data and pagination information.
         return new SummaryResult
@@ -1375,17 +1360,6 @@ public static class Extension
 
     /// <summary>True when the rows are objects in memory, which no provider answers null for what is missing from.</summary>
     private static bool InMemory(IQueryable query) => query.Provider is EnumerableQuery;
-
-    /// <summary>
-    /// The number of rows before a page, held to what <c>Skip</c> can take.
-    /// </summary>
-    /// <remarks>
-    /// Worked out in 64 bits. In 32 the product wraps for a large enough page number, and a negative
-    /// offset is an error on SQL Server and PostgreSQL and the first page again on SQLite and in memory,
-    /// where the answer to a page past the last row is an empty page.
-    /// </remarks>
-    private static int Offset(PageBy page) =>
-        (int)Math.Min((long)(page.PageNumber - 1) * page.PageSize, int.MaxValue);
 
     // =========================================================================
     // Dynamic JOIN Overloads (Filter & Summary over IReadOnlyDictionary<string, IQueryable>)
@@ -1717,4 +1691,246 @@ public static class Extension
 
         return JoinedQuery<T>.Start(query, joins, joinSources);
     }
+
+    // ------------------------------------------------------------------ From (single-endpoint source selection)
+
+    /// <summary>
+    /// Resolves a named root source (<c>From</c>) from <paramref name="sources"/> as a typed query, the
+    /// start of a chain of <c>Where</c>, <c>Order</c>, <c>Select</c>, <c>Page</c> or <c>Join</c>.
+    /// </summary>
+    /// <typeparam name="T">The row type of the source, which must be the source's own element type.</typeparam>
+    /// <param name="sources">The named sources, keyed by the name a request may write.</param>
+    /// <param name="from">
+    /// The source name. A key written exactly as the name is taken; otherwise the one key equal to it ignoring
+    /// case and surrounding spaces. Null or whitespace names the sole source of a one-entry dictionary.
+    /// </param>
+    /// <returns>The source, as the <see cref="IQueryable{T}"/> the host put in the dictionary.</returns>
+    /// <remarks>
+    /// Reads no policy configuration: <c>DwPolicyOptions.RequireFrom</c>, <c>DefaultFrom</c> and
+    /// <c>RequireCatalogForFrom</c> belong to the guarded handle <c>sources.ApplyPolicy(context)</c>, whose
+    /// <c>From&lt;T&gt;</c> answers with a guarded query. Every <c>Filter</c>, <c>Summary</c> and
+    /// <c>Segment</c> dictionary extension resolves its root source by the same rule.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> is null.</exception>
+    /// <exception cref="LogicException">
+    /// Thrown with <c>FromMustHasValidSource</c> when no name can be resolved or the name is longer than 256
+    /// characters; with <c>FromSource[name]NotFound</c> when no source, or more than one key, answers to the
+    /// name, or the source holds rows of another type than <typeparamref name="T"/>; with
+    /// <c>FromSource[name]ElementTypeMustBeReferenceType</c> when the source is not a typed query of a class.
+    /// </exception>
+    /// <exception cref="PolicyException">
+    /// Thrown with <c>PolicyRequired</c>, naming <paramref name="from"/>, when <typeparamref name="T"/> requires
+    /// a policy context and none is in force.
+    /// </exception>
+    public static IQueryable<T> From<T>(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        string? from = null)
+        where T : class =>
+        (IQueryable<T>)FromQueryEngine.Resolve(sources, from, typeof(T)).Query;
+
+    /// <summary>
+    /// Builds a dynamic query against the root source named by <see cref="Filter.From"/> in <paramref name="sources"/>.
+    /// Any dynamic <see cref="Filter.Joins"/> resolve targets from the same dictionary.
+    /// </summary>
+    /// <param name="sources">The named sources, keyed by the name a request may write.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> to apply, whose <c>From</c> names the root source.</param>
+    /// <returns>The filtered, ordered, paged and projected query of dynamic rows, not yet run.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="filter"/> is null.</exception>
+    /// <exception cref="LogicException">Thrown when <c>From</c> names no usable source, or <paramref name="filter"/> contains invalid data.</exception>
+    /// <exception cref="PolicyException">Thrown when the source's row type, or a joined one, requires a policy context and none is in force.</exception>
+    public static IQueryable FilterDynamic(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Filter filter) =>
+        FromQueryEngine.FilterDynamic(sources, filter);
+
+    /// <summary>
+    /// Executes a dynamic filter against the root source named by <see cref="Filter.From"/> in <paramref name="sources"/>.
+    /// Any dynamic <see cref="Filter.Joins"/> resolve targets from the same dictionary.
+    /// </summary>
+    /// <param name="sources">The named sources, keyed by the name a request may write.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> to apply, whose <c>From</c> names the root source.</param>
+    /// <param name="getQueryString">If true, includes the generated query string in the result.</param>
+    /// <returns>A <see cref="FilterResult{T}"/> of <c>dynamic</c> with the matching rows and pagination information.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="filter"/> is null.</exception>
+    /// <exception cref="LogicException">Thrown when <c>From</c> names no usable source, or <paramref name="filter"/> contains invalid data.</exception>
+    /// <exception cref="PolicyException">Thrown when the source's row type, or a joined one, requires a policy context and none is in force.</exception>
+    public static FilterResult<dynamic> ToListDynamic(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Filter filter,
+        bool getQueryString = false) =>
+        FromQueryEngine.ToListDynamic(sources, filter, getQueryString);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic filter against the root source named by <see cref="Filter.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    /// <param name="sources">The named sources, keyed by the name a request may write.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> to apply, whose <c>From</c> names the root source.</param>
+    /// <param name="getQueryString">If true, includes the generated query string in the result.</param>
+    /// <returns>A task for a <see cref="FilterResult{T}"/> of <c>dynamic</c>. Every error arrives in the task.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="filter"/> is null.</exception>
+    /// <exception cref="LogicException">Thrown when <c>From</c> names no usable source, or <paramref name="filter"/> contains invalid data.</exception>
+    /// <exception cref="PolicyException">Thrown when the source's row type, or a joined one, requires a policy context and none is in force.</exception>
+    public static Task<FilterResult<dynamic>> ToListAsyncDynamic(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Filter filter,
+        bool getQueryString = false) =>
+        FromQueryEngine.ToListAsyncDynamic(sources, filter, getQueryString, CancellationToken.None);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic filter against the root source named by <see cref="Filter.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    /// <param name="sources">The named sources, keyed by the name a request may write.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> to apply, whose <c>From</c> names the root source.</param>
+    /// <param name="cancellationToken">Cancels the count and the read.</param>
+    /// <returns>A task for a <see cref="FilterResult{T}"/> of <c>dynamic</c>. Every error arrives in the task.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="filter"/> is null.</exception>
+    /// <exception cref="LogicException">Thrown when <c>From</c> names no usable source, or <paramref name="filter"/> contains invalid data.</exception>
+    /// <exception cref="PolicyException">Thrown when the source's row type, or a joined one, requires a policy context and none is in force.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled.</exception>
+    public static Task<FilterResult<dynamic>> ToListAsyncDynamic(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Filter filter,
+        CancellationToken cancellationToken) =>
+        FromQueryEngine.ToListAsyncDynamic(sources, filter, getQueryString: false, cancellationToken);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic filter against the root source named by <see cref="Filter.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    /// <param name="sources">The named sources, keyed by the name a request may write.</param>
+    /// <param name="filter">The <see cref="Classes.Complex.Filter"/> to apply, whose <c>From</c> names the root source.</param>
+    /// <param name="getQueryString">If true, includes the generated query string in the result.</param>
+    /// <param name="cancellationToken">Cancels the count and the read.</param>
+    /// <returns>A task for a <see cref="FilterResult{T}"/> of <c>dynamic</c>. Every error arrives in the task.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="filter"/> is null.</exception>
+    /// <exception cref="LogicException">Thrown when <c>From</c> names no usable source, or <paramref name="filter"/> contains invalid data.</exception>
+    /// <exception cref="PolicyException">Thrown when the source's row type, or a joined one, requires a policy context and none is in force.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled.</exception>
+    public static Task<FilterResult<dynamic>> ToListAsyncDynamic(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Filter filter,
+        bool getQueryString,
+        CancellationToken cancellationToken) =>
+        FromQueryEngine.ToListAsyncDynamic(sources, filter, getQueryString, cancellationToken);
+
+    /// <summary>
+    /// Builds a dynamic summary query against the root source named by <see cref="Summary.From"/> in <paramref name="sources"/>.
+    /// Any dynamic <see cref="Summary.Joins"/> resolve targets from the same dictionary.
+    /// </summary>
+    /// <param name="sources">The named sources, keyed by the name a request may write.</param>
+    /// <param name="summary">The <see cref="Classes.Complex.Summary"/> to apply, whose <c>From</c> names the root source.</param>
+    /// <returns>The grouped, aggregated, ordered and paged query of dynamic rows, not yet run.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="summary"/> is null.</exception>
+    /// <exception cref="LogicException">Thrown when <c>From</c> names no usable source, or <paramref name="summary"/> contains invalid data.</exception>
+    /// <exception cref="PolicyException">Thrown when the source's row type, or a joined one, requires a policy context and none is in force.</exception>
+    public static IQueryable Summary(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Summary summary) =>
+        FromQueryEngine.Summary(sources, summary);
+
+    /// <summary>
+    /// Executes a dynamic summary against the root source named by <see cref="Summary.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    /// <param name="sources">The named sources, keyed by the name a request may write.</param>
+    /// <param name="summary">The <see cref="Classes.Complex.Summary"/> to apply, whose <c>From</c> names the root source.</param>
+    /// <param name="getQueryString">If true, includes the generated query string in the result.</param>
+    /// <returns>A <see cref="SummaryResult"/> with the grouped rows and pagination information.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="summary"/> is null.</exception>
+    /// <exception cref="LogicException">Thrown when <c>From</c> names no usable source, or <paramref name="summary"/> contains invalid data.</exception>
+    /// <exception cref="PolicyException">Thrown when the source's row type, or a joined one, requires a policy context and none is in force.</exception>
+    public static SummaryResult ToList(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Summary summary,
+        bool getQueryString = false) =>
+        FromQueryEngine.ToList(sources, summary, getQueryString);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic summary against the root source named by <see cref="Summary.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    /// <param name="sources">The named sources, keyed by the name a request may write.</param>
+    /// <param name="summary">The <see cref="Classes.Complex.Summary"/> to apply, whose <c>From</c> names the root source.</param>
+    /// <param name="getQueryString">If true, includes the generated query string in the result.</param>
+    /// <returns>A task for a <see cref="SummaryResult"/>. Every error arrives in the task.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="summary"/> is null.</exception>
+    /// <exception cref="LogicException">Thrown when <c>From</c> names no usable source, or <paramref name="summary"/> contains invalid data.</exception>
+    /// <exception cref="PolicyException">Thrown when the source's row type, or a joined one, requires a policy context and none is in force.</exception>
+    public static Task<SummaryResult> ToListAsync(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Summary summary,
+        bool getQueryString = false) =>
+        FromQueryEngine.ToListAsync(sources, summary, getQueryString, CancellationToken.None);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic summary against the root source named by <see cref="Summary.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    /// <param name="sources">The named sources, keyed by the name a request may write.</param>
+    /// <param name="summary">The <see cref="Classes.Complex.Summary"/> to apply, whose <c>From</c> names the root source.</param>
+    /// <param name="cancellationToken">Cancels the count and the read.</param>
+    /// <returns>A task for a <see cref="SummaryResult"/>. Every error arrives in the task.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="summary"/> is null.</exception>
+    /// <exception cref="LogicException">Thrown when <c>From</c> names no usable source, or <paramref name="summary"/> contains invalid data.</exception>
+    /// <exception cref="PolicyException">Thrown when the source's row type, or a joined one, requires a policy context and none is in force.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled.</exception>
+    public static Task<SummaryResult> ToListAsync(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Summary summary,
+        CancellationToken cancellationToken) =>
+        FromQueryEngine.ToListAsync(sources, summary, getQueryString: false, cancellationToken);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic summary against the root source named by <see cref="Summary.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    /// <param name="sources">The named sources, keyed by the name a request may write.</param>
+    /// <param name="summary">The <see cref="Classes.Complex.Summary"/> to apply, whose <c>From</c> names the root source.</param>
+    /// <param name="getQueryString">If true, includes the generated query string in the result.</param>
+    /// <param name="cancellationToken">Cancels the count and the read.</param>
+    /// <returns>A task for a <see cref="SummaryResult"/>. Every error arrives in the task.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="summary"/> is null.</exception>
+    /// <exception cref="LogicException">Thrown when <c>From</c> names no usable source, or <paramref name="summary"/> contains invalid data.</exception>
+    /// <exception cref="PolicyException">Thrown when the source's row type, or a joined one, requires a policy context and none is in force.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled.</exception>
+    public static Task<SummaryResult> ToListAsync(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Summary summary,
+        bool getQueryString,
+        CancellationToken cancellationToken) =>
+        FromQueryEngine.ToListAsync(sources, summary, getQueryString, cancellationToken);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic segment against the root source named by <see cref="Segment.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    /// <param name="sources">The named sources, keyed by the name a request may write.</param>
+    /// <param name="segment">The <see cref="Classes.Complex.Segment"/> to apply, whose <c>From</c> names the root source.</param>
+    /// <returns>
+    /// A task for a <see cref="SegmentResult{T}"/> of <c>dynamic</c>. The rows are whole entities of the source's
+    /// type, as the typed segment returns them, so a member outside <c>Selects</c> holds its default. Every
+    /// error arrives in the task.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="segment"/> is null.</exception>
+    /// <exception cref="LogicException">Thrown when <c>From</c> names no usable source, or <paramref name="segment"/> contains invalid data.</exception>
+    /// <exception cref="PolicyException">Thrown when the source's row type requires a policy context and none is in force.</exception>
+    public static Task<SegmentResult<dynamic>> ToListAsync(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Segment segment) =>
+        FromQueryEngine.ToListAsync(sources, segment, CancellationToken.None);
+
+    /// <summary>
+    /// Asynchronously executes a dynamic segment against the root source named by <see cref="Segment.From"/> in <paramref name="sources"/>.
+    /// </summary>
+    /// <param name="sources">The named sources, keyed by the name a request may write.</param>
+    /// <param name="segment">The <see cref="Classes.Complex.Segment"/> to apply, whose <c>From</c> names the root source.</param>
+    /// <param name="cancellationToken">Cancels the count and the read.</param>
+    /// <returns>
+    /// A task for a <see cref="SegmentResult{T}"/> of <c>dynamic</c>. The rows are whole entities of the source's
+    /// type, as the typed segment returns them, so a member outside <c>Selects</c> holds its default. Every
+    /// error arrives in the task.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="sources"/> or <paramref name="segment"/> is null.</exception>
+    /// <exception cref="LogicException">Thrown when <c>From</c> names no usable source, or <paramref name="segment"/> contains invalid data.</exception>
+    /// <exception cref="PolicyException">Thrown when the source's row type requires a policy context and none is in force.</exception>
+    /// <exception cref="OperationCanceledException">Thrown when <paramref name="cancellationToken"/> is canceled.</exception>
+    public static Task<SegmentResult<dynamic>> ToListAsync(
+        this IReadOnlyDictionary<string, IQueryable> sources,
+        Segment segment,
+        CancellationToken cancellationToken) =>
+        FromQueryEngine.ToListAsync(sources, segment, cancellationToken);
 }

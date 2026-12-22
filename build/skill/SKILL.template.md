@@ -1,6 +1,6 @@
 ---
 name: dynamicwhere
-description: API reference for the DynamicWhere.ex .NET library and its Policies packages. JSON-driven dynamic filtering, sorting, paging, joins, grouping and aggregation over IQueryable and EF Core, plus field-level policies, guarded queries and the reflection cache. Use before writing, reviewing or debugging C# or JSON that uses DynamicWhere.ex (Filter, Segment, Summary, Condition, Join or JoinedQuery, ApplyPolicy, PolicyQueryable or Dw* attributes), or when a DynamicWhere error string or policy error code appears.
+description: API reference for the DynamicWhere.ex .NET library and its Policies packages. JSON-driven dynamic filtering, sorting, paging, joins, grouping and aggregation over IQueryable and EF Core, plus field-level policies, guarded queries and the reflection cache. Use before writing, reviewing or debugging C# or JSON that uses DynamicWhere.ex (Filter, Segment, Summary, Condition, Join or JoinedQuery, From or PolicySources, ApplyPolicy, PolicyQueryable or Dw* attributes), or when a DynamicWhere error string or policy error code appears.
 ---
 
 # DynamicWhere.ex
@@ -38,6 +38,7 @@ Read the files in the order given, from `references/`. Stop when the task is cov
 | --- | --- |
 | JSON filter endpoint (filter, sort, page, select) | `traps-query-engine.md`, `shapes-and-results.md`, `conditions.md`, `extension-methods.md`, `extension-methods-query.md`, `json-wire-format.md`, `json-recipes.md` |
 | Join a source with no navigation property | `shapes-and-results.md`, `extension-methods.md`, `extension-methods-join.md`, `json-recipes.md` |
+| One endpoint for several tables (`From`) | `traps-policies.md`, `extension-methods.md`, `guarded-queries.md`, `policy-options-and-caps.md`, `worked-examples.md` |
 | Summary, grouping and aggregation | `shapes-and-results.md`, `grouping-and-aggregation.md`, `enums.md`, `json-recipes.md` |
 | Segment (Union, Intersect, Except) | `shapes-and-results.md`, `extension-methods.md`, `extension-methods-query.md`, `json-recipes.md`, `traps-query-engine.md` |
 | Protect an entity with policies | `traps-policies.md`, `policy-setup.md`, `policy-options-and-caps.md`, `guarded-queries.md`, `policy-attributes.md`, `transforms.md`, `policy-recipes.md` |

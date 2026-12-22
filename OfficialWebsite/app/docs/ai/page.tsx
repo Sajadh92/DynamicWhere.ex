@@ -168,7 +168,7 @@ DynamicWhere.ex code. It is the complete API surface.`}</Code>
           <code>m</code> spelling of <code>Sumation</code>.
         </li>
         <li>
-          <strong>All forty-eight extension methods (the <code>joinSources</code> overloads and <code>Join</code> included)</strong> with their real
+          <strong>All sixty-one extension methods (the <code>joinSources</code> overloads, <code>Join</code> and the thirteen of <code>From</code> included)</strong> with their real
           signatures, what each one validates, and which have no synchronous or
           in-memory form. Plus the generated predicate for every operator, value
           coercion per <code>DataType</code>, and how field paths resolve.
@@ -180,7 +180,7 @@ DynamicWhere.ex code. It is the complete API surface.`}</Code>
         </li>
         <li>
           <strong>Validation and errors.</strong> Every rule in the order it is
-          checked, all fifty-one error strings with what raises them, and the
+          checked, all fifty-four error strings with what raises them, and the
           other exception types a caller can receive.
         </li>
         <li>
@@ -188,7 +188,7 @@ DynamicWhere.ex code. It is the complete API surface.`}</Code>
           parameters, the six precedence levels, enforcement tier by tier, the
           transform chain with the exact output of every mask and generalize mode,
           the group floor, dynamic rules and stores, the admin API, and all
-          twenty-six policy error codes.
+          twenty-seven policy error codes.
         </li>
         <li>
           <strong>The reflection cache.</strong> Every <code>CacheExpose</code>{" "}
@@ -220,7 +220,7 @@ DynamicWhere.ex code. It is the complete API surface.`}</Code>
       <CopyBlock text={text} lines={lines} />
 
       <Callout tone="warn" title="It says what the library does, not what it should do">
-        The reference is written against version 3.7.0 from the source, by
+        The reference is written against version 3.8.0 from the source, by
         hand, and checked by running the library, so it states behaviour — including the
         parts that are deliberately blunt, such as neither hashing nor
         tokenization hiding equality. Where a page in these docs disagrees with it,

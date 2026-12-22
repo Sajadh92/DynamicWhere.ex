@@ -169,6 +169,28 @@ Read before generating policy attributes.
     to the policy layer. A public endpoint that takes `joins` without `ApplyPolicy` lets a caller pair any two listed
     sources on any column, so one request can ask for more rows than the database can count. Guard it, or check the
     request's `Joins` before running it.
+45. **`RefuseFrom` closes the root, not the table (3.8.0).** A request rooted at another source still joins a
+    `[DwEntity(RefuseFrom = true)]` type and reads its rows, and the join answering says the type is there. Add
+    `RefuseJoins = true` to close it to callers. And the flag refuses nothing without a policy: an unguarded
+    dictionary call names the type as its root, so write `[DwEntity(RequirePolicy = true, RefuseFrom = true)]`.
+46. **A dictionary of sources is an allow-list of whole tables (3.8.0).** Every key is a root and a join target for
+    any caller of the endpoint. Go through `sources.ApplyPolicy(context)`, list only what those callers may read,
+    and prefer `Strict` with `RequireCatalogForFrom`: an unknown, an unexposed and a closed name, and a listed
+    source no request can run on, are then refused alike. Under `Convenience` the answers differ, so a caller can
+    list the names the host holds.
+47. **A typed call ignores `From` (3.8.0).** `db.Orders.ApplyPolicy(caller).ToListAsync(filter)` reads orders when
+    the body says `"from": "Invoices"`, and refuses nothing. Only `PolicySources` and the dictionary extensions
+    read `From`, so a body's `from` was not checked merely because the call was guarded.
+48. **One dictionary, and one `PolicySources`, for each request (3.8.0).** A dictionary of `db.Orders` built once at
+    startup shares one `DbContext` between concurrent requests, and EF Core fails the second query. Build both
+    inside the handler, from the injected context and the prepared caller.
+49. **`PolicySources.From<T>` is guarded; `AsUnguardedQueryable()` after it is not (3.8.0).** `From<T>` returns a
+    `PolicyQueryable<T>`: finish with one of its terminals. Composing LINQ on `AsUnguardedQueryable()` reads every
+    tenant's rows unmasked, as on any handle. The unguarded `sources.From<T>` is a plain `IQueryable<T>` from the
+    start.
+50. **A source typed as a base class obeys the base class's policy (3.8.0).** `["People"] = db.Managers.Cast<Employee>()`
+    is a source of `Employee`: `Manager`'s `RefuseFrom`, `RequirePolicy`, forced scope and field policies are not
+    read for it, exactly as for a typed `ApplyPolicy<Employee>`. List a source by the type whose policy it must obey.
 
 ---
 

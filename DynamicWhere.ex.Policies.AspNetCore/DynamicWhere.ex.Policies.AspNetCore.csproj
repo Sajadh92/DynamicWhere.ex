@@ -31,8 +31,10 @@
     <Company>Sajjad H. Al-Khafaji</Company>
     <Copyright>Free Forever — Copyright © Sajjad H. Al-Khafaji</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>3.7.0</Version>
-    <PackageReleaseNotes>v3.7.0 — Released in lockstep with DynamicWhere.ex 3.7.0, which it now requires. No change in this package: the core's new Join extension is called from code, and POST /simulate reads joins in a filter or a summary as before.
+    <Version>3.8.0</Version>
+    <PackageReleaseNotes>v3.8.0 — Released in lockstep with DynamicWhere.ex 3.8.0, which it now requires. No API change in this package. POST /schema carries refusesFrom, true for an entity declaring [DwEntity(RefuseFrom = true)], which a single-endpoint request may join and may not name as its from. POST /simulate still simulates by entity and does not read a from in the body: PolicySimulator's fromSources overloads are called from code.
+
+v3.7.0 — Released in lockstep with DynamicWhere.ex 3.7.0, which it now requires. No change in this package: the core's new Join extension is called from code, and POST /simulate reads joins in a filter or a summary as before.
 
 v3.6.0 — Released in lockstep with DynamicWhere.ex 3.6.0, which it now requires. POST /schema adds refusesJoins and canJoin on each field, POST /explain lists Join as a seventh feature, the rule endpoints accept it, and POST /simulate reads joins in a filter or a summary, resolving each target against the exposed entities. A simulation holds no query, so it does not check whether a join key repeats on both sides.
 

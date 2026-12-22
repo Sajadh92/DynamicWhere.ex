@@ -19,6 +19,17 @@
   (section 8). A `Summary` whose `GroupBy` is null is refused as a malformed request since 3.5.0.
 - `[DwEntity(RefuseSelects = true)]` is read by guarded queries only (3.5.0, section 13): an unguarded query on such
   a type honours `Selects`, so pair the flag with `RequirePolicy`. So is `RefuseJoins` (3.6.0).
+- `From` is read by the dictionary methods and `PolicySources` only (3.8.0, section 6). A typed call ignores it and
+  refuses nothing, so a request bound to `db.Orders.ToListAsync(filter)` reads orders whatever its `from` says.
+- A `Segment` run by `From` returns whole rows of the source's type, as the typed segment does (3.8.0). There is no
+  dynamic projection of a segment: a member outside `Selects` holds its default.
+- One dictionary is the list of roots and the list of join targets of a `From` request (3.8.0). To keep a table
+  joinable and not a root, declare `[DwEntity(RefuseFrom = true)]`; for two separate lists, call `From<T>` and pass
+  another dictionary to the `joinSources` overloads.
+- `[DwEntity(RefuseFrom = true)]` hides nothing a join reaches, and only `PolicySources` reads it (3.8.0, section
+  13). Pair it with `RequirePolicy`, and with `RefuseJoins` to close the type to callers.
+- A source is governed by its own element type (3.8.0, section 13). One typed as a base class is read under the
+  base type's policy, and nothing a derived type declares applies to it, whatever rows it holds.
 - Each new choice or order of `Selects` in a dynamic projection, and of grouping fields, makes the parser emit a type that
   is never unloaded. These are bounded by the entity's members, not by the limit on aliases (section 6).
 - Values are inlined as escaped literals, not SQL parameters. EF Core escapes them for SQL, so this is not an

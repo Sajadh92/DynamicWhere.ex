@@ -3,7 +3,7 @@
 ## 29. ASP.NET Core package — DynamicWhere.ex.Policies.AspNetCore
 
 ```
-net6.0   dependencies: DynamicWhere.ex 3.7.0, FrameworkReference Microsoft.AspNetCore.App
+net6.0   dependencies: DynamicWhere.ex 3.8.0, FrameworkReference Microsoft.AspNetCore.App
 namespace DynamicWhere.ex.Policies.AspNetCore
 ```
 
@@ -76,7 +76,7 @@ RuleRequest(Guid? Id, string? SubjectKind, string? SubjectKey, string? EntityTyp
   - a path naming a value field the caller can see.
 - **404:** a path naming nothing, or a value field the caller cannot see: `'{path}' is not a navigation of '{entity}'.`
 ```
-{ entity, entityType, roots[], depth, maxDepth, truncated, refusesSelects,
+{ entity, entityType, roots[], depth, maxDepth, truncated, refusesSelects, refusesJoins, refusesFrom,
   fields[ { path, name, parent, dataType, canWhere, canSelect, canOrder, canGroup, canAggregate, canSegment, canJoin,
             isMasked, allowedOperators, allowedValues, isRequiredInWhere, costWeight, label, description, group, order } ],
   nodes[  { path, name, parent, entity, depth, expanded, remainingDepth } ] }
@@ -88,6 +88,8 @@ RuleRequest(Guid? Id, string? SubjectKind, string? SubjectKey, string? EntityTyp
   - `refusesSelects` (3.5.0) = the entity declares `[DwEntity(RefuseSelects = true)]`, so its guarded queries refuse
     any `selects` and return whole rows. A field's `canSelect` is unchanged: it still says whether the value comes back.
   - `refusesJoins` (3.6.0) = the entity declares `[DwEntity(RefuseJoins = true)]`; `canJoin` is then false for every field.
+  - `refusesFrom` (3.8.0) = the entity declares `[DwEntity(RefuseFrom = true)]`: a single-endpoint request may join it
+    and may not name it as its `from`. A front end leaves it out of the list of tables to start from.
 - **Field entries:** `name` = the alias, or the path. `parent` = the owning node's path, or null.
 - **Node entries:**
   - `expanded` = its fields were described.

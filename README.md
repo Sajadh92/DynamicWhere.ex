@@ -51,7 +51,8 @@ Stop concatenating LINQ predicates by hand. Your front-end sends one JSON shape;
 - **JSON in → `IQueryable<T>` out.** No string LINQ. No manual expression trees.
 - **Three composable shapes** — `Filter`, `Segment`, `Summary` — cover where, set operations, and group-by reporting.
 - **Dynamic `JOIN` without EF navigation properties** — compose `Inner` and `Left` joins (single-hop, multi-hop, self-joins, composite `On` keys, nullable/numeric-widened keys) across any allowlisted `IReadOnlyDictionary<string, IQueryable>` in both `Filter` and `Summary`, or as a chain with `query.Join(...)`.
-- **Forty-eight extension methods** on `IQueryable<T>` and `IEnumerable<T>`, every async one with overloads that take a `CancellationToken`, and every `Filter` and `Summary` one with overloads that take `joinSources`.
+- **One endpoint for several tables** — set `from` on a `Filter`, `Summary` or `Segment` and run it on an `IReadOnlyDictionary<string, IQueryable>` of named sources, with `joins` resolved from the same dictionary. Under `sources.ApplyPolicy(caller)` each source keeps its own policy, `From<T>` returns a guarded handle, and `Strict` refuses an unknown, an unexposed and a closed table alike (`FromSourceDenied`).
+- **Sixty-one extension methods** on `IQueryable<T>`, `IEnumerable<T>` and a dictionary of named sources, every async one with overloads that take a `CancellationToken`, and every `Filter` and `Summary` one with overloads that take `joinSources`.
 - **Nested navigation** through references and collections, with auto-wrapped `.Any()` lambdas where needed.
 - **Heterogeneous `Condition.Values`** — pass raw numbers, booleans, strings; normalized per `DataType`.
 - **Thread-safe reflection cache** with FIFO / LRU / LFU eviction and five tuned presets.
@@ -63,13 +64,13 @@ Stop concatenating LINQ predicates by hand. Your front-end sends one JSON shape;
 ## Install
 
 ```bash
-dotnet add package DynamicWhere.ex --version 3.7.0
+dotnet add package DynamicWhere.ex --version 3.8.0
 ```
 
 Or via Package Manager:
 
 ```powershell
-Install-Package DynamicWhere.ex -Version 3.7.0
+Install-Package DynamicWhere.ex -Version 3.8.0
 ```
 
 Dependencies (restored automatically):
@@ -119,6 +120,52 @@ app.MapPost("/products/search", async (Filter filter, AppDbContext db) =>
 });
 ```
 
+Or serve several tables from **one endpoint**: the request names its table with `"from"`, and each table keeps its own policy.
+
+```csharp
+[DwEntity(RequirePolicy = true)]                 // never read without a policy
+public class Order
+{
+    public int Id { get; set; }
+    public int CustomerId { get; set; }
+    public decimal Total { get; set; }
+
+    [DwForceWhere(Operator.Equal, ContextValue = "TenantId")]
+    public string TenantId { get; set; } = "";   // every guarded query is scoped to the caller's tenant
+}
+
+// At startup. Strict refuses an unknown, an unexposed and a closed table alike.
+DwPolicyOptions options = new() { Tier = DwTier.Strict, RequireFrom = true, RequireCatalogForFrom = true };
+options.Entities.Expose<Product>("Products").Expose<Order>("Orders").Expose<Customer>("Customers");
+DwPolicy.Configure(options);
+
+app.MapPost("/api/query", async (Filter filter, AppDbContext db, ClaimsPrincipal user, CancellationToken ct) =>
+{
+    // Built for this request, from this request's DbContext.
+    Dictionary<string, IQueryable> sources = new()
+    {
+        ["Products"]  = db.Products,
+        ["Orders"]    = db.Orders,
+        ["Customers"] = db.Customers,
+    };
+
+    // Who is asking comes from the signed-in user, never from the body.
+    string tenantId = user.FindFirstValue("tenant_id")!;
+
+    DwPolicyContext caller = await DwPolicy.PrepareAsync(
+        new DwPolicyContext()
+            .WithSubject(DwSubjectKind.Tenant, tenantId)
+            .WithValue("TenantId", tenantId),
+        ct);
+
+    FilterResult<dynamic> result = await sources.ApplyPolicy(caller).ToListAsyncDynamic(filter, ct);
+    return Results.Ok(result);
+})
+.RequireAuthorization();
+```
+
+A body of `{ "from": "Orders", "page": { "pageNumber": 1, "pageSize": 25 } }` reads the caller's own orders. Without `ApplyPolicy` the dictionary is the whole allow-list, so guard a public endpoint. More in **[`.From<T>`](https://doc.dynamicwhere.com/docs/extensions/from)**.
+
 **Response shape (`FilterResult<Product>`):**
 
 ```json
@@ -157,13 +204,14 @@ That's the whole loop. Full walk-through in **[Quick Start](https://doc.dynamicw
 | **[`Summary`](https://doc.dynamicwhere.com/docs/classes/summary)** | join → where → group → having → order → page | Aggregate reporting (`GROUP BY` + `SUM` / `AVG` / `COUNT` …) |
 | **[`Segment`](https://doc.dynamicwhere.com/docs/classes/segment)** | set1 ∪/∩/∖ set2 ∪/∩/∖ set3 → order → page | UNION / INTERSECT / EXCEPT across multiple condition sets |
 
-### Forty-eight extension methods
+### Sixty-one extension methods
 
-Projection, joining, filtering, composition, and materialization on `IQueryable<T>` and `IEnumerable<T>`:
+Projection, sources and joining, filtering, composition, and materialization on `IQueryable<T>`, `IEnumerable<T>` and a dictionary of named sources:
 
 | Group | Methods |
 |-------|---------|
 | **Projection** | `.Select<T>(fields)` · `.SelectDynamic<T>(fields)` |
+| **Sources** | `sources.From<T>(from)`, returning an `IQueryable<T>`, and `FilterDynamic` · `ToListDynamic` · `ToListAsyncDynamic` · `Summary` · `ToList` · `ToListAsync` on the dictionary, for the source a request's `From` names |
 | **Joining** | `.Join<T>(JoinBy, joinSources)` · `.Join<T>(List<JoinBy>, joinSources)`, returning a `JoinedQuery<T>` |
 | **Filtering** | `.Where<T>(Condition)` · `.Where<T>(ConditionGroup)` |
 | **Composition** | `.Group<T>` · `.Order<T>` · `.Page<T>` · `.Filter<T>` · `.FilterDynamic<T>` · `.Summary<T>` |
@@ -448,6 +496,17 @@ The complete reference — every enum, class, extension method, validation rule,
 | [Breaking Changes](https://doc.dynamicwhere.com/docs/breaking-changes) | Known limits and migration notes |
 
 ---
+
+## Version 3.8.0 highlights
+
+**Upgrade note — additions, and three changes to what a join target is answered with. No existing signature changes. A `Filter`, `Summary` or `Segment` written as JSON now carries `"from"`, and a class deriving from one of them that declares its own `From` gets compiler warning CS0108.**
+
+- **New: one endpoint for several tables.** `From` on `Filter`, `Summary` and `Segment` names the root source, and thirteen new methods run a request on an `IReadOnlyDictionary<string, IQueryable>` of named sources: `From<T>`, `FilterDynamic`, `ToListDynamic`, `ToListAsyncDynamic`, `Summary`, `ToList` and `ToListAsync`. A name is trimmed and matched ignoring case, one that two keys answer to is refused, and the request's `joins` resolve against the same dictionary. A typed call on `IQueryable<T>` never reads `From`.
+- **New: `PolicySources`.** `sources.ApplyPolicy(caller)` returns the same thirteen methods under the policy of the source a request names: forced filters, masks, caps and the audit apply as on a typed handle. `From<T>` returns a guarded `PolicyQueryable<T>`, and nothing returns a source by name as a plain query.
+- **New: who may name what.** `DwPolicyOptions.RequireFrom` and `DefaultFrom` decide what a request with no `from` reads. `RequireCatalogForFrom` accepts only sources the entity catalogue exposes, as roots and as join targets. `[DwEntity(RefuseFrom = true)]` closes a type as a root while other requests still join it; add `RefuseJoins` to close it altogether. Under `Strict` an unknown, an unexposed and a closed name, and a listed source no request can run on, are refused alike with `FromSourceDenied` (27), so the names cannot be listed. A source is governed by the policy of its own element type: one typed as a base class is read under the base type's policy.
+- **New: three `LogicException` codes**, `FromMustHasValidSource`, `FromSource[...]NotFound` and `FromSource[...]ElementTypeMustBeReferenceType`. The two that carry the name write a control character or a line break in it as `\u` and four hex digits. `ValidateModel` reports a `DefaultFrom` no request could be answered from, `POST /schema` adds `refusesFrom`, and `PolicySimulator` simulates a request by `From`.
+- **Changed: what a join target is answered with.** `PolicyRequired` for a join target that requires a policy names the target the request wrote, not the CLR type. Under `ApplyPolicy`, a target that is not an `IQueryable<T>` of its own row type is refused with `JoinSource[...]ElementTypeMustBeReferenceType`, and `JoinTargetDenied` under `Strict`, where it failed with an `ArgumentException`; and a target that matches nothing is named by at most its first 256 characters.
+- **Build the dictionary for each request**, from that request's `DbContext`, and take the caller from the signed-in user, as the [Quick Start](#quick-start) sample does. One dictionary for the application shares a context between concurrent requests.
 
 ## Version 3.7.0 highlights
 

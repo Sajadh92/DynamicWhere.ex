@@ -58,6 +58,9 @@ PolicySchema                                        sealed class
                                                     whole rows. Said once for the entity, whatever Paths roots the view
   RefusesJoins   : bool { get; init; }              (3.6.0) the entity declares [DwEntity(RefuseJoins = true)]: no
                                                     guarded query joins it, and CanJoin is false for every field
+  RefusesFrom    : bool { get; init; }              (3.8.0) the entity declares [DwEntity(RefuseFrom = true)]: no
+                                                    request run through PolicySources names it as its From. It
+                                                    can still be a join target, unless RefusesJoins is true too
   Fields      : IReadOnlyList<PolicySchemaField>    by Group (ungrouped last), Order (null last), Name; case-insensitive
   Nodes       : IReadOnlyList<PolicySchemaNode>     by Path
 
@@ -123,6 +126,21 @@ PolicySimulator                                     static class
                     DwPolicyOptions options, PolicyResolver resolver)                                      -> PolicySimulation<TClause>
   where T : class; where TClause : class
 
+With joins (3.6.0): each JoinBy.Target is the type joinTargets maps it to
+  Simulate<T>(Filter filter, IReadOnlyDictionary<string, Type> joinTargets, DwPolicyContext context,
+              DwPolicyOptions options, PolicyResolver resolver)                                            -> PolicySimulation<Filter>
+  Simulate<T>(Summary summary, IReadOnlyDictionary<string, Type> joinTargets, DwPolicyContext context,
+              DwPolicyOptions options, PolicyResolver resolver)                                            -> PolicySimulation<Summary>
+  where T : class
+
+By From, not generic (3.8.0): the root is the type fromSources maps the request's From to
+  Simulate(Filter filter, IReadOnlyDictionary<string, Type> fromSources, DwPolicyContext context,
+           DwPolicyOptions options, PolicyResolver resolver)                                               -> PolicySimulation<Filter>
+  Simulate(Summary summary, IReadOnlyDictionary<string, Type> fromSources, DwPolicyContext context,
+           DwPolicyOptions options, PolicyResolver resolver)                                               -> PolicySimulation<Summary>
+  Simulate(Segment segment, IReadOnlyDictionary<string, Type> fromSources, DwPolicyContext context,
+           DwPolicyOptions options, PolicyResolver resolver)                                               -> PolicySimulation<Segment>
+
 PolicySimulation<TClause> where TClause : class     sealed class
   PolicySimulation(TClause? clause, PolicyTrace trace, PolicyException? refusal)
   Clause    : TClause?            sanitized copy: drops applied, forced predicates injected, names canonical; null when refused
@@ -155,6 +173,26 @@ if (!sim.WouldRun) logger.LogInformation("{Code}", sim.Refusal!.ErrorCode);
 - Runtime overload errors:
   - a value-type `entityType`, or a `TClause` other than `Filter`, `Summary` or `Segment` → `ArgumentException`;
   - null entity, context or options → `ArgumentNullException`.
+- The `joinTargets` overloads (3.6.0) simulate a `Filter` or a `Summary` that carries `Joins` on a root `T`.
+  `joinTargets` maps each target name the request may join to its row type, and stands for the `joinSources` of the
+  guarded call: a target is found by the key written exactly as it, or else by the one key equal to it ignoring
+  case and outer spaces, and one the map does not hold is refused as the guarded call refuses a target absent from
+  `joinSources`. The two overloads without the map resolve a request's targets from `options.Entities` instead. A
+  null `joinTargets` → `ArgumentNullException`.
+- The `fromSources` overloads (3.8.0) simulate a request run through `PolicySources` (section 13). `fromSources` maps
+  each name a guarded call would offer to its row type, and stands for the dictionary of queries.
+  - `From` passes the gate the guarded call passes it through, with the same `RequireFrom`, `DefaultFrom`,
+    `RequireCatalogForFrom` and `RefuseFrom`, so a refused source is a `Refusal` equal to the one enforcement
+    raises, member for member: `FromSourceDenied`, with `Feature` `Segment` for a segment.
+  - What the guarded call throws as a `LogicException` propagates here too: `FromMustHasValidSource`, and,
+    outside the strict tier or in a dry run, `FromSource[<from>]NotFound` and
+    `FromSource[<from>]ElementTypeMustBeReferenceType` for a name mapped to a type that is not a class other than
+    `string` and `object`: a value type, an interface, an open generic type such as `typeof(List<>)`, a pointer or
+    a by-reference type. Under `Strict`, outside a dry run, each is the `FromSourceDenied` `Refusal` of a name the
+    map does not hold. A map holds types, so it cannot say a source is a wrapper that is not generic.
+  - A filter's or a summary's joins are simulated against the same map, limited to the exposed names under
+    `RequireCatalogForFrom` as the guarded call limits them.
+  - A null clause, map, context, options or resolver → `ArgumentNullException`. Nothing is audited.
 - Handle-level refusals are not simulated: `QueryStringDenied`, `TransformRequiresMaterialization`, `PolicyRequired`,
   and the `PolicyContextNotPrepared` that `ApplyPolicy(context)` raises. The simulator never reads `IsPrepared`, so
   without a store an unprepared context simulates as `WouldRun`; a store provider still refuses a context it never

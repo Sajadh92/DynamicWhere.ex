@@ -47,14 +47,19 @@ ConditionSet    Sort                int                   0           order of t
 
 ```
 Complex — DynamicWhere.ex.Classes.Complex
-Filter          Joins               List<JoinBy>?         null        null/[] = single-entity fast path; requires joinSources overload when non-empty
+Filter          From                string?               null        3.8.0. the root source's name, read only by a call on a dictionary of
+                                                                      named sources (section 6, From) or on PolicySources (section 13). A
+                                                                      call on IQueryable<T>, IEnumerable<T>, PolicyQueryable<T> or a joined
+                                                                      query never reads it
+                Joins               List<JoinBy>?         null        null/[] = single-entity fast path; requires joinSources overload when non-empty
                 ConditionGroup      ConditionGroup?       null        null = no where
                 Selects             List<string>?         null        null = whole entities (with Joins: the root's own columns and included
                                                                       navigations, and each alias whole); [] throws MustHasFields; typed
                                                                       Filter<T>/ToList<T> allows root fields only
                 Orders              List<OrderBy>?        null        [] = no ordering; guarded: T's DefaultOrder (section 13)
                 Page                PageBy?               null        null = every row
-Summary         Joins               List<JoinBy>?         null        optional dynamic joins executed before ConditionGroup, GroupBy and AggregateBy
+Summary         From                string?               null        3.8.0. as Filter.From
+                Joins               List<JoinBy>?         null        optional dynamic joins executed before ConditionGroup, GroupBy and AggregateBy
                 ConditionGroup      ConditionGroup?       null        where, before grouping
                 GroupBy             GroupBy?              null        required; null is refused (3.5.0) as
                                                                       GroupByMustHasAtLeastOneField; it was
@@ -62,7 +67,8 @@ Summary         Joins               List<JoinBy>?         null        optional d
                 Having              ConditionGroup?       null        each Condition.Field is an AggregateBy.Alias, not a path
                 Orders              List<OrderBy>?        null        each Field is a GroupBy field or an Alias
                 Page                PageBy?               null        pages the groups
-Segment         ConditionSets       List<ConditionSet>    []          [] = runs as ToListAsync(new Filter { Selects, Orders, Page })
+Segment         From                string?               null        3.8.0. as Filter.From
+                ConditionSets       List<ConditionSet>    []          [] = runs as ToListAsync(new Filter { Selects, Orders, Page })
                 Selects             List<string>?         null        projected last, after ordering and paging
                 Orders              List<OrderBy>?        []          applied in SQL to the combined rows; [] as for Filter
                 Page                PageBy?               null        applied in SQL after ordering
@@ -80,6 +86,7 @@ Clone()         on Filter, Segment and Summary                        public sin
                                                                       NullReferenceException. Use it to read one
                                                                       request again with a different page or order
                                                                       without editing what the caller handed in.
+                                                                      From is copied with the rest (3.8.0).
 ```
 
 ```
@@ -88,6 +95,8 @@ FilterResult<T>   PageNumber:int  PageSize:int  PageCount:int  TotalCount:int  D
 SummaryResult     a separate class, not a FilterResult: the same seven members with Data:List<dynamic>
 SegmentResult<T>  : FilterResult<T>, no members of its own
 FilterResult<dynamic> is what ToListDynamic and ToListAsyncDynamic return
+SegmentResult<dynamic> is what ToListAsync(Segment) returns on a dictionary of named sources and on PolicySources
+(3.8.0): the rows are whole entities of the source's type, held as dynamic (section 6, From)
 
 PageNumber    Page.PageNumber; 0 when Page is null
 PageSize      Page.PageSize; 0 when Page is null

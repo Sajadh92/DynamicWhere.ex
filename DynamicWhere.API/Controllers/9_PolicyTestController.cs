@@ -1674,6 +1674,208 @@ public class PolicyTestController : ControllerBase
 
     #endregion
 
+    #region 3.8.0: a source the request names (From)
+
+    /// <summary>All employees as manager lines, read through a join and never as a root.</summary>
+    private IQueryable<EmployeeManagerRow> Managers() => _context.Employees
+        .Select(e => new EmployeeManagerRow
+        {
+            Id = e.Id,
+            FirstName = e.FirstName,
+            LastName = e.LastName,
+            Department = e.Department
+        });
+
+    /// <summary>The sources one endpoint offers by name, built for this request.</summary>
+    private Dictionary<string, IQueryable> NamedSources() => new()
+    {
+        ["Directory"] = Directory(),
+        ["Managers"] = Managers()
+    };
+
+    /// <summary>
+    /// The posture of the From scenarios: strict, and with <paramref name="catalogue"/> one that exposes
+    /// the directory alone.
+    /// </summary>
+    /// <remarks>
+    /// Their own rather than the host's, because they demonstrate settings a host chooses:
+    /// <c>RequireCatalogForFrom</c> and the tier that decides what a refusal says. Passed with the
+    /// configured resolver, so the rules are the ones every other scenario here runs under.
+    /// </remarks>
+    private static DwPolicyOptions FromPosture(bool catalogue = false)
+    {
+        DwPolicyOptions options = new() { Tier = DwTier.Strict, RequireCatalogForFrom = catalogue };
+
+        if (catalogue)
+        {
+            options.Entities.Expose<EmployeeDirectoryRow>("Directory");
+        }
+
+        return options;
+    }
+
+    /// <summary>The directory joined to each employee's manager line.</summary>
+    private static Filter DirectoryWithManagers() => new()
+    {
+        From = "Directory",
+        Joins =
+        [
+            new JoinBy
+            {
+                Sort = 1,
+                Type = JoinType.Left,
+                Target = "Managers",
+                Alias = "mgr",
+                On = [new JoinCondition { LeftField = "ManagerId", RightField = "Id" }]
+            }
+        ],
+        Selects = ["FirstName", "LastName", "mgr.LastName"],
+        Orders = [new OrderBy { Sort = 1, Field = "LastName", Direction = Direction.Ascending }],
+        Page = new PageBy { PageNumber = 1, PageSize = 10 }
+    };
+
+    /// <summary>
+    /// A source named by the request is read under its own policy, and taken as a typed handle it is the
+    /// same guarded rows.
+    /// </summary>
+    [HttpGet("from/masked-scoped")]
+    public async Task<ActionResult<PerformanceResult>> TestFromMaskedAndScoped()
+    {
+        DwPolicyContext caller = await CallerAsync();
+
+        return await Allows(
+            "From - a named source, scoped and masked",
+            "The request names \"directory\" and reads EmployeeDirectoryRow under its policy: active rows only, "
+            + "staff_email masked, InternalNote withheld. From<EmployeeDirectoryRow>(\"Directory\") on the same "
+            + "handle is a guarded handle over the same source, and returns the same rows.",
+            async () =>
+            {
+                PolicySources sources = NamedSources().ApplyPolicy(caller, FromPosture(), DwPolicy.Resolver);
+
+                Filter Page(string? from) => new()
+                {
+                    From = from,
+                    Orders =
+                    [
+                        new OrderBy { Sort = 1, Field = "LastName", Direction = Direction.Ascending },
+                        new OrderBy { Sort = 2, Field = "Id", Direction = Direction.Ascending }
+                    ],
+                    Page = new PageBy { PageNumber = 1, PageSize = 10 }
+                };
+
+                FilterResult<dynamic> named = await sources.ToListAsyncDynamic(Page("directory"));
+
+                int active = await _context.Employees.CountAsync(e => e.IsActive);
+                int all = await _context.Employees.CountAsync();
+
+                if (active == all)
+                {
+                    throw new InvalidOperationException("The seed has to hold an inactive employee for the forced scope to show.");
+                }
+
+                if (named.TotalCount != active)
+                {
+                    throw new InvalidOperationException(
+                        $"FAILED OPEN. Expected the {active} active rows of {all}, and {named.TotalCount} came back.");
+                }
+
+                foreach (object rowObj in named.Data)
+                {
+                    IDictionary<string, object?> row = (IDictionary<string, object?>)rowObj;
+
+                    if (row.ContainsKey("InternalNote"))
+                    {
+                        throw new InvalidOperationException("FAILED OPEN. InternalNote is [DwNoSelect] and came back.");
+                    }
+
+                    if (!((string)row["staff_email"]!).Contains('*', StringComparison.Ordinal))
+                    {
+                        throw new InvalidOperationException("FAILED OPEN. staff_email was not masked.");
+                    }
+                }
+
+                FilterResult<dynamic> typed = await sources
+                    .From<EmployeeDirectoryRow>("Directory")
+                    .ToListAsyncDynamic(Page(null));
+
+                if (typed.TotalCount != named.TotalCount
+                    || System.Text.Json.JsonSerializer.Serialize(typed.Data) != System.Text.Json.JsonSerializer.Serialize(named.Data))
+                {
+                    throw new InvalidOperationException("The typed handle returned other rows than the request by name.");
+                }
+
+                return new { Active = active, Of = all, Sample = named.Data.Take(3) };
+            });
+    }
+
+    /// <summary>
+    /// A type declared with RefuseFrom is no root, by any name the host lists it under.
+    /// </summary>
+    [HttpGet("from/refused")]
+    public async Task<ActionResult<PerformanceResult>> TestFromRefused()
+    {
+        DwPolicyContext caller = await CallerAsync();
+
+        return await Refuses(
+            "From - a source closed as a root",
+            PolicyErrorCode.FromSourceDenied,
+            "EmployeeManagerRow is [DwEntity(RefuseFrom = true)]: the directory joins to it, and no request may "
+            + "read it on its own. Under the strict tier the refusal is the one a name the host never listed "
+            + "gets, with \"*\" for the field and no origin, so a caller cannot tell a closed table from none.",
+            async () => await NamedSources()
+                .ApplyPolicy(caller, FromPosture(), DwPolicy.Resolver)
+                .ToListAsyncDynamic(new Filter { From = "Managers", Page = new PageBy { PageNumber = 1, PageSize = 3 } }));
+    }
+
+    /// <summary>
+    /// RequireCatalogForFrom limits the joins of a request by name to the sources the catalogue exposes.
+    /// </summary>
+    [HttpGet("from/catalogue-join")]
+    public async Task<ActionResult<PerformanceResult>> TestFromCatalogueLimitsJoins()
+    {
+        DwPolicyContext caller = await CallerAsync();
+
+        return await Allows(
+            "From - the catalogue limits join targets too",
+            "Managers is in the host's dictionary and not in the catalogue. Without RequireCatalogForFrom the "
+            + "directory joins to it. With it the join does not find Managers and is refused with "
+            + "JoinTargetDenied, exactly as a target the host never listed, while the directory still reads.",
+            async () =>
+            {
+                FilterResult<dynamic> open = await NamedSources()
+                    .ApplyPolicy(caller, FromPosture(), DwPolicy.Resolver)
+                    .ToListAsyncDynamic(DirectoryWithManagers());
+
+                if (open.TotalCount == 0)
+                {
+                    throw new InvalidOperationException("Expected directory rows joined to their managers, and none came back.");
+                }
+
+                PolicySources catalogued = NamedSources().ApplyPolicy(caller, FromPosture(catalogue: true), DwPolicy.Resolver);
+
+                try
+                {
+                    await catalogued.ToListAsyncDynamic(DirectoryWithManagers());
+                }
+                catch (PolicyException refusal) when (refusal.ErrorCode == PolicyErrorCode.JoinTargetDenied)
+                {
+                    FilterResult<dynamic> root = await catalogued.ToListAsyncDynamic(
+                        new Filter { From = "Directory", Page = new PageBy { PageNumber = 1, PageSize = 3 } });
+
+                    if (root.TotalCount != open.TotalCount)
+                    {
+                        throw new InvalidOperationException("The exposed root read other rows under the catalogue.");
+                    }
+
+                    return new { JoinedWithoutTheCatalogue = open.TotalCount, RefusedWith = refusal.Code, RootStillReads = root.TotalCount };
+                }
+
+                throw new InvalidOperationException("FAILED OPEN. Managers is outside the catalogue, and the join read it.");
+            });
+    }
+
+    #endregion
+
     /// <summary>Collects audit events in memory so an endpoint can show them.</summary>
     private sealed class CollectingSink : IDwAuditSink
     {

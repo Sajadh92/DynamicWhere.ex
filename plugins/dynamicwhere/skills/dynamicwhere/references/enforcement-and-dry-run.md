@@ -116,6 +116,22 @@ any SELECT left after the rows above, on a type declaring
   [DwEntity(RefuseSelects = true)] (3.5.0)                   throw             throw    SelectsRefused
 Joins on a type declaring [DwEntity(RefuseJoins = true)]
   (3.6.0); a join target declaring it                        throw             throw    JoinsRefused; JoinTargetDenied
+From naming a source whose type declares
+  [DwEntity(RefuseFrom = true)], or one outside the
+  catalogue under RequireCatalogForFrom (3.8.0)              throw             throw    FromSourceDenied
+From naming no source, or From<T> asking for another
+  row type than the source's (3.8.0)                         throw             throw    Convenience: FromSource[<from>]NotFound
+                                                                                        Strict: FromSourceDenied
+From naming a source no request can run on (3.8.0)           throw             throw    Convenience: FromSource[<from>]
+                                                                                        ElementTypeMustBeReferenceType
+                                                                                        Strict: FromSourceDenied
+a join target that is not an IQueryable<T> of its own
+  row type (3.8.0)                                           throw             throw    Convenience: JoinSource[<target>]
+                                                                                        ElementTypeMustBeReferenceType
+                                                                                        Strict: JoinTargetDenied
+a join target outside the catalogue under
+  RequireCatalogForFrom, through PolicySources (3.8.0)       throw             throw    Convenience: JoinTarget[<target>]NotFound
+                                                                                        Strict: JoinTargetDenied
 no Selects while a denied field can reach the result (3.2.0) allowed members   allowed members
 GROUP BY a denied field                                      throw             throw    FieldDeniedForGroup
 AGGREGATE a denied field, or a transformed field lacking
@@ -357,6 +373,10 @@ DefaultOrder field denied for Segment, in a Segment (3.1.0)  left out          l
   - the group-size column is added without its predicate;
   - a default order keeps the fields the caller may not order by;
   - a path that matches nothing fails validation with `ConditionMustHasValidFieldName`, in both tiers;
+  - a `From` that `RefuseFrom` or `RequireCatalogForFrom` would refuse is recorded and read, and so is a join target
+    outside the catalogue; a `From` that names no source fails with `FromSource[<from>]NotFound`, and one naming a
+    source no request can run on with `FromSource[<from>]ElementTypeMustBeReferenceType`, in both tiers
+    (3.8.0, section 13);
   - output transforms still run.
   - a dry run therefore returns what the policy would have withheld: denied fields, and rows a forced
     predicate would have excluded. Only the transforms still apply.

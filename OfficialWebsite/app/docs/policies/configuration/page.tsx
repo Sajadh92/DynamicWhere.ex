@@ -6,7 +6,7 @@ import Callout from "@/components/Callout";
 
 export const metadata: Metadata = {
   title: "Policy Configuration — options, caps, tiers and defaults",
-  description: "Every DynamicWhere.ex policy option and cap with its default: tiers, what a denied field does to a projection, dry run, the trace on a result, refusal auditing, hash salt, store failure modes, query cost budget, MinGroupSize, plus startup validation and the twenty-six error codes.",
+  description: "Every DynamicWhere.ex policy option and cap with its default: tiers, what a denied field does to a projection, dry run, the trace on a result, refusal auditing, the From options of a single endpoint, hash salt, store failure modes, query cost budget, MinGroupSize, plus startup validation and the twenty-seven error codes.",
   keywords: ["DwPolicyOptions", "DwCaps", "DwPageCaps", "MaxQueryCost", "MinGroupSize", "policy configuration"],
   alternates: { canonical: "https://doc.dynamicwhere.com/docs/policies/configuration/" },
 };
@@ -22,6 +22,9 @@ export default function Page() {
     IncludeTraceInResult   = null,              // null follows the tier: on here, off under Strict
     AuditRefusals          = false,             // true also audits every refused guarded query
     DefaultOrderAsTiebreak = false,             // true ends every caller's orders with the type's DefaultOrder
+    RequireFrom            = false,             // true: a request run by From must name its source
+    DefaultFrom            = null,              // the source a request with no From reads
+    RequireCatalogForFrom  = false,             // true: From and its joins read only what Entities exposes
     HashSalt               = secret,            // 16 characters or more
     TokenVault             = tokenVault,        // needed only by MaskStrategy.Tokenize
     Services               = serviceProvider,   // resolves IValueTransformer
@@ -1061,6 +1064,33 @@ Ticket: DefaultOrder names 'Region', which its attributes deny for segments, so 
       </p>
       <Code lang="text">{`Payslip: RefuseJoins is set without RequirePolicy, so a query that does not apply a policy still joins it.`}</Code>
       <p>
+        So is{" "}
+        <Link href="/docs/policies/attributes#refuse-from"><code>[DwEntity(RefuseFrom = true)]</code></Link>{" "}
+        (3.8.0), since an unguarded dictionary call still names the type as its
+        root:
+      </p>
+      <Code lang="text">{`Currency: RefuseFrom is set without RequirePolicy, so a query that does not apply a policy can still select it via From.`}</Code>
+      <p>
+        Since 3.8.0 the scan also reads the posture&apos;s{" "}
+        <a href="#from"><code>DefaultFrom</code></a>, when the options are
+        passed and set one. A default the gate refuses fails every request that
+        omits <code>From</code>, and under <code>Strict</code> with a refusal
+        that names nothing, so the host would learn of it from its callers. Two
+        such defaults are <strong>errors</strong>: one the catalogue does not
+        expose while <code>RequireCatalogForFrom</code> is set, and one naming a
+        type that declares <code>RefuseFrom</code>. Only the catalogue says
+        which type a name stands for, so a default it does not hold is not
+        checked for the second.
+      </p>
+      <Code lang="text">{`DwPolicyOptions.DefaultFrom: 'Customers' is not exposed in Entities while RequireCatalogForFrom is set, so every request that omits From is refused.
+DwPolicyOptions.DefaultFrom: 'Currencies' names Currency, which declares RefuseFrom, so every request that omits From is refused.`}</Code>
+      <p>
+        A <code>DefaultFrom</code> beside <code>RequireFrom</code> is never
+        read. Nothing fails, so it is a <strong>warning</strong>, but one of
+        the two settings is not what the host meant:
+      </p>
+      <Code lang="text">{`DwPolicyOptions.DefaultFrom: 'Orders' is never read, because RequireFrom refuses a request that omits From.`}</Code>
+      <p>
         It also warns when{" "}
         <Link href="/docs/policies/attributes#default-order-tiebreak"><code>[DwEntity(DefaultOrderAsTiebreak = true)]</code></Link>,
         declared or inherited, sits on a type whose <code>DefaultOrder</code>{" "}
@@ -1087,6 +1117,85 @@ Ticket: DefaultOrder names 'Region', which its attributes deny for segments, so 
         <Link href="/docs/policies/attributes#default-order-tiebreak">The default as a tiebreak</Link>.
       </p>
 
+      <h2 id="from">One endpoint, several tables</h2>
+      <p>
+        New in <strong>3.8.0</strong>. Three options decide which source a
+        request reads when it runs through{" "}
+        <Link href="/docs/extensions/from"><code>sources.ApplyPolicy(context)</code></Link>,
+        the guarded handle over a dictionary of named sources. They are read by
+        that handle and by the simulator only. An unguarded dictionary call has
+        no posture and reads none of them, and a typed handle never reads{" "}
+        <code>From</code> at all.
+      </p>
+      <table>
+        <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code>RequireFrom</code></td>
+            <td><code>false</code></td>
+            <td>A request must name its <code>From</code>. One that does not is refused with <code>FromMustHasValidSource</code>, and neither <code>DefaultFrom</code> nor a sole source stands in.</td>
+          </tr>
+          <tr>
+            <td><code>DefaultFrom</code></td>
+            <td><code>null</code></td>
+            <td>The source a request with no <code>From</code> reads, while <code>RequireFrom</code> is off. Stored trimmed; a blank value is <code>null</code>. With neither set, a request with no <code>From</code> reads the sole source of a one-entry dictionary and is refused on any other.</td>
+          </tr>
+          <tr>
+            <td><code>RequireCatalogForFrom</code></td>
+            <td><code>false</code></td>
+            <td>Only a source the entity catalogue exposes answers: <code>Entities.Resolve(name)</code> must be the source&apos;s own row type. Any other is refused with <code>FromSourceDenied</code> (27), whatever the dictionary holds.</td>
+          </tr>
+        </tbody>
+      </table>
+      <Code lang="csharp">{`DwPolicyOptions options = new()
+{
+    Tier = DwTier.Strict,
+    RequireFrom = true,
+    RequireCatalogForFrom = true,
+};
+options.Entities.Expose<Order>("Orders").Expose<Customer>("Customers");
+
+DwPolicy.Configure(options);`}</Code>
+      <ul>
+        <li>
+          <strong>One allow-list.</strong> With{" "}
+          <code>RequireCatalogForFrom</code>, exposing a type decides both what{" "}
+          <Link href="/docs/policies/admin#schema"><code>POST /schema</code></Link>{" "}
+          describes and which tables a caller may name as a root.
+        </li>
+        <li>
+          <strong>It limits joins too.</strong> The joins of a request run
+          through the same handle resolve their targets among the exposed
+          sources only, so a source closed as a root is refused as a join target
+          exactly as one the host never listed. A typed handle,{" "}
+          <code>From&lt;T&gt;</code> included, joins against the{" "}
+          <code>joinSources</code> its own call is given, which this does not
+          narrow.
+        </li>
+        <li>
+          <strong>The default is gated as a name the caller wrote.</strong> A{" "}
+          <code>DefaultFrom</code> the catalogue or{" "}
+          <Link href="/docs/policies/attributes#refuse-from"><code>[DwEntity(RefuseFrom = true)]</code></Link>{" "}
+          refuses fails every request relying on it, which{" "}
+          <a href="#validate">startup validation</a> reports.
+        </li>
+        <li>
+          <strong>Under <code>Strict</code> the refusals are one.</strong> An
+          unknown name, an unexposed source and a closed one answer with the
+          same <code>FromSourceDenied</code>, <code>FieldPath</code>{" "}
+          <code>&quot;*&quot;</code> and no <code>SourceOrigin</code>. A dry run
+          records what it would refuse and runs the query. See{" "}
+          <Link href="/docs/validation/from#policy">From validation</Link>.
+        </li>
+        <li>
+          All three freeze with the posture, bind from{" "}
+          <code>RequireFrom</code>, <code>DefaultFrom</code> and{" "}
+          <code>RequireCatalogForFrom</code>, and are compared by a second{" "}
+          <code>Configure</code>.
+        </li>
+      </ul>
+
+      <h2 id="configuring-twice">Configuring twice</h2>
       <h2 id="configuring-twice">Configuring twice</h2>
       <p>
         The first call decides the posture. Since <strong>3.3.0</strong> a
@@ -1112,7 +1221,7 @@ Ticket: DefaultOrder names 'Region', which its attributes deny for segments, so 
         <thead><tr><th>Compared</th><th>Not compared</th></tr></thead>
         <tbody>
           <tr>
-            <td><code>Tier</code>, <code>DryRun</code>, <code>AuditRefusals</code>, <code>DefaultOrderAsTiebreak</code> (3.5.0), and <code>IncludeTraceInResult</code> by the value that applies</td>
+            <td><code>Tier</code>, <code>DryRun</code>, <code>AuditRefusals</code>, <code>DefaultOrderAsTiebreak</code> (3.5.0), <code>RequireFrom</code>, <code>RequireCatalogForFrom</code> and <code>DefaultFrom</code> ignoring case (3.8.0), and <code>IncludeTraceInResult</code> by the value that applies</td>
             <td><code>TokenVault</code></td>
           </tr>
           <tr>
@@ -1279,7 +1388,7 @@ Ticket: DefaultOrder names 'Region', which its attributes deny for segments, so 
   -- --filter "*PolicyBenchmarks*" --job medium`}</Code>
 
       <h2 id="errors">Error codes</h2>
-      <p><code>PolicyException.ErrorCode</code>, values 1 to 26:</p>
+      <p><code>PolicyException.ErrorCode</code>, values 1 to 27:</p>
       <table>
         <thead><tr><th>Code</th><th>Raised when</th></tr></thead>
         <tbody>
@@ -1287,7 +1396,7 @@ Ticket: DefaultOrder names 'Region', which its attributes deny for segments, so 
           <tr><td><code>AllSelectsDenied</code> (7)</td><td>Every requested field was denied.</td></tr>
           <tr><td><code>OperatorNotAllowed</code> (8)</td><td>An operator outside the permitted set.</td></tr>
           <tr><td><code>CapExceeded</code> (9)</td><td>A cap above was exceeded; <code>SourceOrigin</code> names it. Under <code>Strict</code>, <code>FieldPath</code> is <code>&quot;*&quot;</code>.</td></tr>
-          <tr><td><code>PolicyRequired</code> (10)</td><td>An unguarded query on a <code>RequirePolicy</code> type.</td></tr>
+          <tr><td><code>PolicyRequired</code> (10)</td><td>An unguarded query on a <code>RequirePolicy</code> type. <code>FieldPath</code> is the type&apos;s name. From a call on a dictionary of named sources it is the name the request sent, and for a join target the target the request wrote (3.8.0).</td></tr>
           <tr><td><code>RequiredFilterMissing</code> (11)</td><td>A <code>[DwRequireWhere]</code> field was not filtered on.</td></tr>
           <tr><td><code>MissingContextValue</code> (12)</td><td>A forced predicate needed a context value that was absent. Under <code>Strict</code>, <code>FieldPath</code> is <code>&quot;*&quot;</code> and <code>SourceOrigin</code> is <code>null</code>.</td></tr>
           <tr><td><code>AmbiguousFieldName</code> (13)</td><td>A name could mean more than one field.</td></tr>
@@ -1302,8 +1411,9 @@ Ticket: DefaultOrder names 'Region', which its attributes deny for segments, so 
           <tr><td><code>MissingTokenVault</code> (22)</td><td>A field masks to a token and no vault was configured.</td></tr>
           <tr><td><code>SelectsRefused</code> (23)</td><td>New in 3.5.0. A non-empty <code>Selects</code> for a type declaring <Link href="/docs/policies/attributes#refuse-selects"><code>[DwEntity(RefuseSelects = true)]</code></Link>, once every name has been gated. Both tiers; <code>FieldPath</code> <code>&quot;*&quot;</code> and <code>SourceOrigin</code> <code>DwEntityAttribute(RefuseSelects = true)</code> in both. A dry run records it and runs the projection as written.</td></tr>
           <tr><td><code>FieldDeniedForJoin</code> (24)</td><td>A field denied for <code>PolicyFeature.Join</code> (such as <code>[DwNoJoin]</code>) was referenced as a <code>LeftField</code> or <code>RightField</code> in <code>JoinBy.On</code>. Throws in both tiers; under <code>Strict</code> an unknown join key path carries the same code and <code>FieldPath</code> <code>&quot;*&quot;</code>.</td></tr>
-          <tr><td><code>JoinTargetDenied</code> (25)</td><td>Under the <code>Strict</code> tier, a <code>JoinBy.Target</code> did not match any allowlisted or exposed join source (anti-oracle parity with <code>FieldPath</code> <code>&quot;*&quot;</code> so unexposed and non-existent target names cannot be distinguished). Under both tiers, the target&apos;s type declares <Link href="/docs/policies/attributes#refuse-joins"><code>[DwEntity(RefuseJoins = true)]</code></Link>.</td></tr>
+          <tr><td><code>JoinTargetDenied</code> (25)</td><td>Under the <code>Strict</code> tier, a <code>JoinBy.Target</code> did not match any allowlisted or exposed join source (anti-oracle parity with <code>FieldPath</code> <code>&quot;*&quot;</code> so unexposed and non-existent target names cannot be distinguished), or matched one that is not an <code>IQueryable&lt;T&gt;</code> of its own row type (3.8.0). Under both tiers, the target&apos;s type declares <Link href="/docs/policies/attributes#refuse-joins"><code>[DwEntity(RefuseJoins = true)]</code></Link>.</td></tr>
           <tr><td><code>JoinsRefused</code> (26)</td><td>New in 3.6.0. A query on a type declaring <Link href="/docs/policies/attributes#refuse-joins"><code>[DwEntity(RefuseJoins = true)]</code></Link> carries <code>Joins</code>. Both tiers; <code>FieldPath</code> <code>&quot;*&quot;</code> and <code>SourceOrigin</code> <code>DwEntityAttribute(RefuseJoins = true)</code> in both. A dry run records it and runs the joins.</td></tr>
+          <tr><td><code>FromSourceDenied</code> (27)</td><td>New in 3.8.0. The <code>From</code> of a request run through <Link href="/docs/extensions/from"><code>PolicySources</code></Link> names a source it may not read as its root: the type declares <Link href="/docs/policies/attributes#refuse-from"><code>[DwEntity(RefuseFrom = true)]</code></Link>, or <a href="#from"><code>RequireCatalogForFrom</code></a> is set and the catalogue does not expose it. <code>FieldPath</code> is the name sent and <code>SourceOrigin</code> the attribute or the option. Under <code>Strict</code>, outside a dry run, a name that matches no source, a source of another row type than <code>From&lt;T&gt;</code> asks for and a listed source no request can run on are refused with it too, and all of them alike: <code>FieldPath</code> <code>&quot;*&quot;</code> and <code>SourceOrigin</code> <code>null</code>. A dry run records it and reads the source.</td></tr>
         </tbody>
       </table>
     </DocPage>

@@ -10,7 +10,7 @@
     {
       "title": "Shapes and results",
       "parts": [
-        { "file": "shapes-and-results.md", "readWhen": "Building or reading a Filter, Segment, Summary, Condition, ConditionGroup, OrderBy, GroupBy, AggregateBy, PageBy or JoinBy, or a FilterResult, SummaryResult or SegmentResult." }
+        { "file": "shapes-and-results.md", "readWhen": "Building or reading a Filter, Segment, Summary (and their From), Condition, ConditionGroup, OrderBy, GroupBy, AggregateBy, PageBy or JoinBy, or a FilterResult, SummaryResult or SegmentResult." }
       ]
     },
     {
@@ -34,7 +34,7 @@
     {
       "title": "Extension methods",
       "parts": [
-        { "file": "extension-methods.md", "readWhen": "Calling any IQueryable extension method: the full list with signatures, the rules every method follows, and Select<T> / SelectDynamic<T>." },
+        { "file": "extension-methods.md", "readWhen": "Calling any IQueryable extension method: the full list with signatures, the rules every method follows, Select<T> / SelectDynamic<T>, and From<T> with the dictionary overloads that run one endpoint for several tables by Filter.From, Summary.From or Segment.From." },
         { "file": "extension-methods-join.md", "startAt": "### Dynamic JOIN overloads (`joinSources`, 3.6.0)", "readWhen": "Joining a source with no navigation property: the joinSources overloads, JoinBy, Join<T> and JoinedQuery<T>; read extension-methods.md first." },
         { "file": "extension-methods-query.md", "startAt": "### Where<T>", "readWhen": "Calling Where, Order, Page, Filter, FilterDynamic, ToList/ToListAsync(Filter), ToListAsync(Segment) or the IEnumerable<T> overloads; read extension-methods.md first." }
       ]
@@ -54,7 +54,7 @@
     {
       "title": "JSON wire format",
       "parts": [
-        { "file": "json-wire-format.md", "readWhen": "Binding a request body to Filter, Segment or Summary, choosing enum converters and casing, or shaping the JSON a result serializes to." }
+        { "file": "json-wire-format.md", "readWhen": "Binding a request body to Filter, Segment or Summary, its from member included, choosing enum converters and casing, or shaping the JSON a result serializes to." }
       ]
     },
     {
@@ -73,13 +73,13 @@
       "title": "Policy lifecycle and configuration",
       "parts": [
         { "file": "policy-setup.md", "readWhen": "Turning the policy layer on: the lifecycle, DwPolicy.Configure, AddDwPolicies, Bind and the configuration keys." },
-        { "file": "policy-options-and-caps.md", "startAt": "### DwPolicyOptions", "readWhen": "Setting DwPolicyOptions, DwCaps, page caps per purpose (DwCaps.Purposes), DwPolicyContext or DwSubject; read policy-setup.md first." }
+        { "file": "policy-options-and-caps.md", "startAt": "### DwPolicyOptions", "readWhen": "Setting DwPolicyOptions (RequireFrom, DefaultFrom and RequireCatalogForFrom included), DwCaps, page caps per purpose (DwCaps.Purposes), DwPolicyContext or DwSubject; read policy-setup.md first." }
       ]
     },
     {
       "title": "Guarded queries",
       "parts": [
-        { "file": "guarded-queries.md", "readWhen": "Calling ApplyPolicy, PolicyQueryable<T> or PolicyJoinedQuery<T>, or setting DwEntity DefaultOrder, DefaultOrderAsTiebreak, RequirePolicy, RefuseSelects or RefuseJoins." }
+        { "file": "guarded-queries.md", "readWhen": "Calling ApplyPolicy, PolicyQueryable<T>, PolicyJoinedQuery<T> or PolicySources (a guarded endpoint that picks its table by From), or setting DwEntity DefaultOrder, DefaultOrderAsTiebreak, RequirePolicy, RefuseSelects, RefuseJoins or RefuseFrom." }
       ]
     },
     {
@@ -139,7 +139,7 @@
     {
       "title": "Discovery: catalogue, schema, simulation",
       "parts": [
-        { "file": "discovery.md", "readWhen": "Listing guarded entities with DwEntityCatalog, building a caller's schema with PolicySchemaBuilder, or testing a filter with PolicySimulator." }
+        { "file": "discovery.md", "readWhen": "Listing guarded entities with DwEntityCatalog, building a caller's schema with PolicySchemaBuilder, or testing a filter with PolicySimulator, by type or by From." }
       ]
     },
     {
@@ -212,7 +212,7 @@
     {
       "title": "Worked examples (C#)",
       "parts": [
-        { "file": "worked-examples.md", "readWhen": "Starting new code from a complete C# example: join chain, filter, summary, segment, ASP.NET Core endpoint, policy-protected entity, policy wiring, purpose export." }
+        { "file": "worked-examples.md", "readWhen": "Starting new code from a complete C# example: join chain, filter, summary, segment, ASP.NET Core endpoint, policy-protected entity, policy wiring, purpose export, one endpoint for several tables by From." }
       ]
     }
   ]

@@ -46,6 +46,7 @@ namespace DynamicWhere.Tests.Policies
                 DryRun = inForce.DryRun,
                 IncludeTraceInResult = inForce.IncludeTraceInResult,
                 AuditRefusals = inForce.AuditRefusals,
+                RequireFrom = inForce.RequireFrom,
                 DefaultOrderAsTiebreak = inForce.DefaultOrderAsTiebreak,
                 StoreFailure = inForce.StoreFailure,
                 MaxSnapshotAge = inForce.MaxSnapshotAge,
@@ -342,6 +343,7 @@ namespace DynamicWhere.Tests.Policies
             services.AddDwPolicies(section, options =>
             {
                 options.Tier = DwPolicy.Options.Tier;
+                options.RequireFrom = DwPolicy.Options.RequireFrom;
 
                 foreach (KeyValuePair<Type, string> exposed in DwPolicy.Options.Entities.Entities)
                 {

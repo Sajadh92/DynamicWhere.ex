@@ -61,6 +61,8 @@ public static class PolicyModelValidator
             Inspect(type, errors, warnings, options);
         }
 
+        CheckFrom(options, errors, warnings);
+
         return new PolicyModelReport(errors, warnings);
     }
 
@@ -74,6 +76,7 @@ public static class PolicyModelValidator
         CheckTiebreak(type, warnings);
         CheckRefuseSelects(type, warnings);
         CheckRefuseJoins(type, warnings);
+        CheckRefuseFrom(type, warnings);
 
         foreach (PropertyInfo property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
@@ -173,6 +176,71 @@ public static class PolicyModelValidator
             warnings.Add(
                 $"{type.Name}: RefuseJoins is set without RequirePolicy, so a query that does not apply a "
                 + "policy still joins it.");
+        }
+    }
+
+    /// <summary>
+    /// Warns when <c>[DwEntity(RefuseFrom = true)]</c> stands without <c>RequirePolicy</c>.
+    /// </summary>
+    /// <remarks>
+    /// For the reason <see cref="CheckRefuseSelects"/> and <see cref="CheckRefuseJoins"/> warn: only a
+    /// guarded query makes the refusal, and without <c>RequirePolicy</c> the type can still be selected
+    /// via <c>From</c> on an unguarded sources dictionary.
+    /// </remarks>
+    private static void CheckRefuseFrom(Type type, List<string> warnings)
+    {
+        if (Attribute.GetCustomAttribute(type, typeof(DwEntityAttribute)) is DwEntityAttribute
+            {
+                RefuseFrom: true,
+                RequirePolicy: false
+            })
+        {
+            warnings.Add(
+                $"{type.Name}: RefuseFrom is set without RequirePolicy, so a query that does not apply a "
+                + "policy can still select it via From.");
+        }
+    }
+
+    /// <summary>
+    /// Reports a <c>DwPolicyOptions.DefaultFrom</c> that no request relying on it could be answered from.
+    /// </summary>
+    /// <remarks>
+    /// The default is a name the caller never wrote. When the gate refuses it, every request that omits
+    /// <c>From</c> fails, and under the strict tier with a refusal that names nothing, so the host learns of
+    /// it from its callers. Two defaults are refused always: one the catalogue does not expose while
+    /// <c>RequireCatalogForFrom</c> is set, and one naming a type that declares <c>RefuseFrom</c>. Only the
+    /// catalogue says which type a name stands for, so a default it does not hold is not checked for the
+    /// second. With <c>RequireFrom</c> set the default is never read: a warning, since nothing fails, but one
+    /// of the two settings is not what the host meant.
+    /// </remarks>
+    private static void CheckFrom(DwPolicyOptions? options, List<string> errors, List<string> warnings)
+    {
+        if (options?.DefaultFrom is not { } name)
+        {
+            return;
+        }
+
+        Type? named = options.Entities.Resolve(name);
+
+        if (options.RequireCatalogForFrom && named is null)
+        {
+            errors.Add(
+                $"DwPolicyOptions.DefaultFrom: '{name}' is not exposed in Entities while RequireCatalogForFrom "
+                + "is set, so every request that omits From is refused.");
+        }
+
+        if (named is not null && FromRefusal.Declared(named))
+        {
+            errors.Add(
+                $"DwPolicyOptions.DefaultFrom: '{name}' names {named.Name}, which declares RefuseFrom, so every "
+                + "request that omits From is refused.");
+        }
+
+        if (options.RequireFrom)
+        {
+            warnings.Add(
+                $"DwPolicyOptions.DefaultFrom: '{name}' is never read, because RequireFrom refuses a request "
+                + "that omits From.");
         }
     }
 

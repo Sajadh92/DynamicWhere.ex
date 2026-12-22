@@ -19,6 +19,9 @@ public sealed class DwPolicyOptions
     private bool? _includeTraceInResult;
     private bool _auditRefusals;
     private bool _defaultOrderAsTiebreak;
+    private bool _requireCatalogForFrom;
+    private bool _requireFrom;
+    private string? _defaultFrom;
     private string _hashSalt = string.Empty;
     private IServiceProvider? _services;
     private IDwTokenVault? _tokenVault;
@@ -127,6 +130,77 @@ public sealed class DwPolicyOptions
         {
             Guard();
             _defaultOrderAsTiebreak = value;
+        }
+    }
+
+    /// <summary>
+    /// When true, a guarded query executed with <c>From</c> against a sources dictionary only accepts
+    /// sources exposed in <see cref="Entities"/>, even if the dictionary contains additional keys.
+    /// Off by default.
+    /// </summary>
+    /// <remarks>
+    /// Enables a single dynamic endpoint to share the same allow-list as the administrative surface:
+    /// exposing a type with <c>options.Entities.Expose&lt;Order&gt;("orders")</c> controls both schema
+    /// discovery and which root tables callers may select via <c>From</c>. A source is exposed when the
+    /// catalogue answers its name with the source's own row type. Under <see cref="DwTier.Strict"/>,
+    /// an unlisted source is refused identically to an unknown one with <c>FromSourceDenied</c> and <c>"*"</c>.
+    /// <para>
+    /// It also limits the joins of a request run through the same handle: their targets resolve among the
+    /// exposed sources only, so a source closed as a root is refused as a join target exactly as one the host
+    /// never listed. A typed handle, <c>From&lt;T&gt;</c> included, joins against the sources passed to the
+    /// call, which this does not narrow. A dry run records what it would refuse and runs the query.
+    /// </para>
+    /// <para>
+    /// Read by the guarded handle only: <c>sources.ApplyPolicy(context)</c> and the simulator. An unguarded
+    /// dictionary call has no posture and reads none of it.
+    /// </para>
+    /// </remarks>
+    public bool RequireCatalogForFrom
+    {
+        get => _requireCatalogForFrom;
+        set
+        {
+            Guard();
+            _requireCatalogForFrom = value;
+        }
+    }
+
+    /// <summary>
+    /// When true, a request executed against a guarded sources dictionary must explicitly specify <c>From</c>,
+    /// disabling <see cref="DefaultFrom"/> and single-source fallback. Off by default.
+    /// </summary>
+    /// <remarks>
+    /// Read by the guarded handle only: <c>sources.ApplyPolicy(context)</c> and the simulator. An unguarded
+    /// dictionary call reads no configuration, so there a request without <c>From</c> still names the sole
+    /// source of a one-entry dictionary.
+    /// </remarks>
+    public bool RequireFrom
+    {
+        get => _requireFrom;
+        set
+        {
+            Guard();
+            _requireFrom = value;
+        }
+    }
+
+    /// <summary>
+    /// The default source name used when a request executed against a guarded sources dictionary omits
+    /// <c>From</c> and <see cref="RequireFrom"/> is false. Null by default.
+    /// </summary>
+    /// <remarks>
+    /// Read by the guarded handle only, and gated as a name the caller wrote: a default that
+    /// <see cref="RequireCatalogForFrom"/> or <c>[DwEntity(RefuseFrom = true)]</c> refuses fails every
+    /// request relying on it, which <c>PolicyModelValidator</c> reports as an error at startup. An unguarded
+    /// dictionary call never reads it.
+    /// </remarks>
+    public string? DefaultFrom
+    {
+        get => _defaultFrom;
+        set
+        {
+            Guard();
+            _defaultFrom = string.IsNullOrWhiteSpace(value) ? null : value!.Trim();
         }
     }
 

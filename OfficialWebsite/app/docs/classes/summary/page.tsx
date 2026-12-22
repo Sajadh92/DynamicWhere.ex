@@ -33,6 +33,22 @@ export default function Page() {
         <tbody>
           <tr>
             <td>
+              <code>From</code>
+            </td>
+            <td>
+              <code>string?</code>
+            </td>
+            <td>
+              New in 3.8.0. The name of the root source, read only by a call on a
+              dictionary of named sources:{" "}
+              <Link href="/docs/extensions/from"><code>sources.ToListAsync(summary)</code></Link>, or the
+              same call on <code>sources.ApplyPolicy(context)</code>. A typed call on{" "}
+              <code>IQueryable&lt;T&gt;</code> or <code>PolicyQueryable&lt;T&gt;</code>{" "}
+              never reads it. See <Link href="/docs/validation/from">From rules</Link>.
+            </td>
+          </tr>
+          <tr>
+            <td>
               <code>Joins</code>
             </td>
             <td>

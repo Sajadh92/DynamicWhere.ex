@@ -39,6 +39,7 @@ Access control
                                                  DefaultOrderAsTiebreak:bool = false (3.5.0)
                                                  RefuseSelects:bool = false (3.5.0)
                                                  RefuseJoins:bool = false (3.6.0)
+                                                 RefuseFrom:bool = false (3.8.0)
   [DwDeny(PolicyFeature features)]               Features:PolicyFeature
   [DwDenied]                                     DwDeny(PolicyFeature.All)
   [DwNoWhere]                                    DwDeny(PolicyFeature.Where)
@@ -95,8 +96,12 @@ No named attribute refuses `Segment`: write `[DwDeny(PolicyFeature.Segment)]`.
   it, so pair it with `RequirePolicy`; `ValidateModel` warns when it stands alone. Details in section 13.
 - `RefuseJoins` (3.6.0): no guarded query joins the type, as the root (`JoinsRefused`, 26) or as a target (`JoinTargetDenied`,
   25), in both tiers. Unguarded calls ignore it, so pair it with `RequirePolicy`. Details in section 13.
+- `RefuseFrom` (3.8.0): no request run through `PolicySources` names the type's source as its `From`
+  (`FromSourceDenied`, 27), in both tiers. It closes the root only: a request rooted elsewhere still joins the type,
+  unless `RefuseJoins` is set too. Unguarded calls and typed handles ignore it, so pair it with `RequirePolicy`.
+  Details in section 13.
 - A derived type reads its own `[DwEntity]` when it has one, and that attribute replaces the base type's whole: set
-  `RequirePolicy`, `DefaultOrder`, `DefaultOrderAsTiebreak`, `RefuseSelects` and `RefuseJoins` again on it.
+  `RequirePolicy`, `DefaultOrder`, `DefaultOrderAsTiebreak`, `RefuseSelects`, `RefuseJoins` and `RefuseFrom` again on it.
 
 ### DwDeny family
 

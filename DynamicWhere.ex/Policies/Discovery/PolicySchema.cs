@@ -128,6 +128,12 @@ public sealed class PolicySchema
     /// </remarks>
     public bool RefusesJoins { get; init; }
 
+    /// <summary>
+    /// True when the entity declares <c>[DwEntity(RefuseFrom = true)]</c>: a guarded query executed
+    /// against a sources dictionary refuses to select it as the root <c>From</c> table.
+    /// </summary>
+    public bool RefusesFrom { get; init; }
+
     /// <summary>The fields this caller may use, grouped and ordered as declared.</summary>
     public IReadOnlyList<PolicySchemaField> Fields { get; }
 

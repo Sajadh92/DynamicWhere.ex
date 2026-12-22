@@ -469,24 +469,43 @@ internal sealed class JoinScope
     /// </remarks>
     internal static IQueryable? ResolveQueryableSource(
         IReadOnlyDictionary<string, IQueryable>? joinSources,
-        string targetName)
+        string targetName) =>
+        ResolveSource(joinSources, targetName);
+
+    /// <summary>
+    /// Finds what a name stands for in a host's dictionary, by the one rule a join target and a <c>From</c> share.
+    /// </summary>
+    /// <typeparam name="TValue">What the dictionary holds: a query, or the type of one for a simulation.</typeparam>
+    /// <param name="sources">The host's sources, which may be null.</param>
+    /// <param name="name">The name, trimmed.</param>
+    /// <returns>The value, or null when no key or more than one key matches.</returns>
+    /// <remarks>
+    /// A key written exactly as the name ends the lookup, a null beneath it included: the host listed the name and
+    /// left it empty, and another spelling of it is another entry. Otherwise the name stands for the one key equal
+    /// to it ignoring case and surrounding spaces, and for nothing when two keys are, so the order the host filled
+    /// its dictionary in never decides which source is read.
+    /// </remarks>
+    internal static TValue? ResolveSource<TValue>(
+        IReadOnlyDictionary<string, TValue>? sources,
+        string name)
+        where TValue : class
     {
-        if (joinSources is null)
+        if (sources is null)
         {
             return null;
         }
 
-        if (joinSources.TryGetValue(targetName, out IQueryable? exact))
+        if (sources.TryGetValue(name, out TValue? exact))
         {
             return exact;
         }
 
-        IQueryable? caseInsensitive = null;
+        TValue? caseInsensitive = null;
         int matches = 0;
 
-        foreach (KeyValuePair<string, IQueryable> kvp in joinSources)
+        foreach (KeyValuePair<string, TValue> kvp in sources)
         {
-            if (string.Equals(kvp.Key?.Trim(), targetName, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(kvp.Key?.Trim(), name, StringComparison.OrdinalIgnoreCase))
             {
                 caseInsensitive = kvp.Value;
                 matches++;

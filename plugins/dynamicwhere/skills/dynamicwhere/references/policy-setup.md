@@ -99,7 +99,8 @@ DwPolicy                                                                    stat
   the lock that configures, so a caller needs no `IsConfigured` check of its own — that check is a check-then-act two
   hosts starting at once can both pass. This is what lets an integration suite start several
   `WebApplicationFactory<Program>` hosts over one composition root.
-  - Compared: `Tier`, `DryRun`, `IncludeTraceInResult`, `AuditRefusals`, `DefaultOrderAsTiebreak` (3.5.0), `HashSalt`, `StoreFailure`,
+  - Compared: `Tier`, `DryRun`, `IncludeTraceInResult`, `AuditRefusals`, `DefaultOrderAsTiebreak` (3.5.0), `RequireFrom`,
+    `RequireCatalogForFrom` and `DefaultFrom` (3.8.0; the name ignoring case), `HashSalt`, `StoreFailure`,
     `MaxSnapshotAge`, `RefreshInterval`, every `DwCaps` value and every purpose's page caps (3.4.0), the exposed
     catalogue — the same types under the same names, every name each type answers to, and the name each type is
     reported under — and the provider **types**, in the order supplied, with `AttributePolicyProvider` left out of
@@ -196,6 +197,9 @@ DryRun                  true | false
 IncludeTraceInResult    true | false; leave it out to follow the tier (3.1.0)
 AuditRefusals           true | false (3.1.0)
 DefaultOrderAsTiebreak  true | false (3.5.0)
+RequireFrom             true | false (3.8.0)
+DefaultFrom             string: the source a request with no From reads (3.8.0)
+RequireCatalogForFrom   true | false (3.8.0)
 HashSalt                string; supply via user secrets, an environment variable or a vault, never a committed file
 StoreFailure            "LastKnownGood" | "FailClosed" | "StaticOnly"
 MaxSnapshotAge          TimeSpan "hh:mm:ss", e.g. "00:15:00"

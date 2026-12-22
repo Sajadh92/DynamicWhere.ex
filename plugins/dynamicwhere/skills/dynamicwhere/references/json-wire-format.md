@@ -20,6 +20,16 @@ JSON body                                                   Bind to             
   selects, orders, page }                                   Segment                   ToListAsync
 ```
 
+Each of the three shapes also takes `from` (3.8.0), a string naming the root source, and `Filter` and `Summary` take
+`joins` (3.6.0, section 10). Only a call on a dictionary of named sources reads `from` (section 6):
+`sources.ToListAsyncDynamic(filter)`, or `sources.ApplyPolicy(context).ToListAsyncDynamic(filter)` under a policy.
+
+```jsonc
+{ "from": "Products",                   // a key of the host's dictionary; trimmed, case ignored
+  "selects": ["Id", "Name"],
+  "page": { "pageNumber": 1, "pageSize": 25 } }
+```
+
 ### Property names
 
 - Keys are the C# property names. ASP.NET Core's defaults (`JsonSerializerDefaults.Web`) bind them
@@ -55,6 +65,11 @@ and enum-typed members and group keys in `data`.
 - Omitted or null `values` means `[]`. An `aggregateBy` entry may omit `field` only for Count.
 - In Filter, Summary and Segment an omitted or null `conditionGroup`, `selects`, `orders`, `page` or `having` is
   skipped; an omitted `intersection` is null.
+- An omitted, null or blank `from` (3.8.0) names nothing. A typed call never reads it. A dictionary call then takes
+  the sole source of a one-entry dictionary, or under a policy `DefaultFrom`, and otherwise throws
+  `FromMustHasValidSource` (sections 6 and 12).
+- A shape written back as JSON carries the new member: `"from": null` when unset (3.8.0), as `"joins": null` has
+  been since 3.6.0. A client that rejects unknown members of a stored or echoed request has to know it.
 - `"selects": []` throws `MustHasFields` — omit the key instead. `"fields": []` throws `GroupByMustHasAtLeastOneField`.
 - `"orders": []` and a group with no conditions change nothing. `"conditionSets": []` runs the segment as a plain filter.
   Under `ApplyPolicy` a Filter or Segment with no orders takes the type's declared `DefaultOrder`, if any
@@ -86,7 +101,8 @@ and enum-typed members and group keys in `data`.
 data rows by method
 ToList, ToListAsync (Filter)       T with every member. With selects, unselected members hold defaults (0, "", null,
 ToListAsync (Segment)              "0001-01-01T00:00:00"); a selected reference navigation also carries its Id and is an
-                                   empty object, not null, when missing
+                                   empty object, not null, when missing. The same rows come from ToListAsync (Segment)
+                                   on a dictionary of named sources (3.8.0), whose row type is the source's
 ToListDynamic, ToListAsyncDynamic  no selects: the entity. With selects: only what was asked, nested by path —
                                    "Category.Name" -> { "category": { "name": … } }, "OrderItems.Quantity" ->
                                    { "orderItems": [ { "quantity": … } ] }; no Id added

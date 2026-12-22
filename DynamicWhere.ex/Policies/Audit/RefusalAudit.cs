@@ -57,23 +57,42 @@ internal static class RefusalAudit
     /// text a caller wrote. A line break in it would forge a second entry in any log written one event
     /// per line, and a name a megabyte long would be kept whole for as long as the audit is.
     /// </remarks>
-    private static string Recordable(string? path)
+    private static string Recordable(string? path) =>
+        string.IsNullOrEmpty(path) ? string.Empty : Escaped(Cut(path!, MaxRecordedPath));
+
+    /// <summary>
+    /// Text a caller wrote, cut to <paramref name="length"/> characters and marked as cut.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="length">The most characters of it to keep.</param>
+    /// <returns><paramref name="text"/> itself when it is no longer than that.</returns>
+    internal static string Cut(string text, int length)
     {
-        if (string.IsNullOrEmpty(path))
+        if (text.Length <= length)
+        {
+            return text;
+        }
+
+        // Never between the two halves of a surrogate pair, which would store half a character.
+        int kept = char.IsHighSurrogate(text[length - 1]) ? length - 1 : length;
+
+        return text.Substring(0, kept) + "…";
+    }
+
+    /// <summary>
+    /// Text a caller wrote, with every control, format, line separator and paragraph separator character
+    /// escaped, for an answer or a record that names it.
+    /// </summary>
+    /// <param name="text">The text, which may be null.</param>
+    /// <returns><paramref name="text"/> itself when it holds no such character.</returns>
+    internal static string Escaped(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
         {
             return string.Empty;
         }
 
-        string cut = path!;
-
-        if (cut.Length > MaxRecordedPath)
-        {
-            // Never between the two halves of a surrogate pair, which would store half a character.
-            int length = char.IsHighSurrogate(cut[MaxRecordedPath - 1]) ? MaxRecordedPath - 1 : MaxRecordedPath;
-
-            cut = cut.Substring(0, length) + "…";
-        }
-
+        string cut = text!;
         StringBuilder? escaped = null;
 
         for (int i = 0; i < cut.Length; i += char.IsSurrogatePair(cut, i) ? 2 : 1)

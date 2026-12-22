@@ -4,6 +4,7 @@ using DynamicWhere.ex.Classes.Core;
 using DynamicWhere.ex.Enums;
 using DynamicWhere.ex.Exceptions;
 using DynamicWhere.ex.Optimization.Cache.Source;
+using DynamicWhere.ex.Policies.Audit;
 using DynamicWhere.ex.Policies.Config;
 using DynamicWhere.ex.Policies.Context;
 using DynamicWhere.ex.Policies.DTOs;
@@ -641,6 +642,8 @@ internal static partial class FilterSanitizer
                     throw new LogicException(ErrorCode.JoinSourceMustBeClassType(target));
                 }
 
+                RefuseUntypedTarget(matched, elementType, target, options, rootGate, trace);
+
                 if (rootIsEf is bool ef)
                 {
                     bool targetIsInMemory = matched.Provider is EnumerableQuery;
@@ -675,7 +678,10 @@ internal static partial class FilterSanitizer
             }
         }
 
-        string origin = $"join target '{target}' is not exposed to this query";
+        // A target that matches nothing is text the caller wrote, of whatever length, and the reason and the
+        // error answer with it. The audit cuts its own path.
+        string named = RefusalAudit.Cut(target, FromQueryEngine.MaxNameLength);
+        string origin = $"join target '{named}' is not exposed to this query";
         trace.Add(new PolicyDecision(WholeClause, PolicyFeature.Join, PolicyAction.Denied, origin));
 
         if (rootGate.HidesExistence)
@@ -686,7 +692,37 @@ internal static partial class FilterSanitizer
             };
         }
 
-        throw new LogicException(ErrorCode.JoinTargetNotFound(target));
+        throw new LogicException(ErrorCode.JoinTargetNotFound(named));
+    }
+
+    /// <summary>
+    /// Refuses a target that is no <see cref="IQueryable{T}"/> of its own row type, as a non-generic wrapper is not.
+    /// </summary>
+    /// <remarks>
+    /// A joined source is detached from tracking and scoped by typed calls made for its row type, and such a
+    /// source fails them with an error that names CLR types. The strict tier refuses it exactly as a target the
+    /// host never listed; any other answers as for a source whose rows are not objects of a class.
+    /// </remarks>
+    private static void RefuseUntypedTarget(
+        IQueryable matched, Type elementType, string target, DwPolicyOptions options, Gate rootGate, PolicyTrace trace)
+    {
+        if (typeof(IQueryable<>).MakeGenericType(elementType).IsInstanceOfType(matched))
+        {
+            return;
+        }
+
+        trace.Add(new PolicyDecision(
+            WholeClause, PolicyFeature.Join, PolicyAction.Denied, $"join target '{target}' is not a typed query of its row type"));
+
+        if (rootGate.HidesExistence)
+        {
+            throw new PolicyException(PolicyErrorCode.JoinTargetDenied, WholeClause, PolicyFeature.Join, options.Tier)
+            {
+                AuditPath = target
+            };
+        }
+
+        throw new LogicException(ErrorCode.JoinSourceMustBeClassType(target));
     }
 
     /// <summary>

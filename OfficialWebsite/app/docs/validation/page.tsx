@@ -64,6 +64,16 @@ export default function Page() {
             <td>At least one field, existing paths, and a type the typed projection can build.</td>
           </tr>
           <tr>
+            <td><code>From</code></td>
+            <td>
+              <Link href="/docs/validation/from">From rules</Link>
+            </td>
+            <td>
+              A name that one listed source answers to, of a row type a request can
+              run on, and, under a policy, a source the caller may read as its root.
+            </td>
+          </tr>
+          <tr>
             <td><code>JoinBy</code> / <code>JoinCondition</code></td>
             <td>
               <Link href="/docs/validation/join">Join rules</Link>
@@ -129,7 +139,10 @@ export default function Page() {
 
       <p>
         A <Link href="/docs/classes/filter"><code>Filter</code></Link> has no rules
-        of its own: each of its clauses is held to the page of its shape.
+        of its own: each of its clauses is held to the page of its shape. Its{" "}
+        <code>From</code>, like a summary&apos;s and a segment&apos;s, is checked
+        only by a call on a dictionary of named sources, and before every other
+        clause.
       </p>
 
       <h2 id="null-entries">Null entries</h2>

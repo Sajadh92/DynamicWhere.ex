@@ -34,8 +34,10 @@
       <!-- Locked to the core's version. build/check-version.ps1 fails the build when the three
            disagree, because publish.yml packs all three from one push and a provider shipped at a
            version its core was never built against is a dependency nobody tested. -->
-      <Version>3.7.0</Version>
-      <PackageReleaseNotes>v3.7.0 — Released in lockstep with DynamicWhere.ex 3.7.0, which it now requires. No change in this package.
+      <Version>3.8.0</Version>
+      <PackageReleaseNotes>v3.8.0 — Released in lockstep with DynamicWhere.ex 3.8.0, which it now requires. No change in this package. The core's new From, PolicySources and the RequireFrom, DefaultFrom and RequireCatalogForFrom options take nothing from a store.
+
+v3.7.0 — Released in lockstep with DynamicWhere.ex 3.7.0, which it now requires. No change in this package.
 
 v3.6.0 — Released in lockstep with DynamicWhere.ex 3.6.0, which it now requires. No change in this package. A rule it stores can now name the Join feature, which a process still on 3.5.0 refuses to read: upgrade every process sharing the store before writing one.
 

@@ -3,9 +3,11 @@
 ## 6. Extension methods
 
 `public static class Extension`, namespace `DynamicWhere.ex.Source` (the source file is spelled `Extention.cs`;
-the class is `Extension`). 48 public methods, all generic with `where T : class`: the 28 below, the 18 taking
-`joinSources` (3.6.0) and the two `Join` (3.7.0), each listed in its own subsection after `SelectDynamic<T>`. Every asynchronous one also has
-overloads taking a `CancellationToken` (3.2.0).
+the class is `Extension`). 61 public methods. 48 are on `IQueryable<T>` or `IEnumerable<T>`, all generic with
+`where T : class`: the 28 below, the 18 taking `joinSources` (3.6.0) and the two `Join` (3.7.0). 13 are on
+`IReadOnlyDictionary<string, IQueryable>` (3.8.0), a dictionary of named sources a request picks its root from with
+`From`; of those only `From<T>` is generic. Each group is listed in its own subsection after `SelectDynamic<T>`. Every
+asynchronous one also has overloads taking a `CancellationToken` (3.2.0).
 
 ```
 On IQueryable<T> query — composable (validates and builds, executes nothing)
@@ -53,7 +55,8 @@ against 3.1 still binds.
 ### Rules for every method
 
 - The first statement is the `[DwEntity(RequirePolicy = true)]` guard: on such a T, a call outside `ApplyPolicy`
-  throws `PolicyException` `PolicyRequired` (section 13). Then null arguments throw `ArgumentNullException`, then a
+  throws `PolicyException` `PolicyRequired` (section 13). The 13 dictionary methods (3.8.0) learn the type from the
+  source `From` names, so there the guard follows the lookup (From, below). Then null arguments throw `ArgumentNullException`, then a
   `Summary` whose `GroupBy` is null throws `GroupByMustHasAtLeastOneField` (3.5.0, section 7), then a null entry in
   one of the shape's lists throws `ListOf[<list>]MustNotHasNullEntry` (3.3.0, section 8), then the validation rules
   of section 8 throw `LogicException`.
@@ -155,4 +158,85 @@ fields                           emitted selector                               
   a value.")`). A whole-navigation entry (`"Category"`) is null when the navigation is null. In memory the same paths give
   the same nested object with null members (3.6.0).
 - If `"Category"` and `"Category.Name"` are both listed, the whole-object entry is dropped.
+
+### From<T> and the dictionary overloads (`From`, 3.8.0)
+
+One endpoint for several tables. The host lists the sources a request may read in an
+`IReadOnlyDictionary<string, IQueryable>`, and `Filter.From`, `Summary.From` or `Segment.From` names the root.
+
+```
+On IReadOnlyDictionary<string, IQueryable> sources — composable (validates and builds, executes nothing)
+  From<T>(string? from = null)  where T : class                                               -> IQueryable<T>
+  FilterDynamic(Filter filter)                                                                -> IQueryable
+  Summary(Summary summary)                                                                    -> IQueryable
+
+On IReadOnlyDictionary<string, IQueryable> sources — terminal
+  ToListDynamic(Filter filter, bool getQueryString = false)                                   -> FilterResult<dynamic>
+  ToListAsyncDynamic(Filter filter, bool getQueryString = false)                              -> Task<FilterResult<dynamic>>
+  ToListAsyncDynamic(Filter filter, CancellationToken cancellationToken)                      -> Task<FilterResult<dynamic>>
+  ToListAsyncDynamic(Filter filter, bool getQueryString, CancellationToken cancellationToken) -> Task<FilterResult<dynamic>>
+  ToList(Summary summary, bool getQueryString = false)                                        -> SummaryResult
+  ToListAsync(Summary summary, bool getQueryString = false)                                   -> Task<SummaryResult>
+  ToListAsync(Summary summary, CancellationToken cancellationToken)                           -> Task<SummaryResult>
+  ToListAsync(Summary summary, bool getQueryString, CancellationToken cancellationToken)      -> Task<SummaryResult>
+  ToListAsync(Segment segment)                                                                -> Task<SegmentResult<dynamic>>
+  ToListAsync(Segment segment, CancellationToken cancellationToken)                           -> Task<SegmentResult<dynamic>>
+```
+
+These do not exist: a `From` without a type argument, or one returning a plain `IQueryable`; a typed `Filter`,
+`ToList(Filter)` or `ToListAsync(Filter)` on the dictionary (the row type is not known at compile time, so the rows
+are dynamic); a synchronous Segment; `Select`, `Where`, `Order`, `Page`, `Group` or `Join` on the dictionary (call
+`From<T>` first). Under a policy the same thirteen are on `PolicySources`, from `sources.ApplyPolicy(context)`
+(section 13).
+
+- The twelve shape methods find the root and then call the typed method a host would have called on that source, so
+  the validation, SQL, result and errors are those of `source.ToListDynamic(filter)` and its siblings. With `Joins`,
+  they call the `joinSources` overload with the same dictionary: every key is a root a request may name and a target
+  it may join (below).
+- How a name finds its source, the rule a join target follows too:
+  - `From` is trimmed. A name longer than 256 characters is refused as no name: `FromMustHasValidSource`.
+  - A key the dictionary itself finds for the name ends the lookup, a null beneath it included (not found).
+  - Otherwise the name stands for the one key equal to it once the key is trimmed, ignoring case, whatever comparer
+    the dictionary was built with: `"orders"` finds `"Orders"` in a `StringComparer.Ordinal` dictionary. Two such keys
+    (`"dup"` and `"DUP"` asked for as `"Dup"`) are refused as not found, so the order the dictionary was filled in
+    never decides which source is read.
+  - A null, empty or blank `From` names the sole source of a one-entry dictionary. With any other count it is
+    `FromMustHasValidSource`.
+  - These methods read no policy configuration. `DwPolicyOptions.RequireFrom`, `DefaultFrom` and
+    `RequireCatalogForFrom` belong to `PolicySources` alone (section 12).
+- A source is an `IQueryable<TRow>` whose `TRow` is a class other than `string` and `object`. A value type, an
+  interface, an `IQueryable<object>` (what `Cast<object>()` makes), a wrapper that is not an `IQueryable<T>` of its
+  own element type and a source whose `ElementType` is null are refused with
+  `FromSource[<from>]ElementTypeMustBeReferenceType`.
+- The row type is the source's own element type, and it alone decides which `[DwEntity]` and which field policies
+  apply. A source typed as a base class, by `Cast<BaseRow>()` or as an `IQueryable<BaseRow>`, is a source of
+  `BaseRow`, whatever rows it holds (section 13, PolicySources).
+- `From<T>` hands back the query the host put in the dictionary, as `IQueryable<T>`, to start a chain of `Where`,
+  `Order`, `Select`, `Page` or `Join`. `T` must be the source's exact element type: a base type, an interface or
+  `object` is `FromSource[<from>]NotFound`.
+- Errors, in the order they are checked: a null shape, then null `sources` → `ArgumentNullException`;
+  `FromMustHasValidSource`; `FromSource[<from>]NotFound`; `FromSource[<from>]ElementTypeMustBeReferenceType`; the
+  `[DwEntity(RequirePolicy = true)]` guard for the source's row type → `PolicyRequired`; then everything the typed
+  method checks. `<from>` is the trimmed name as the request sent it.
+  - In the two messages that carry `<from>`, every character of the name in Unicode category Control (Cc), Format
+    (Cf), Line Separator (Zl) or Paragraph Separator (Zp) is written as `\u` and four lowercase hex digits, as the
+    refusal audit writes a path (section 22): a line feed as `\u000a`, a NUL as `\u0000`. The name is text a
+    caller wrote, and a line break in it would start a line of its own in a log that writes the message. A name
+    with no such character is answered as it was sent.
+  - That `PolicyRequired` carries the name the request sent as `FieldPath` (the sole key when it sent none), never
+    the CLR type name: the caller chose a key and never saw the type behind it. A joined target that requires a
+    policy is named the same way, by the `Target` the request wrote, here and by the `joinSources` overloads
+    (section 13).
+  - The asynchronous methods are `async`: a null argument, an unknown `From` and every refusal arrive in the task.
+- `ToListAsync(Segment)` returns `SegmentResult<dynamic>`, and its rows are whole entities of the source's type,
+  exactly the rows of the typed `ToListAsync<T>(Segment)`: with `Selects`, a member not named holds its default
+  (section 9). They are not the nested rows `ToListDynamic` projects.
+- A typed call never reads `From`: `db.Orders.ToListAsync(filter)` queries orders whatever `filter.From` says, and
+  refuses nothing. So do the `IEnumerable<T>` methods, `PolicyQueryable<T>` and a joined query. Bind a request to a
+  typed method only where the host chose the table.
+- Build the dictionary for each request, from that request's own `DbContext`. A dictionary of `db.Orders` built once
+  for the application shares one context between concurrent requests, and EF Core refuses the second query ("A
+  second operation was started on this context instance").
+- Without a policy the dictionary is the whole allow-list: a caller reads every row of every key, as a root or
+  through a join. Guard a public endpoint with `sources.ApplyPolicy(context)` (section 13).
 

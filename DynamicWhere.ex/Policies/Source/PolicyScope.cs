@@ -88,10 +88,55 @@ internal static class PolicyScope
     }
 
     /// <summary>
+    /// Refuses to read a type the caller reached by a name of the host's, such as a <c>From</c> source,
+    /// when it requires a policy context and none is in force.
+    /// </summary>
+    /// <typeparam name="T">The type being queried.</typeparam>
+    /// <param name="spoken">The name the caller wrote, which the refusal answers with.</param>
+    /// <exception cref="PolicyException">
+    /// Thrown when <typeparamref name="T"/> is marked <c>[DwEntity(RequirePolicy = true)]</c> and
+    /// the call is not inside a policy scope.
+    /// </exception>
+    /// <remarks>
+    /// The caller chose the name and never saw the type, so the refusal names what was sent: the CLR
+    /// type behind a key is the host's to disclose. Read from the per-type cache <see cref="Require{T}()"/>
+    /// reads, which is a static of the closed generic and not a table keyed by <see cref="Type"/>, so the
+    /// check itself adds no table that holds a row type queried by name. It claims no more: other caches a
+    /// request goes through may still keep the type alive.
+    /// </remarks>
+    internal static void Require<T>(string spoken)
+    {
+        if (Ambient.Value is not null)
+        {
+            return;
+        }
+
+        if (!RequirementCache<T>.Required)
+        {
+            return;
+        }
+
+        throw new PolicyException(
+            PolicyErrorCode.PolicyRequired,
+            spoken,
+            PolicyFeature.None,
+            DwTier.Strict)
+        {
+            SourceOrigin = "DwEntityAttribute(RequirePolicy = true)"
+        };
+    }
+
+    /// <summary>
     /// Refuses to read a runtime-resolved type (such as a joined target entity) that requires a policy
     /// context when none is in force.
     /// </summary>
-    internal static void Require(Type type)
+    /// <param name="type">The type being read.</param>
+    /// <param name="spoken">The name the caller wrote for it, such as a join target, which the refusal answers with.</param>
+    /// <remarks>
+    /// As <see cref="Require{T}(string)"/> names a <c>From</c> source: the caller chose the name and never
+    /// saw the CLR type behind it.
+    /// </remarks>
+    internal static void Require(Type type, string spoken)
     {
         if (Ambient.Value is not null)
         {
@@ -105,7 +150,7 @@ internal static class PolicyScope
 
         throw new PolicyException(
             PolicyErrorCode.PolicyRequired,
-            type.Name,
+            spoken,
             PolicyFeature.None,
             DwTier.Strict)
         {

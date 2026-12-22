@@ -2,12 +2,15 @@ using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using DynamicWhere.ex.Classes.Complex;
+using DynamicWhere.ex.Classes.Core;
 using DynamicWhere.ex.Exceptions;
 using DynamicWhere.ex.Policies.Config;
 using DynamicWhere.ex.Policies.Context;
 using DynamicWhere.ex.Policies.DTOs;
+using DynamicWhere.ex.Policies.Enums;
 using DynamicWhere.ex.Policies.Resolution;
 using DynamicWhere.ex.Policies.Source;
+using DynamicWhere.ex.Source;
 
 namespace DynamicWhere.ex.Policies.Discovery;
 
@@ -243,6 +246,175 @@ public static class PolicySimulator
         throw new ArgumentException(
             $"'{clauseType.Name}' is not a clause this library simulates. Pass a Filter, a Summary, "
             + "or a Segment.");
+    }
+
+    /// <summary>
+    /// Simulates a filter driven by <see cref="Filter.From"/> against a map of allowed source types.
+    /// Any dynamic joins in the filter are simulated against the same map.
+    /// </summary>
+    /// <param name="filter">The caller's filter. Never modified.</param>
+    /// <param name="fromSources">The names a guarded call would offer, mapped to their row types.</param>
+    /// <param name="context">The caller. Never has audit events recorded against it.</param>
+    /// <param name="options">The posture to simulate under.</param>
+    /// <param name="resolver">Resolves the policy for one field.</param>
+    /// <returns>
+    /// What would happen, refusal included. A refused source is the refusal a guarded call raises, member for
+    /// member, and <c>RequireCatalogForFrom</c> limits the join targets as it does there.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when any argument is null.</exception>
+    /// <exception cref="LogicException">
+    /// Thrown when <c>From</c> names no usable source: no name can be resolved, or, outside the strict tier or
+    /// in a dry run, the name matches nothing or the type it maps to is not a class.
+    /// </exception>
+    public static PolicySimulation<Filter> Simulate(
+        Filter filter,
+        IReadOnlyDictionary<string, Type> fromSources,
+        DwPolicyContext context,
+        DwPolicyOptions options,
+        PolicyResolver resolver)
+    {
+        if (filter is null) throw new ArgumentNullException(nameof(filter));
+        if (fromSources is null) throw new ArgumentNullException(nameof(fromSources));
+        if (resolver is null) throw new ArgumentNullException(nameof(resolver));
+
+        return RunFrom<Filter>(
+            filter.From,
+            fromSources,
+            context,
+            options,
+            PolicyFeature.None,
+            (runner, probe, trace) => runner.Sanitize(
+                filter, JoinTargets(fromSources, filter.Joins, options, probe, trace), resolver, probe, options, trace));
+    }
+
+    /// <summary>
+    /// Simulates a summary driven by <see cref="Summary.From"/> against a map of allowed source types.
+    /// Any dynamic joins in the summary are simulated against the same map.
+    /// </summary>
+    /// <param name="summary">The caller's summary. Never modified.</param>
+    /// <param name="fromSources">The names a guarded call would offer, mapped to their row types.</param>
+    /// <param name="context">The caller. Never has audit events recorded against it.</param>
+    /// <param name="options">The posture to simulate under.</param>
+    /// <param name="resolver">Resolves the policy for one field.</param>
+    /// <returns>
+    /// What would happen, refusal included. A refused source is the refusal a guarded call raises, member for
+    /// member, and <c>RequireCatalogForFrom</c> limits the join targets as it does there.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when any argument is null.</exception>
+    /// <exception cref="LogicException">
+    /// Thrown when <c>From</c> names no usable source: no name can be resolved, or, outside the strict tier or
+    /// in a dry run, the name matches nothing or the type it maps to is not a class.
+    /// </exception>
+    public static PolicySimulation<Summary> Simulate(
+        Summary summary,
+        IReadOnlyDictionary<string, Type> fromSources,
+        DwPolicyContext context,
+        DwPolicyOptions options,
+        PolicyResolver resolver)
+    {
+        if (summary is null) throw new ArgumentNullException(nameof(summary));
+        if (fromSources is null) throw new ArgumentNullException(nameof(fromSources));
+        if (resolver is null) throw new ArgumentNullException(nameof(resolver));
+
+        return RunFrom<Summary>(
+            summary.From,
+            fromSources,
+            context,
+            options,
+            PolicyFeature.None,
+            (runner, probe, trace) => runner.Sanitize(
+                summary, JoinTargets(fromSources, summary.Joins, options, probe, trace), resolver, probe, options, trace));
+    }
+
+    /// <summary>
+    /// Simulates a segment driven by <see cref="Segment.From"/> against a map of allowed source types.
+    /// </summary>
+    /// <param name="segment">The caller's segment. Never modified.</param>
+    /// <param name="fromSources">The names a guarded call would offer, mapped to their row types.</param>
+    /// <param name="context">The caller. Never has audit events recorded against it.</param>
+    /// <param name="options">The posture to simulate under.</param>
+    /// <param name="resolver">Resolves the policy for one field.</param>
+    /// <returns>
+    /// What would happen, refusal included. A refused source is the refusal a guarded call raises, member for
+    /// member, reported for the <c>Segment</c> feature.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when any argument is null.</exception>
+    /// <exception cref="LogicException">
+    /// Thrown when <c>From</c> names no usable source: no name can be resolved, or, outside the strict tier or
+    /// in a dry run, the name matches nothing or the type it maps to is not a class.
+    /// </exception>
+    public static PolicySimulation<Segment> Simulate(
+        Segment segment,
+        IReadOnlyDictionary<string, Type> fromSources,
+        DwPolicyContext context,
+        DwPolicyOptions options,
+        PolicyResolver resolver)
+    {
+        if (segment is null) throw new ArgumentNullException(nameof(segment));
+        if (fromSources is null) throw new ArgumentNullException(nameof(fromSources));
+        if (resolver is null) throw new ArgumentNullException(nameof(resolver));
+
+        return RunFrom<Segment>(
+            segment.From,
+            fromSources,
+            context,
+            options,
+            PolicyFeature.Segment,
+            (runner, probe, trace) => runner.Sanitize(segment, resolver, probe, options, trace));
+    }
+
+    /// <summary>The types a simulated request's joins may name, as <see cref="PolicySources"/> limits the sources.</summary>
+    private static IReadOnlyDictionary<string, Type> JoinTargets(
+        IReadOnlyDictionary<string, Type> fromSources,
+        List<JoinBy>? joins,
+        DwPolicyOptions options,
+        DwPolicyContext probe,
+        PolicyTrace trace) =>
+        FromRefusal.JoinSources(fromSources, joins, options, options.DryRun || probe.DryRun, trace, static type => type);
+
+    /// <summary>
+    /// Passes <c>From</c> through the gate a guarded call passes it through, then sanitizes for the type it names.
+    /// </summary>
+    /// <remarks>
+    /// The gate is <see cref="FromRefusal.Gate"/> itself, with nothing to audit, so the refusal a simulation
+    /// reports is the one enforcement raises.
+    /// </remarks>
+    private static PolicySimulation<TClause> RunFrom<TClause>(
+        string? from,
+        IReadOnlyDictionary<string, Type> fromSources,
+        DwPolicyContext context,
+        DwPolicyOptions options,
+        PolicyFeature feature,
+        Func<SourceRunner, DwPolicyContext, PolicyTrace, TClause> sanitize)
+        where TClause : class
+    {
+        if (context is null) throw new ArgumentNullException(nameof(context));
+        if (options is null) throw new ArgumentNullException(nameof(options));
+
+        DwPolicyContext probe = context.ForSimulation();
+        bool dryRun = options.DryRun || context.DryRun;
+        PolicyTrace trace = new(options.Tier, dryRun);
+
+        try
+        {
+            (_, _, SourceRunner runner) = FromRefusal.Gate(
+                fromSources,
+                from,
+                static type => type,
+                static type => FromQueryEngine.RunnerOf(type),
+                expected: null,
+                options,
+                dryRun,
+                feature,
+                trace,
+                audit: null);
+
+            return new PolicySimulation<TClause>(sanitize(runner, probe, trace), trace, refusal: null);
+        }
+        catch (PolicyException refused)
+        {
+            return new PolicySimulation<TClause>(clause: null, trace, refused);
+        }
     }
 
     /// <summary>

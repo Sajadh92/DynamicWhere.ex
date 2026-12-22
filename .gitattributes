@@ -69,3 +69,5 @@
 plugins/** text eol=lf
 build/skill/** text eol=lf
 OfficialWebsite/public/llms.txt text eol=lf
+# The icon is not text: eol=lf above would strip bytes from it and break the image.
+plugins/**/*.png binary

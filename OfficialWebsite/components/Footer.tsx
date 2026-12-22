@@ -80,6 +80,8 @@ export default function Footer() {
             <li><a className="text-[var(--color-fg-2)] hover:text-white" href={SITE.repo} target="_blank" rel="noreferrer">GitHub Repository</a></li>
             <li><a className="text-[var(--color-fg-2)] hover:text-white" href={SITE.nuget} target="_blank" rel="noreferrer">NuGet Package</a></li>
             <li><a className="text-[var(--color-fg-2)] hover:text-white" href={`${SITE.repo}/blob/master/LICENSE`} target="_blank" rel="noreferrer">License: MIT (Free Forever)</a></li>
+            <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/privacy">Privacy</Link></li>
+            <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/terms">Terms</Link></li>
           </ul>
         </div>
       </div>

@@ -1520,6 +1520,192 @@ public sealed class FromTests
         Assert.Equal("JoinTarget[Typeless]NotFound", Assert.Throws<LogicException>(() => enforced.ToListDynamic(joined)).Message);
     }
 
+    private static Filter JoinedTo(string target, string? from = null) => new()
+    {
+        From = from,
+        Joins = new()
+        {
+            new JoinBy
+            {
+                Sort = 1,
+                Type = JoinType.Inner,
+                Target = target,
+                Alias = "t",
+                On = new() { new JoinCondition { LeftField = "Id", RightField = "CustomerId" } }
+            }
+        },
+        Selects = new() { "Name" }
+    };
+
+    [Fact]
+    public void An_unguarded_join_target_that_states_no_row_type_is_refused_with_the_library_error()
+    {
+        var (customers, orders, _, _, _) = Seed();
+        IReadOnlyDictionary<string, IQueryable> sources = new Dictionary<string, IQueryable>
+        {
+            ["Customers"] = customers.AsQueryable(),
+            ["Typeless"] = new Typeless(orders.AsQueryable())
+        };
+
+        string refused = ErrorCode.JoinSourceMustBeClassType("Typeless");
+
+        // By name and typed: the error of a join source that holds no rows of a class, never a
+        // NullReferenceException from the missing element type.
+        Assert.Equal(refused, Assert.Throws<LogicException>(() => sources.ToListDynamic(JoinedTo("Typeless", "Customers"))).Message);
+        Assert.Equal(refused, Assert.Throws<LogicException>(() => sources.FilterDynamic(JoinedTo("Typeless", "Customers"))).Message);
+        Assert.Equal(refused, Assert.Throws<LogicException>(() => customers.AsQueryable().ToListDynamic(JoinedTo("Typeless"), sources)).Message);
+    }
+
+    [Fact]
+    public void An_unguarded_unknown_join_target_is_named_bounded_and_escaped()
+    {
+        var (customers, orders, _, _, _) = Seed();
+        IReadOnlyDictionary<string, IQueryable> sources = new Dictionary<string, IQueryable>
+        {
+            ["Customers"] = customers.AsQueryable(),
+            ["Orders"] = orders.AsQueryable()
+        };
+
+        string Refusal(string target) =>
+            Assert.Throws<LogicException>(() => sources.ToListDynamic(JoinedTo(target, "Customers"))).Message;
+
+        // A name within the bound and with nothing hidden in it is answered as it always was.
+        Assert.Equal("JoinTarget[Nowhere]NotFound", Refusal("Nowhere"));
+
+        string longest = new string('a', 256);
+
+        Assert.Equal($"JoinTarget[{longest}]NotFound", Refusal(longest));
+
+        // Past the bound: its first 256 characters and the mark that it was cut.
+        string bounded = Refusal(longest + new string('Z', 100_000));
+
+        Assert.Equal($"JoinTarget[{longest}" + (char)0x2026 + "]NotFound", bounded);
+        Assert.DoesNotContain('Z', bounded);
+
+        // A line break or a NUL in the name cannot forge a second line where a host logs the message.
+        string forged = Refusal("x" + (char)13 + (char)10 + "JoinTarget[Orders]NotFound" + (char)0);
+
+        Assert.DoesNotContain((char)13, forged);
+        Assert.DoesNotContain((char)10, forged);
+        Assert.DoesNotContain((char)0, forged);
+        Assert.StartsWith("JoinTarget[x", forged);
+        Assert.EndsWith("]NotFound", forged);
+
+        // The typed overload answers through the same text.
+        Assert.Equal(forged, Assert.Throws<LogicException>(() => customers.AsQueryable().ToListDynamic(
+            JoinedTo("x" + (char)13 + (char)10 + "JoinTarget[Orders]NotFound" + (char)0), sources)).Message);
+    }
+
+    [Theory]
+    [InlineData(DwTier.Strict)]
+    [InlineData(DwTier.Convenience)]
+    public void A_guarded_join_target_the_query_cannot_use_is_refused_and_hidden_under_the_strict_tier(DwTier tier)
+    {
+        var (customers, orders, _, _, _) = Seed();
+        IReadOnlyDictionary<string, IQueryable> sources = new Dictionary<string, IQueryable>
+        {
+            ["Customers"] = customers.AsQueryable(),
+            ["Typeless"] = new Typeless(orders.AsQueryable()),
+            ["Numbers"] = new[] { 1, 2, 3 }.AsQueryable()
+        };
+
+        var handle = sources.ApplyPolicy(TenantContext(), new DwPolicyOptions { Tier = tier }, AttrResolver());
+
+        LogicException unknown = Assert.ThrowsAny<LogicException>(() => handle.ToListDynamic(JoinedTo("Nowhere", "Customers")));
+
+        foreach (string target in new[] { "Typeless", "Numbers" })
+        {
+            // Never the runtime's own ArgumentNullException for the missing element type.
+            LogicException refused = Assert.ThrowsAny<LogicException>(() => handle.ToListDynamic(JoinedTo(target, "Customers")));
+
+            Assert.Contains($"*|Join|Denied|join target '{target}' holds no rows of a class", Decisions(handle.LastTrace));
+
+            if (tier == DwTier.Strict)
+            {
+                // The answer a name that matches nothing gets, so a listed source cannot be told from one.
+                PolicyException hidden = Assert.IsType<PolicyException>(refused);
+
+                Assert.Equal(PolicyErrorCode.JoinTargetDenied, hidden.ErrorCode);
+                Assert.Equal(unknown.Message, refused.Message);
+            }
+            else
+            {
+                Assert.Equal(ErrorCode.JoinSourceMustBeClassType(target), refused.Message);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(DwTier.Strict)]
+    [InlineData(DwTier.Convenience)]
+    public void A_guarded_unknown_join_target_is_escaped_in_the_trace_as_in_the_error(DwTier tier)
+    {
+        var (customers, orders, _, _, _) = Seed();
+        IReadOnlyDictionary<string, IQueryable> sources = new Dictionary<string, IQueryable>
+        {
+            ["Customers"] = customers.AsQueryable(),
+            ["Orders"] = orders.AsQueryable()
+        };
+
+        var handle = sources.ApplyPolicy(TenantContext(), new DwPolicyOptions { Tier = tier }, AttrResolver());
+        string forged = "x" + (char)13 + (char)10 + "join target 'Orders' allowed" + (char)0 + (char)0x2028;
+
+        Assert.ThrowsAny<LogicException>(() => handle.ToListDynamic(JoinedTo(forged, "Customers")));
+
+        string reason = Assert.Single(Decisions(handle.LastTrace), decision => decision.Contains("is not exposed to this query"));
+
+        foreach (char hidden in new[] { (char)13, (char)10, (char)0, (char)0x2028 })
+        {
+            Assert.DoesNotContain(hidden, reason);
+        }
+
+        Assert.Contains("join target 'x", reason);
+    }
+
+    [Fact]
+    public void A_name_a_caller_wrote_is_bounded_and_escaped_in_every_message_that_echoes_it()
+    {
+        string longest = new string('a', 256);
+        string tooLong = longest + new string('Z', 100_000);
+        string cut = longest + (char)0x2026;
+        string broken = "x" + (char)13 + (char)10 + "y";
+
+        (Func<string, string> Message, string Before, string After)[] echoes =
+        {
+            (ErrorCode.JoinTargetNotFound, "JoinTarget[", "]NotFound"),
+            (ErrorCode.DuplicateJoinAlias, "JoinAlias[", "]MustBeUnique"),
+            (ErrorCode.HavingFieldMustExistInAggregateByAlias, "HavingField[", "]MustExistInAggregateByAliases"),
+            (ErrorCode.SummaryOrderFieldMustExistInGroupByOrAggregate, "SummaryOrderField[", "]MustExistInGroupByFieldsOrAggregateByAliases")
+        };
+
+        foreach (var (message, before, after) in echoes)
+        {
+            // A name within the bound with nothing hidden in it is answered exactly as it always was.
+            Assert.Equal(before + "Total" + after, message("Total"));
+            Assert.Equal(before + longest + after, message(longest));
+
+            Assert.Equal(before + cut + after, message(tooLong));
+
+            string escaped = message(broken);
+
+            Assert.DoesNotContain((char)13, escaped);
+            Assert.DoesNotContain((char)10, escaped);
+            Assert.StartsWith(before + "x", escaped);
+            Assert.EndsWith("y" + after, escaped);
+        }
+
+        // Half of a surrogate pair is no character: escaped, so a store that writes UTF-8 can keep the record.
+        string lone = ErrorCode.JoinTargetNotFound("a" + (char)0xD83D + "b");
+
+        Assert.DoesNotContain((char)0xD83D, lone);
+        Assert.Equal("JoinTarget[a\\ud83db]NotFound", lone);
+
+        // A whole pair is a character and stays as written.
+        string pair = "a" + char.ConvertFromUtf32(0x1F600) + "b";
+
+        Assert.Equal($"JoinTarget[{pair}]NotFound", ErrorCode.JoinTargetNotFound(pair));
+    }
+
     [Fact]
     public void A_simulated_type_no_query_has_rows_of_is_refused_as_any_unusable_type()
     {

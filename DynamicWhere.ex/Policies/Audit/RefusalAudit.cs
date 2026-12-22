@@ -131,5 +131,8 @@ internal static class RefusalAudit
         category is UnicodeCategory.Control
             or UnicodeCategory.Format
             or UnicodeCategory.LineSeparator
-            or UnicodeCategory.ParagraphSeparator;
+            or UnicodeCategory.ParagraphSeparator
+
+            // Half of a pair with no other half: not text at all, and a store that writes UTF-8 refuses it.
+            or UnicodeCategory.Surrogate;
 }

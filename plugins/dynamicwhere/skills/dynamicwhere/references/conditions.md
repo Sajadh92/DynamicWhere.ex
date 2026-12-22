@@ -211,6 +211,12 @@ Date       ISO 8601 / year-first / a declared format (3.1.0)       ISO 8601 date
   - A `DateTime` member is compared against a `DateTime` literal and keeps the older time-zone behaviour: a value
     with `Z` or an offset converts to server local time first (on a +03:00 server `"2024-01-01T10:00:00Z"`
     compares as 13:00). Send it in the convention the column stores.
+    - That is a `timestamp without time zone`. Where the column is a `timestamp with time zone` — what Npgsql 6
+      and later map every `DateTime` to unless `Npgsql.EnableLegacyTimestampBehavior` is set — the provider takes
+      only a UTC value and refuses such a query (`ArgumentException`, "a UTC DateTime is required", or "Cannot
+      write DateTime with Kind=Unspecified"). Declare `DwDates.Configure(o => o.UtcDateTime = true)` (3.9.0): a
+      `DateTime` member is then read as a `DateTimeOffset` member is and compared with a `DateTime` of `Kind`
+      `Utc`. See "Date formats" below.
   - A nullable member is unwrapped under its guard (`f.Value`, `f.Value.Date`). A non-nullable member on the entity
     itself gets no guard, and `IsNull` / `IsNotNull` answer `false` / `true` — `WHERE FALSE` and no predicate on
     Npgsql, for `DateTime` and `DateTimeOffset` alike. Reached through a navigation (`Approval.ApprovedAt`), each
@@ -253,6 +259,7 @@ namespace DynamicWhere.ex.Source;
 public sealed class DwDateOptions
 {
     public IList<string> Formats { get; }   // .NET exact formats, read with InvariantCulture; read-only once configured
+    public bool UtcDateTime { get; set; }   // 3.9.0. false; true: DateTime members hold UTC instants. Throws once configured
     public bool IsFrozen { get; }
 }
 
@@ -271,7 +278,32 @@ DwDates.Configure(o => o.Formats.Add("dd/MM/yyyy"));                    // once,
 
 DwDates.Configure(new DwDateOptions().Bind(configuration.GetSection("DynamicWhere:Dates")));
 // appsettings.json: { "DynamicWhere": { "Dates": { "Formats": [ "dd/MM/yyyy", "dd/MM/yyyy HH:mm" ] } } }
+
+DwDates.Configure(o => o.UtcDateTime = true);                           // 3.9.0: DateTime columns are timestamptz
+// appsettings.json: { "DynamicWhere": { "Dates": { "UtcDateTime": true } } }
 ```
+
+- `UtcDateTime` (3.9.0), off by default. Off, a condition on a `DateTime` or `DateTime?` member compares wall-clock
+  time, as in every release before: the value is a `DateTime` of no kind. On, such a member is read the way a
+  `DateTimeOffset` member is — a value with no zone is UTC, a value with `Z` or an offset becomes the same instant in
+  UTC — and is compared with a `DateTime` of `Kind` `Utc`, sent as a parameter. `DataType.Date` compares the UTC day
+  on both sides: on Npgsql `date_trunc('day', col, 'UTC') = @p`.
+  - Turn it on where the columns are `timestamp with time zone`. Without it Npgsql refuses every `DataType.DateTime`
+    condition on such a member when the SQL is built and every `DataType.Date` one when it runs.
+  - One setting for the whole model. On, Npgsql refuses a `DateTime` member whose column is declared `timestamp
+    without time zone` ("Cannot write DateTime with Kind=UTC"), so a model holding both kinds of column has no
+    setting for both: give the instants a `DateTimeOffset` member. A `date` column runs either way.
+  - What it changes in meaning: a value with `Z` or an offset is its UTC instant and no longer the host's local wall
+    time, forced predicates and scopes written that way included. On a host at UTC+3, `>= 2026-09-01T00:00:00+03:00`
+    is from 31 August 21:00 UTC on, and from 1 September 00:00 off.
+  - A C# `DateTime` in `Values`: `Kind` `Utc` or `Unspecified` is taken as UTC; `Kind` `Local` keeps its offset under
+    `DataType.DateTime`, and under `DataType.Date` names the calendar day it was written for.
+  - A `DateTimeOffset` or `DateOnly` member, and a `Having` alias whose type is not known, are read as before. A
+    `Having` alias over `Minimum`, `Maximum`, `FirstOrDefault` or `LastOrDefault` of a `DateTime` member follows it.
+  - A provider with no time zones (SQLite, the in-memory provider, LINQ to objects) compares the clock reading and
+    ignores the kind of the stored value.
+  - Bound from configuration as `UtcDateTime` beside `Formats`; setting it after `Configure` throws
+    `InvalidOperationException`.
 
 - Declared formats are accepted **in addition to** ISO 8601 and year-first dates, which every deployment accepts.
 - `Configure` freezes the options and may be called once; a second call throws `InvalidOperationException`. Every

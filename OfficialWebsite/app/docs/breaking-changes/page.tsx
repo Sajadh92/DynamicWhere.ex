@@ -17,10 +17,21 @@ export default function Page() {
       <h1>Breaking Changes & Known Limitations</h1>
       <p>
         DynamicWhere.ex is intentionally opinionated about how queries are shaped.
-        The sixty-two points below cover constraints, surprises, and corner cases —
+        The sixty-three points below cover constraints, surprises, and corner cases —
         read them before designing an API around the library so you can pick the
         right entry points and avoid runtime exceptions in production.
       </p>
+      <Callout tone="danger" title="Visible changes in 3.9.0">
+        Point&nbsp;63 is new in <strong>3.9.0</strong>. A deployment can
+        declare that its <code>DateTime</code> members hold UTC instants, which
+        Npgsql&apos;s default <code>timestamp with time zone</code> mapping
+        needs before a date condition on such a member runs at all. It is off
+        unless declared, and nothing changes for a deployment that leaves it
+        off. No signature changes. Four error texts that carry a name the
+        caller wrote now cut it to 256 characters and escape what would break
+        a log line, and the strict tier answers one more unusable join target
+        as a target that does not exist.
+      </Callout>
       <Callout tone="danger" title="Visible changes in 3.8.0">
         Point&nbsp;62 is new in <strong>3.8.0</strong>. A request can name its
         root source with <code>From</code>, so one endpoint serves several
@@ -3190,7 +3201,78 @@ public LocalizedText Name { get; set; }`}</Code>
         join target.
       </p>
 
-      <h2 id="next">See also</h2>
+      <h2 id="utc-datetime">63. <code>DateTime</code> Members Can Be Declared UTC, and Echoed Names Are Bounded</h2>
+      <p>
+        New in <strong>3.9.0</strong>. A condition on a <code>DateTime</code>{" "}
+        member has always compared wall-clock time: the value is a{" "}
+        <code>DateTime</code> of no kind. That is what a{" "}
+        <code>timestamp without time zone</code> column holds. Npgsql 6 and
+        later map every <code>DateTime</code> to{" "}
+        <code>timestamp with time zone</code> unless{" "}
+        <code>Npgsql.EnableLegacyTimestampBehavior</code> is set, and take only
+        a UTC value for it, so on such a model every{" "}
+        <code>DataType.DateTime</code> condition was refused when the SQL was
+        built and every <code>DataType.Date</code> one when it ran.{" "}
+        <code>DwDateOptions.UtcDateTime</code> is the setting for that model;
+        see <Link href="/docs/enums/data-type#utc-datetime"><code>DataType</code> → <code>DateTime</code> members that hold UTC</Link>.
+      </p>
+      <ul>
+        <li>
+          <strong>Off by default, and off nothing changes.</strong> A
+          deployment on <code>timestamp without time zone</code> columns, or
+          one that sets the legacy switch, keeps every answer it had.
+        </li>
+        <li>
+          <strong>On, a zoned value means its instant.</strong> A value with{" "}
+          <code>Z</code> or an offset is its UTC instant and no longer the
+          host&apos;s local wall time, a forced predicate or scope written that
+          way included. On a host at UTC+3,{" "}
+          <code>&gt;= 2026-09-01T00:00:00+03:00</code> is from 31 August 21:00
+          UTC with the setting on, and from 1 September 00:00 with it off.{" "}
+          <code>DataType.Date</code> compares the UTC day.
+        </li>
+        <li>
+          <strong>One setting for the whole model.</strong> With it on, Npgsql
+          refuses a <code>DateTime</code> member whose column is declared{" "}
+          <code>timestamp without time zone</code>. A model holding both kinds
+          of column has no setting for both: give the instants a{" "}
+          <code>DateTimeOffset</code> member, which never needed the setting.
+        </li>
+        <li>
+          <strong>Four error texts bound the name they echo.</strong>{" "}
+          <code>{`JoinTarget[{target}]NotFound`}</code>,{" "}
+          <code>{`JoinAlias[{alias}]MustBeUnique`}</code>,{" "}
+          <code>{`HavingField[{f}]MustExistInAggregateByAliases`}</code> and{" "}
+          <code>{`SummaryOrderField[{f}]MustExistInGroupByFieldsOrAggregateByAliases`}</code>{" "}
+          carry at most the first 256 characters of the name, then{" "}
+          <code>…</code>, with control, format and separator characters and an
+          unpaired surrogate written as escapes. A name within the bound with
+          none of them is answered exactly as before. Code that parses the name
+          back out of such a message sees the difference only for a name no
+          real field or source has.
+        </li>
+        <li>
+          <strong>A join source that states no element type is refused.</strong>{" "}
+          <code>{`JoinSource[{target}]ElementTypeMustBeReferenceType`}</code>,
+          where the runtime&apos;s own <code>NullReferenceException</code> or{" "}
+          <code>ArgumentNullException</code> escaped before.
+        </li>
+        <li>
+          <strong>Under the strict tier, an unusable join target is hidden.</strong>{" "}
+          A listed join source that holds no rows of a class is answered with{" "}
+          <code>JoinTargetDenied</code>, as a name that matches nothing is,
+          where it was answered with{" "}
+          <code>{`JoinSource[{target}]ElementTypeMustBeReferenceType`}</code>.
+          The other tiers answer as before.
+        </li>
+      </ul>
+      <p>
+        <strong>What to check:</strong> a deployment on Npgsql without the
+        legacy switch whose date filters on <code>DateTime</code> members
+        fail, which now has a setting; and code that compares one of the four
+        messages above against a name longer than 256 characters.
+      </p>
+
       <h2 id="next">See also</h2>
       <ul>
         <li>

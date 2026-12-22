@@ -414,6 +414,17 @@ DwDates.Configure(new DwDateOptions().Bind(configuration.GetSection("DynamicWher
             </td>
           </tr>
           <tr>
+            <td><code>DwDateOptions.UtcDateTime</code></td>
+            <td>
+              <code>bool</code>, <code>false</code> by default (3.9.0).{" "}
+              <code>true</code> declares that <code>DateTime</code> members
+              hold UTC instants; see{" "}
+              <a href="#utc-datetime"><code>DateTime</code> members that hold UTC</a>.
+              Setting it once configured throws{" "}
+              <code>InvalidOperationException</code>.
+            </td>
+          </tr>
+          <tr>
             <td><code>DwDateOptions.IsFrozen</code></td>
             <td>
               <code>true</code> once the options have been handed to{" "}
@@ -456,6 +467,74 @@ DwDates.Configure(new DwDateOptions().Bind(configuration.GetSection("DynamicWher
         holds. Under <code>DataType.Date</code> it keeps no zone, so{" "}
         <code>DateTime.Today</code> compares the day it was written for rather
         than the UTC day of local midnight.
+      </Callout>
+
+      <h3 id="utc-datetime"><code>DateTime</code> members that hold UTC</h3>
+      <p>
+        New in <strong>3.9.0</strong>. A condition on a <code>DateTime</code>{" "}
+        member compares wall-clock time: the value handed to the provider is a{" "}
+        <code>DateTime</code> of no kind, which is what a{" "}
+        <code>timestamp without time zone</code> column holds. Npgsql 6 and
+        later map every <code>DateTime</code> to{" "}
+        <code>timestamp with time zone</code> unless{" "}
+        <code>Npgsql.EnableLegacyTimestampBehavior</code> is set, and take only
+        a UTC value for it. On such a model, declare it once at startup:
+      </p>
+      <Code lang="csharp">{`using DynamicWhere.ex.Source;
+
+DwDates.Configure(o => o.UtcDateTime = true);
+
+// Or from configuration, beside any formats.
+DwDates.Configure(new DwDateOptions().Bind(configuration.GetSection("DynamicWhere:Dates")));`}</Code>
+      <Code lang="json">{`{
+  "DynamicWhere": {
+    "Dates": {
+      "UtcDateTime": true
+    }
+  }
+}`}</Code>
+      <p>
+        With it on, a <code>DateTime</code> or <code>DateTime?</code> member is
+        read the way a <code>DateTimeOffset</code> member is: a value with no
+        zone is UTC, a value with <code>Z</code> or an offset becomes the same
+        instant in UTC, and the value compared is a <code>DateTime</code> of
+        kind <code>Utc</code>. <code>DataType.Date</code> compares the UTC day
+        on both sides.
+      </p>
+      <Callout tone="warn" title="One setting for the whole model">
+        <ul>
+          <li>
+            It is off unless declared, and a deployment that leaves it off
+            keeps every answer it had.
+          </li>
+          <li>
+            On, a value with <code>Z</code> or an offset means its instant, not
+            the host&apos;s local wall time. On a host at UTC+3,{" "}
+            <code>&gt;= 2026-09-01T00:00:00+03:00</code> is from 31 August
+            21:00 UTC on, and from 1 September 00:00 off. A forced predicate
+            written with an offset moves the same way.
+          </li>
+          <li>
+            On, Npgsql refuses a <code>DateTime</code> member whose column is
+            declared <code>timestamp without time zone</code>. A model that
+            holds both kinds of column has no setting for both: give the
+            instants a <code>DateTimeOffset</code> member, which never needed
+            the setting.
+          </li>
+          <li>
+            A C# <code>DateTime</code> in <code>Values</code> of kind{" "}
+            <code>Utc</code> or <code>Unspecified</code> is taken as UTC. One
+            of kind <code>Local</code> keeps its offset under{" "}
+            <code>DataType.DateTime</code>, and under{" "}
+            <code>DataType.Date</code> names the calendar day it was written
+            for.
+          </li>
+          <li>
+            A provider with no time zones (SQLite, the in-memory provider,
+            LINQ to objects) compares the clock reading and ignores the kind of
+            the stored value.
+          </li>
+        </ul>
       </Callout>
 
       <h2 id="json-examples">JSON examples per type</h2>

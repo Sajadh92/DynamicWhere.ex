@@ -150,7 +150,7 @@ internal static class ErrorCode
     /// A formatted error message indicating the invalid order field.
     /// </returns>
     public static string SummaryOrderFieldMustExistInGroupByOrAggregate(string fieldName) =>
-        $"SummaryOrderField[{fieldName}]MustExistInGroupByFieldsOrAggregateByAliases";
+        $"SummaryOrderField[{Named(fieldName)}]MustExistInGroupByFieldsOrAggregateByAliases";
 
     /// <summary>
     /// Indicates that an order field path ends on a collection whose elements are not simple values,
@@ -171,7 +171,7 @@ internal static class ErrorCode
     /// A formatted error message indicating the invalid Having field.
     /// </returns>
     public static string HavingFieldMustExistInAggregateByAlias(string fieldName) =>
-        $"HavingField[{fieldName}]MustExistInAggregateByAliases";
+        $"HavingField[{Named(fieldName)}]MustExistInAggregateByAliases";
 
     /// <summary>
     /// Indicates that a Select projection was asked for on a type it cannot construct.
@@ -247,7 +247,7 @@ internal static class ErrorCode
     /// <summary>
     /// Indicates that join aliases must be unique within a request.
     /// </summary>
-    public static string DuplicateJoinAlias(string alias) => $"JoinAlias[{alias}]MustBeUnique";
+    public static string DuplicateJoinAlias(string alias) => $"JoinAlias[{Named(alias)}]MustBeUnique";
 
     /// <summary>
     /// Indicates that a join alias collides with an existing property or alias on the root entity type.
@@ -262,7 +262,23 @@ internal static class ErrorCode
     /// <summary>
     /// Indicates that a join target could not be found in the supplied join sources dictionary.
     /// </summary>
-    public static string JoinTargetNotFound(string target) => $"JoinTarget[{target}]NotFound";
+    /// <remarks>
+    /// The name is text a caller wrote, so it is cut to 256 characters and every control, format, line
+    /// separator and paragraph separator character in it is written as its <c>\uXXXX</c> escape, as
+    /// <see cref="FromSourceNotFound"/> escapes a source name: the message stays bounded, and a line break in
+    /// a name cannot forge a second line in a log that writes it.
+    /// </remarks>
+    /// <param name="target">The join target, as the request wrote it.</param>
+    /// <returns>A formatted error message naming the target.</returns>
+    public static string JoinTargetNotFound(string target) =>
+        $"JoinTarget[{Named(target)}]NotFound";
+
+    /// <summary>
+    /// A name the caller wrote, as a message carries it: cut to 256 characters and marked as cut, with every
+    /// control, format and separator character escaped. A name within the bound with none of them is itself.
+    /// </summary>
+    private static string Named(string? name) =>
+        RefusalAudit.Escaped(RefusalAudit.Cut(name ?? string.Empty, DynamicWhere.ex.Source.FromQueryEngine.MaxNameLength));
 
     /// <summary>
     /// Indicates that a join was requested without providing any join sources dictionary.

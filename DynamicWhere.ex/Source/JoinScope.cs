@@ -123,9 +123,11 @@ internal sealed class JoinScope
                     throw new LogicException(ErrorCode.JoinTargetNotFound(targetName));
                 }
 
-                Type elementType = matched.ElementType;
+                // A hand-written IQueryable may answer no element type at all: refused as any other source
+                // that holds no rows of a class, not left to fail on the null.
+                Type? elementType = matched.ElementType;
 
-                if (!elementType.IsClass || elementType == typeof(string))
+                if (elementType is null || !elementType.IsClass || elementType == typeof(string))
                 {
                     throw new LogicException(ErrorCode.JoinSourceMustBeClassType(targetName));
                 }

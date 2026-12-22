@@ -526,6 +526,97 @@ public class PolicyTestController : ControllerBase
     }
 
     /// <summary>
+    /// A required field named only on one side of an OR does not satisfy the requirement.
+    /// </summary>
+    [HttpGet("injection/required-filter-in-or")]
+    public async Task<ActionResult<PerformanceResult>> TestRequiredFilterInsideOr()
+    {
+        DwPolicyContext caller = await CallerAsync();
+
+        return await Refuses(
+            "Injection - [DwRequireWhere] named only inside an OR",
+            PolicyErrorCode.RequiredFilterMissing,
+            "Department = X OR Position = Y reads every department through its second branch, so the "
+            + "requirement is not met: it asks for a condition every row has to pass, one reachable "
+            + "through AND alone.",
+            async () =>
+            {
+                ConditionGroup either = InPosition("Engineering", "Senior Engineer");
+
+                either.Connector = Connector.Or;
+
+                await _context.Employees
+                    .ApplyPolicy(caller)
+                    .ToListAsync(new Filter { ConditionGroup = either, Selects = ["Id", "FirstName"] });
+            });
+    }
+
+    /// <summary>
+    /// The forced predicate holds over the whole of the caller's filter, an OR inside it included.
+    /// </summary>
+    [HttpGet("injection/forced-predicate-with-or")]
+    public async Task<ActionResult<PerformanceResult>> TestForcedPredicateWithOr()
+    {
+        DwPolicyContext caller = await CallerAsync();
+
+        return await Allows(
+            "Injection - [DwForceWhere] around a caller's OR",
+            "Department = Engineering AND (Position = A OR Position = B) is scoped as "
+            + "(caller's whole filter) AND IsActive = true. Were the forced predicate ANDed onto the "
+            + "last branch alone, the other branch would return former employees.",
+            async () =>
+            {
+                List<string> positions = await _context.Employees
+                    .Where(e => e.Department == "Engineering")
+                    .Select(e => e.Position).Distinct().OrderBy(p => p).ToListAsync();
+
+                ConditionGroup group = InDepartment();
+
+                group.SubConditionGroups.Add(new ConditionGroup
+                {
+                    Sort = 1,
+                    Connector = Connector.Or,
+                    Conditions = positions.Select((position, index) => new Condition
+                    {
+                        Sort = index + 1,
+                        Field = "Position",
+                        DataType = DataType.Text,
+                        Operator = Operator.Equal,
+                        Values = [position]
+                    }).ToList()
+                });
+
+                FilterResult<Employee> result = await _context.Employees
+                    .ApplyPolicy(caller)
+                    .ToListAsync(new Filter { ConditionGroup = group, Selects = ["Id", "FirstName", "IsActive"] });
+
+                int serving = await _context.Employees.CountAsync(e => e.Department == "Engineering" && e.IsActive);
+                int former = await _context.Employees.CountAsync(e => e.Department == "Engineering" && !e.IsActive);
+                List<Employee> rows = result.Data ?? [];
+
+                if (former == 0)
+                {
+                    throw new InvalidOperationException("The seed holds no former engineer, so this proves nothing.");
+                }
+
+                if (result.TotalCount != serving || rows.Exists(e => !e.IsActive))
+                {
+                    throw new InvalidOperationException(
+                        $"FAILED OPEN. The OR returned {result.TotalCount} rows where {serving} engineers serve; "
+                        + $"{former} former engineers match the unscoped filter.");
+                }
+
+                return new
+                {
+                    result.TotalCount,
+                    ServingEngineers = serving,
+                    FormerEngineersTheUnscopedFilterWouldAdd = former,
+                    EveryRowIsActive = rows.TrueForAll(e => e.IsActive)
+                };
+            });
+    }
+
+    /// <summary>
     /// A field addressed by its alias resolves, and comes back under the alias.
     /// </summary>
     [HttpGet("injection/alias-round-trip")]

@@ -72,6 +72,18 @@ internal static class DateValue
     private static readonly Regex DayOrMonthFirst = new(
         @"^\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}(?!\d)", RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
+    /// <summary>
+    /// True when the member is a <see cref="DateTime"/> the deployment declared to hold UTC instants
+    /// (<see cref="DwDateOptions.UtcDateTime"/>): its value is then read as a <see cref="DateTimeOffset"/>
+    /// member's is and compared as a <see cref="DateTime"/> of <see cref="DateTimeKind.Utc"/>.
+    /// </summary>
+    /// <param name="memberType">The member's CLR type, or null where it is not known.</param>
+    /// <param name="options">The date options in force.</param>
+    internal static bool IsUtcDateTime(Type? memberType, DwDateOptions options) =>
+        options.UtcDateTime
+        && memberType is not null
+        && (Nullable.GetUnderlyingType(memberType) ?? memberType) == typeof(DateTime);
+
     /// <summary>Classifies a member's type.</summary>
     /// <param name="memberType">The member's CLR type, or null where it is not known.</param>
     internal static Kind KindOf(Type? memberType)
@@ -120,7 +132,8 @@ internal static class DateValue
     internal static string Read(string value, Type? memberType, string? field, DwDateOptions options)
     {
         string text = (value ?? string.Empty).Trim();
-        Kind kind = KindOf(memberType);
+        // A DateTime member declared to hold UTC is read as an instant, exactly as an offset member is.
+        Kind kind = IsUtcDateTime(memberType, options) ? Kind.Offset : KindOf(memberType);
 
         HashSet<string> readings = new(StringComparer.Ordinal);
 

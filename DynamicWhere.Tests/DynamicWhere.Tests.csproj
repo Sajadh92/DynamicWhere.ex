@@ -117,6 +117,9 @@
          at run time, and its joins, segments and asynchronous reads take the paths above that differ between
          6 and 8. It carries its own SQLite model. -->
     <Compile Include="FromTests.cs" />
+    <!-- Kept: the UtcDateTime literal goes through the expression parser, whose version differs on the floor.
+         No container: SQLite and LINQ to objects only. -->
+    <Compile Include="UtcDateTimeValueTests.cs" />
     <Compile Remove="Policies/EfPolicyModelTests.cs" />
     <Compile Remove="Policies/EfPolicyStoreTests.cs" />
     <Compile Remove="Policies/EfStoreConformanceTests.cs" />

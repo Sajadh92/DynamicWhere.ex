@@ -38,7 +38,7 @@ DynamicWhere.ex.Policies.AspNetCore           MapDwPolicyAdmin, claims adapter, 
 Namespace of every public type:
 
 ```
-DynamicWhere.ex.Source                    Extension (all core extension methods), DwDates, DwDateOptions (date formats, 3.1.0)
+DynamicWhere.ex.Source                    Extension (all core extension methods), DwDates, DwDateOptions (date formats, 3.1.0; UtcDateTime, 3.9.0)
                                           JoinedQuery<T> (a joined chain, 3.7.0)
                                           DwText, DwTextOptions (case-insensitive matching, 3.5.0)
 DynamicWhere.ex.Classes.Core              JoinBy JoinCondition (3.6.0) Condition ConditionGroup GroupBy AggregateBy

@@ -48,14 +48,28 @@
       <Company>Sajjad H. Al-Khafaji</Company>
       <Copyright>Free Forever — Copyright © Sajjad H. Al-Khafaji</Copyright>
       <PackageLicenseExpression>MIT</PackageLicenseExpression>
-      <Version>3.8.0</Version>
+      <Version>3.9.0</Version>
       <PackageProjectUrl>https://doc.dynamicwhere.com</PackageProjectUrl>
       <RepositoryType>git</RepositoryType>
       <RepositoryBranch>master</RepositoryBranch>
       <RepositoryUrl>https://github.com/Sajadh92/DynamicWhere.ex</RepositoryUrl>
       <PackageIcon>icon.png</PackageIcon>
       <PackageReadmeFile>README.md</PackageReadmeFile>
-      <PackageReleaseNotes>v3.8.0 — One endpoint can serve several tables: a Filter, a Summary or a Segment names its root source with From, and runs on a dictionary of named sources under the policy of the source it names.
+      <PackageReleaseNotes>v3.9.0 — Date conditions on a DateTime member now work where the column is a timestamp with time zone, the default mapping of Npgsql 6 and later.
+
+New: DwDateOptions.UtcDateTime, off by default. Set it once with DwDates.Configure(o =&gt; o.UtcDateTime = true), or bind "UtcDateTime" from configuration beside the formats. On, a DateTime or DateTime? member is read as a DateTimeOffset member is: a value with no zone is UTC, a value with Z or an offset becomes the same instant in UTC, and the value compared is a DateTime of Kind Utc. DataType.Date compares the UTC day. Without it, Npgsql refused every DataType.DateTime or DataType.Date condition on such a member, since it takes only a UTC value for a timestamp with time zone. Off, nothing changes.
+
+One setting for the whole model: with it on, Npgsql refuses a DateTime member whose column is declared timestamp without time zone, so a model holding both kinds has no setting for both. Give the instants a DateTimeOffset member, which never needed the setting. With it on, a value written with Z or an offset means its instant and no longer the host's local wall time, a forced predicate written that way included.
+
+Fixed: a join source that states no element type is refused with JoinSource[...]ElementTypeMustBeReferenceType, guarded and unguarded, where a NullReferenceException or an ArgumentNullException escaped. A C# DateTime of Kind Local placed in Values is validated in the written form the builder reads, so validation no longer accepts a value the builder then refuses.
+
+Changed, answers only: JoinTarget[...]NotFound, JoinAlias[...]MustBeUnique, HavingField[...]MustExistInAggregateByAliases and SummaryOrderField[...]MustExistInGroupByFieldsOrAggregateByAliases carry at most the first 256 characters of the name the caller wrote, then an ellipsis, with control, format and separator characters and an unpaired surrogate written as escapes, so a hostile name can neither flood a log nor forge a line in it. A name within the bound with none of them is answered as before. The trace reason for an unknown join target is escaped the same way.
+
+Changed, under a policy: the strict tier answers a join target that holds no rows of a class with JoinTargetDenied, as it answers a name that matches nothing, where it answered JoinSource[...]ElementTypeMustBeReferenceType. The other tiers answer as before.
+
+No signature changes. 4,030 tests, 3,049 of them against EF Core 6.0.22.
+
+v3.8.0 — One endpoint can serve several tables: a Filter, a Summary or a Segment names its root source with From, and runs on a dictionary of named sources under the policy of the source it names.
 
 New: Filter.From, Summary.From and Segment.From, and 13 extension methods on IReadOnlyDictionary&lt;string, IQueryable&gt;: From&lt;T&gt;, returning IQueryable&lt;T&gt;, and FilterDynamic, ToListDynamic, ToListAsyncDynamic, Summary, ToList and ToListAsync. A name is trimmed and matched ignoring case, one that two keys answer to is refused, and the request's joins resolve against the same dictionary. A call on IQueryable&lt;T&gt; never reads From.
 

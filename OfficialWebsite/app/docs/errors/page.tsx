@@ -360,12 +360,12 @@ export default function Page() {
           <tr>
             <td><code>SummaryOrderFieldMustExistInGroupByOrAggregate(f)</code></td>
             <td><code>{`SummaryOrderField[{f}]MustExistInGroupByFieldsOrAggregateByAliases`}</code></td>
-            <td>Order on a non‑grouped, non‑aggregated field</td>
+            <td>Order on a non‑grouped, non‑aggregated field. The name is cut and escaped as a join target&apos;s is (3.9.0)</td>
           </tr>
           <tr>
             <td><code>HavingFieldMustExistInAggregateByAlias(f)</code></td>
             <td><code>{`HavingField[{f}]MustExistInAggregateByAliases`}</code></td>
-            <td><code>Having</code> references an unknown alias</td>
+            <td><code>Having</code> references an unknown alias. The name is cut and escaped as a join target&apos;s is (3.9.0)</td>
           </tr>
           <tr>
             <td><code>OrderFieldCannotEndOnComplexCollection(f)</code></td>
@@ -442,7 +442,7 @@ export default function Page() {
           <tr>
             <td><code>JoinTargetNotFound(target)</code></td>
             <td><code>{`JoinTarget[{target}]NotFound`}</code></td>
-            <td><code>JoinBy.Target</code> is absent from <code>joinSources</code> (or matches multiple keys ambiguously by case). Under <code>ApplyPolicy</code> the message names a target by at most its first 256 characters, with <code>…</code> after them when it was longer (3.8.0)</td>
+            <td><code>JoinBy.Target</code> is absent from <code>joinSources</code> (or matches multiple keys ambiguously by case). The message names a target by at most its first 256 characters, with <code>…</code> after them when it was longer, and writes its control, format and separator characters and any unpaired surrogate as escapes: under <code>ApplyPolicy</code> since 3.8.0, everywhere since 3.9.0</td>
           </tr>
           <tr>
             <td><code>JoinSourcesRequired</code></td>
@@ -477,7 +477,7 @@ export default function Page() {
           <tr>
             <td><code>JoinSourceMustBeClassType(target)</code></td>
             <td><code>{`JoinSource[{target}]ElementTypeMustBeReferenceType`}</code></td>
-            <td>A target <code>IQueryable</code> in <code>joinSources</code> has a value-type element instead of a reference type. Under <code>ApplyPolicy</code>, also a target that is not an <code>IQueryable&lt;T&gt;</code> of its own element type, as a wrapper that is not generic is not (3.8.0)</td>
+            <td>A target <code>IQueryable</code> in <code>joinSources</code> has a value-type element instead of a reference type, or states no element type at all (3.9.0). Under <code>ApplyPolicy</code>, also a target that is not an <code>IQueryable&lt;T&gt;</code> of its own element type, as a wrapper that is not generic is not (3.8.0); the strict tier answers each of these with <code>JoinTargetDenied</code> instead (3.9.0)</td>
           </tr>
           <tr>
             <td><code>JoinProviderMismatch(target)</code></td>

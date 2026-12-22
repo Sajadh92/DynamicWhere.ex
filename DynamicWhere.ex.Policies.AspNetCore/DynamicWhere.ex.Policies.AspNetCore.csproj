@@ -31,8 +31,10 @@
     <Company>Sajjad H. Al-Khafaji</Company>
     <Copyright>Free Forever — Copyright © Sajjad H. Al-Khafaji</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>3.8.0</Version>
-    <PackageReleaseNotes>v3.8.0 — Released in lockstep with DynamicWhere.ex 3.8.0, which it now requires. No API change in this package. POST /schema carries refusesFrom, true for an entity declaring [DwEntity(RefuseFrom = true)], which a single-endpoint request may join and may not name as its from. POST /simulate still simulates by entity and does not read a from in the body: PolicySimulator's fromSources overloads are called from code.
+    <Version>3.9.0</Version>
+    <PackageReleaseNotes>v3.9.0 — Released in lockstep with DynamicWhere.ex 3.9.0, which it now requires. No change in this package. The core's new DwDateOptions.UtcDateTime takes nothing from a store.
+
+v3.8.0 — Released in lockstep with DynamicWhere.ex 3.8.0, which it now requires. No API change in this package. POST /schema carries refusesFrom, true for an entity declaring [DwEntity(RefuseFrom = true)], which a single-endpoint request may join and may not name as its from. POST /simulate still simulates by entity and does not read a from in the body: PolicySimulator's fromSources overloads are called from code.
 
 v3.7.0 — Released in lockstep with DynamicWhere.ex 3.7.0, which it now requires. No change in this package: the core's new Join extension is called from code, and POST /simulate reads joins in a filter or a summary as before.
 

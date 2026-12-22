@@ -4,7 +4,7 @@
 > opt-in field-level policy layer that decides what each caller may filter, sort, select, group,
 > aggregate and see, and a reflection cache that needs no setup.
 >
-> Version 3.8.0 · targets net6.0 · runs on .NET 6, 7, 8, 9, 10 · EF Core 6+ · MIT
+> Version 3.9.0 · targets net6.0 · runs on .NET 6, 7, 8, 9, 10 · EF Core 6+ · MIT
 > Docs: https://doc.dynamicwhere.com · Source: https://github.com/Sajadh92/DynamicWhere.ex
 
 This file is the whole library in one pass: every public type and member of the four packages, the
@@ -14,7 +14,7 @@ library. No other page is needed; where another page disagrees with this file, t
 Where a name is not in this file, it does not exist — do not invent members.
 
 ```
-dotnet add package DynamicWhere.ex --version 3.8.0
+dotnet add package DynamicWhere.ex --version 3.9.0
 dotnet add package DynamicWhere.ex.Policies.Redis                 # optional, same version as the core
 dotnet add package DynamicWhere.ex.Policies.EntityFrameworkCore   # optional, same version as the core
 dotnet add package DynamicWhere.ex.Policies.AspNetCore            # optional, same version as the core
@@ -105,7 +105,7 @@ DynamicWhere.ex.Policies.AspNetCore           MapDwPolicyAdmin, claims adapter, 
 Namespace of every public type:
 
 ```
-DynamicWhere.ex.Source                    Extension (all core extension methods), DwDates, DwDateOptions (date formats, 3.1.0)
+DynamicWhere.ex.Source                    Extension (all core extension methods), DwDates, DwDateOptions (date formats, 3.1.0; UtcDateTime, 3.9.0)
                                           JoinedQuery<T> (a joined chain, 3.7.0)
                                           DwText, DwTextOptions (case-insensitive matching, 3.5.0)
 DynamicWhere.ex.Classes.Core              JoinBy JoinCondition (3.6.0) Condition ConditionGroup GroupBy AggregateBy
@@ -526,6 +526,12 @@ Date       ISO 8601 / year-first / a declared format (3.1.0)       ISO 8601 date
   - A `DateTime` member is compared against a `DateTime` literal and keeps the older time-zone behaviour: a value
     with `Z` or an offset converts to server local time first (on a +03:00 server `"2024-01-01T10:00:00Z"`
     compares as 13:00). Send it in the convention the column stores.
+    - That is a `timestamp without time zone`. Where the column is a `timestamp with time zone` — what Npgsql 6
+      and later map every `DateTime` to unless `Npgsql.EnableLegacyTimestampBehavior` is set — the provider takes
+      only a UTC value and refuses such a query (`ArgumentException`, "a UTC DateTime is required", or "Cannot
+      write DateTime with Kind=Unspecified"). Declare `DwDates.Configure(o => o.UtcDateTime = true)` (3.9.0): a
+      `DateTime` member is then read as a `DateTimeOffset` member is and compared with a `DateTime` of `Kind`
+      `Utc`. See "Date formats" below.
   - A nullable member is unwrapped under its guard (`f.Value`, `f.Value.Date`). A non-nullable member on the entity
     itself gets no guard, and `IsNull` / `IsNotNull` answer `false` / `true` — `WHERE FALSE` and no predicate on
     Npgsql, for `DateTime` and `DateTimeOffset` alike. Reached through a navigation (`Approval.ApprovedAt`), each
@@ -568,6 +574,7 @@ namespace DynamicWhere.ex.Source;
 public sealed class DwDateOptions
 {
     public IList<string> Formats { get; }   // .NET exact formats, read with InvariantCulture; read-only once configured
+    public bool UtcDateTime { get; set; }   // 3.9.0. false; true: DateTime members hold UTC instants. Throws once configured
     public bool IsFrozen { get; }
 }
 
@@ -586,7 +593,32 @@ DwDates.Configure(o => o.Formats.Add("dd/MM/yyyy"));                    // once,
 
 DwDates.Configure(new DwDateOptions().Bind(configuration.GetSection("DynamicWhere:Dates")));
 // appsettings.json: { "DynamicWhere": { "Dates": { "Formats": [ "dd/MM/yyyy", "dd/MM/yyyy HH:mm" ] } } }
+
+DwDates.Configure(o => o.UtcDateTime = true);                           // 3.9.0: DateTime columns are timestamptz
+// appsettings.json: { "DynamicWhere": { "Dates": { "UtcDateTime": true } } }
 ```
+
+- `UtcDateTime` (3.9.0), off by default. Off, a condition on a `DateTime` or `DateTime?` member compares wall-clock
+  time, as in every release before: the value is a `DateTime` of no kind. On, such a member is read the way a
+  `DateTimeOffset` member is — a value with no zone is UTC, a value with `Z` or an offset becomes the same instant in
+  UTC — and is compared with a `DateTime` of `Kind` `Utc`, sent as a parameter. `DataType.Date` compares the UTC day
+  on both sides: on Npgsql `date_trunc('day', col, 'UTC') = @p`.
+  - Turn it on where the columns are `timestamp with time zone`. Without it Npgsql refuses every `DataType.DateTime`
+    condition on such a member when the SQL is built and every `DataType.Date` one when it runs.
+  - One setting for the whole model. On, Npgsql refuses a `DateTime` member whose column is declared `timestamp
+    without time zone` ("Cannot write DateTime with Kind=UTC"), so a model holding both kinds of column has no
+    setting for both: give the instants a `DateTimeOffset` member. A `date` column runs either way.
+  - What it changes in meaning: a value with `Z` or an offset is its UTC instant and no longer the host's local wall
+    time, forced predicates and scopes written that way included. On a host at UTC+3, `>= 2026-09-01T00:00:00+03:00`
+    is from 31 August 21:00 UTC on, and from 1 September 00:00 off.
+  - A C# `DateTime` in `Values`: `Kind` `Utc` or `Unspecified` is taken as UTC; `Kind` `Local` keeps its offset under
+    `DataType.DateTime`, and under `DataType.Date` names the calendar day it was written for.
+  - A `DateTimeOffset` or `DateOnly` member, and a `Having` alias whose type is not known, are read as before. A
+    `Having` alias over `Minimum`, `Maximum`, `FirstOrDefault` or `LastOrDefault` of a `DateTime` member follows it.
+  - A provider with no time zones (SQLite, the in-memory provider, LINQ to objects) compares the clock reading and
+    ignores the kind of the stored value.
+  - Bound from configuration as `UtcDateTime` beside `Formats`; setting it after `Configure` throws
+    `InvalidOperationException`.
 
 - Declared formats are accepted **in addition to** ISO 8601 and year-first dates, which every deployment accepts.
 - `Configure` freezes the options and may be called once; a second call throws `InvalidOperationException`. Every
@@ -1026,7 +1058,7 @@ are dynamic); a synchronous Segment; `Select`, `Where`, `Order`, `Page`, `Group`
   `[DwEntity(RequirePolicy = true)]` guard for the source's row type → `PolicyRequired`; then everything the typed
   method checks. `<from>` is the trimmed name as the request sent it.
   - In the two messages that carry `<from>`, every character of the name in Unicode category Control (Cc), Format
-    (Cf), Line Separator (Zl) or Paragraph Separator (Zp) is written as `\u` and four lowercase hex digits, as the
+    (Cf), Line Separator (Zl) or Paragraph Separator (Zp), and since 3.9.0 a surrogate with no other half, is written as `\u` and four lowercase hex digits, as the
     refusal audit writes a path (section 22): a line feed as `\u000a`, a NUL as `\u0000`. The name is text a
     caller wrote, and a line break in it would start a line of its own in a log that writes the message. A name
     with no such character is answered as it was sent.
@@ -1468,14 +1500,21 @@ JoinMustHasValidAlias                                                  Alias emp
 JoinAlias[<alias>]CollidesWithRootMember                               Alias matches a root property or [DwAlias]; not raised
                                                                        under DwTier.Strict for a value the caller may use in
                                                                        no clause
-JoinAlias[<alias>]MustBeUnique                                         duplicate JoinBy.Alias (case-insensitive)
+JoinAlias[<alias>]MustBeUnique                                         duplicate JoinBy.Alias (case-insensitive). <alias> is cut
+                                                                       and escaped as <target> below (3.9.0)
 JoinMustHasValidTarget                                                 Target null or whitespace
 JoinTarget[<target>]NotFound                                           Target missing from joinSources (or ambiguous case match).
-                                                                       Under ApplyPolicy <target> is at most the first 256
-                                                                       characters of the name, then … when it was longer (3.8.0)
-JoinSource[<target>]ElementTypeMustBeReferenceType                     joinSources entry element type is a value type. Under
-                                                                       ApplyPolicy, also an entry that is not an IQueryable<T>
-                                                                       of its own element type (3.8.0, section 17)
+                                                                       <target> is at most the first 256 characters of the name,
+                                                                       then … when it was longer, with its control, format and
+                                                                       separator characters and any unpaired surrogate written
+                                                                       as escapes: under ApplyPolicy since 3.8.0, everywhere
+                                                                       since 3.9.0
+JoinSource[<target>]ElementTypeMustBeReferenceType                     joinSources entry element type is a value type, or an
+                                                                       entry that states no element type (3.9.0; a
+                                                                       NullReferenceException until then). Under ApplyPolicy,
+                                                                       also an entry that is not an IQueryable<T> of its own
+                                                                       element type (3.8.0, section 17); DwTier.Strict answers
+                                                                       each of these with JoinTargetDenied instead (3.9.0)
 JoinSource[<target>]QueryProviderMismatch                              mixes EnumerableQuery and EF Core database IQueryable
 JoinMustHasAtLeastOneOnCondition                                       JoinBy.On null or empty
 JoinMustHasAtMost[8]OnConditions                                       more than eight On conditions
@@ -1543,7 +1582,8 @@ OrderField[<field>]CannotEndOnCollectionOfComplexElements              an order 
 PageNumberMustBeGreaterThanZero                                        PageNumber <= 0
 PageSizeMustBeGreaterThanZero                                          PageSize <= 0
 SummaryOrderField[<field>]MustExistInGroupByFieldsOrAggregateByAliases a Summary order field is neither a group field nor an Alias
-HavingField[<field>]MustExistInAggregateByAliases                      a Having field is not an Alias
+HavingField[<field>]MustExistInAggregateByAliases                      a Having field is not an Alias. In both, <field> is cut
+                                                                       to 256 characters and escaped as a join <target> is (3.9.0)
 ListOfConditionsSetsMustHasUniqueSortValue                             two ConditionSets share Sort
 ConditionsSetOfIndex[1-N]MustHasIntersection                           a ConditionSet after the first (by Sort) has Intersection null
 Unsupported combination of DataType '<DataType>' and Operator '<Operator>'.     a pair outside the section 4 table
@@ -4698,7 +4738,7 @@ DwAuditEvent                                        sealed class
   - `Feature` and `Tier` = the refusal's own, so a store provider's refusal reports `All` and `Strict`;
   - `Subjects` and `Purpose` = the context's;
   - `FieldPath` = the field the refusal was about, as its canonical path, in both tiers. A `FieldDeniedFor*`, `OperatorNotAllowed` or `RequiredFilterMissing` refusal, a `CapExceeded` refusal from `MaxNavigationDepth`, the audit buffer's refusal whichever code it carries, and `MissingContextValue`, which records the scoped field, are all recorded under the path although the refusal itself named the caller's alias or, under `Strict`, said `"*"`. A name that matches nothing (`Strict`) is recorded as the caller sent it, trimmed and with empty segments dropped. Every other refusal records its own `FieldPath` (section 30): `"*"` for a whole-request refusal such as `QueryStringDenied`, `QueryCostExceeded`, `SelectsRefused` (3.5.0), a cap on the request's size or `ApplyPolicy`'s `PolicyContextNotPrepared`; the entity's short type name for a store provider's refusal; the name as written for `AmbiguousFieldName`.
-  - The recorded path is cut to its first 256 characters followed by `…` (3.1.0). Then every character in Unicode category Control (Cc), Format (Cf), Line Separator (Zl) or Paragraph Separator (Zp) is written as `\u` and four lowercase hex digits: a line feed as `\u000a`, U+2028 as `\u2028`, U+202E as `\u202e`. A character outside the Basic Multilingual Plane is judged whole, and both halves of its surrogate pair are escaped. A name that matches nothing is text the caller wrote: a line break in it would forge a second entry in a log written one event per line, a format character such as U+202E would reverse the text after it without showing itself, and a name a megabyte long would be kept whole.
+  - The recorded path is cut to its first 256 characters followed by `…` (3.1.0). Then every character in Unicode category Control (Cc), Format (Cf), Line Separator (Zl) or Paragraph Separator (Zp), and since 3.9.0 a surrogate with no other half, is written as `\u` and four lowercase hex digits: a line feed as `\u000a`, U+2028 as `\u2028`, U+202E as `\u202e`. A character outside the Basic Multilingual Plane is judged whole, and both halves of its surrogate pair are escaped. A name that matches nothing is text the caller wrote: a line break in it would forge a second entry in a log written one event per line, a format character such as U+202E would reverse the text after it without showing itself, and a name a megabyte long would be kept whole.
 - Written at most once per refusal, from an exception filter: the refusal is never changed, caught or swallowed.
 - A full buffer (`Caps.MaxAuditEvents`) records nothing, and the original refusal is still thrown.
 - Not written:
@@ -5317,7 +5357,7 @@ DwPolicyContext caller = await DwPolicy.PrepareAsync(new DwPolicyContext().WithS
 ## 27. Redis package — DynamicWhere.ex.Policies.Redis
 
 ```
-net6.0   dependencies: DynamicWhere.ex 3.8.0, StackExchange.Redis 2.8.24   namespace DynamicWhere.ex.Policies.Redis
+net6.0   dependencies: DynamicWhere.ex 3.9.0, StackExchange.Redis 2.8.24   namespace DynamicWhere.ex.Policies.Redis
 
 new RedisPolicyStore(IConnectionMultiplexer redis, string? prefix = null, Func<string, Type?>? resolveType = null)
     : IDwPolicyWritableStore
@@ -5378,7 +5418,7 @@ DwPolicy.Configure(options, await StorePolicyProvider.CreateAsync(store, options
 ## 28. Entity Framework Core package — DynamicWhere.ex.Policies.EntityFrameworkCore
 
 ```
-net6.0   dependencies: DynamicWhere.ex 3.8.0, Microsoft.EntityFrameworkCore.Relational 6.0.22
+net6.0   dependencies: DynamicWhere.ex 3.9.0, Microsoft.EntityFrameworkCore.Relational 6.0.22
 namespace DynamicWhere.ex.Policies.EntityFrameworkCore      no raw SQL; any EF Core relational provider; ships no migrations
 
 new EfPolicyStore(Func<DbContext> contexts, Func<string, Type?>? resolveType = null)    : IDwPolicyWritableStore
@@ -5467,7 +5507,7 @@ EfTokenVault:
 ## 29. ASP.NET Core package — DynamicWhere.ex.Policies.AspNetCore
 
 ```
-net6.0   dependencies: DynamicWhere.ex 3.8.0, FrameworkReference Microsoft.AspNetCore.App
+net6.0   dependencies: DynamicWhere.ex 3.9.0, FrameworkReference Microsoft.AspNetCore.App
 namespace DynamicWhere.ex.Policies.AspNetCore
 ```
 
@@ -6638,6 +6678,26 @@ MemoryCalculationInput
 ### History
 
 ```
+3.9.0   Date conditions on a DateTime member work where the column is a timestamp with time zone.
+        - New. DwDateOptions.UtcDateTime (bool, false), set in DwDates.Configure or bound from configuration as
+          "UtcDateTime". On, a DateTime or DateTime? member is read as a DateTimeOffset member is and compared with
+          a DateTime of Kind Utc, which is what Npgsql's default mapping of DateTime requires: without it every
+          DataType.DateTime or DataType.Date condition on such a member was refused by the provider. Off, nothing
+          changes. Section 6, "Date formats".
+        - Fixed. A join source that states no element type is refused with
+          JoinSource[<target>]ElementTypeMustBeReferenceType, guarded and unguarded, where it threw
+          NullReferenceException or ArgumentNullException.
+        - Fixed. A C# DateTime of Kind Local in Values is validated in the same written form the builder reads, so
+          validation no longer accepts a value the builder then refuses.
+        - Changed, answers only. JoinTarget[<target>]NotFound, JoinAlias[<alias>]MustBeUnique,
+          HavingField[<field>]MustExistInAggregateByAliases and
+          SummaryOrderField[<field>]MustExistInGroupByFieldsOrAggregateByAliases carry at most the first 256
+          characters of the name, then …, with control, format and separator characters and an unpaired surrogate
+          escaped. A name within the bound with none of them is answered as before. Section 8.
+        - Changed, under a policy. DwTier.Strict answers a join target that holds no rows of a class with
+          JoinTargetDenied, as it answers a name that matches nothing, where it answered
+          JoinSource[<target>]ElementTypeMustBeReferenceType; the trace reason for an unknown join target is
+          escaped as the error is. Section 17.
 3.8.0   One endpoint can serve several tables: a request names its root source with From, under the policy of the
         source it names.
         - New. Filter.From, Summary.From and Segment.From (string?), copied by Clone(), and 13 Extension methods on

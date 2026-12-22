@@ -8,7 +8,7 @@
     {
       "name": "dynamicwhere",
       "source": "./plugins/dynamicwhere",
-      "description": "Helps Claude write correct C# and JSON for DynamicWhere.ex, the .NET library for dynamic filtering, sorting, paging, joins and grouping on Entity Framework Core. Holds the complete API reference, split by topic, so Claude reads only what a task needs: queries, field-level policies, errors and the reflection cache."
+      "description": "Helps Claude write correct C# and JSON for DynamicWhere.ex, the .NET library that turns a JSON filter into an EF Core query: dynamic filter, sort, paging, joins and grouping over IQueryable and Entity Framework Core (EF Core), driven by client input. Holds the complete API reference, split by topic, so Claude reads only what a task needs: queries, field-level policies, errors and the reflection cache."
     }
   ]
 }

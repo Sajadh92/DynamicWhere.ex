@@ -219,7 +219,7 @@ are dynamic); a synchronous Segment; `Select`, `Where`, `Order`, `Page`, `Group`
   `[DwEntity(RequirePolicy = true)]` guard for the source's row type → `PolicyRequired`; then everything the typed
   method checks. `<from>` is the trimmed name as the request sent it.
   - In the two messages that carry `<from>`, every character of the name in Unicode category Control (Cc), Format
-    (Cf), Line Separator (Zl) or Paragraph Separator (Zp) is written as `\u` and four lowercase hex digits, as the
+    (Cf), Line Separator (Zl) or Paragraph Separator (Zp), and since 3.9.0 a surrogate with no other half, is written as `\u` and four lowercase hex digits, as the
     refusal audit writes a path (section 22): a line feed as `\u000a`, a NUL as `\u0000`. The name is text a
     caller wrote, and a line break in it would start a line of its own in a log that writes the message. A name
     with no such character is answered as it was sent.

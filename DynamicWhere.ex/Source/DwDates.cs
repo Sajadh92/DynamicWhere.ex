@@ -41,6 +41,54 @@ public sealed class DwDateOptions
     /// </remarks>
     public IList<string> Formats => _frozen ?? _formats;
 
+    private bool _utcDateTime;
+
+    /// <summary>
+    /// True when the model's <see cref="DateTime"/> members hold UTC instants. Off by default.
+    /// </summary>
+    /// <remarks>
+    /// Off, a condition on a <see cref="DateTime"/> member compares wall-clock time, as it always has: the value
+    /// is a <see cref="DateTime"/> of no kind, and one written with <c>Z</c> or an offset converts to the host's
+    /// local time first. That is what a <c>timestamp without time zone</c> column holds.
+    /// <para>
+    /// On, such a member is read the way a <see cref="DateTimeOffset"/> member is: a value with no zone is UTC,
+    /// a value with <c>Z</c> or an offset becomes the same instant in UTC, and the value compared is a
+    /// <see cref="DateTime"/> of <see cref="DateTimeKind.Utc"/>. Turn it on where the columns are
+    /// <c>timestamp with time zone</c>, which Npgsql 6 and later map every <see cref="DateTime"/> to unless
+    /// <c>Npgsql.EnableLegacyTimestampBehavior</c> is set: that provider takes only a UTC value for such a
+    /// column and refuses the query otherwise. <see cref="DataType.Date"/> then compares the UTC day.
+    /// </para>
+    /// <para>
+    /// One setting for the whole model, as the provider's own switch is. A <see cref="DateTimeOffset"/> or
+    /// <c>DateOnly</c> member, and a <c>Having</c> alias whose type is not known, are read as before.
+    /// On, Npgsql refuses a condition on a <see cref="DateTime"/> member whose column is declared
+    /// <c>timestamp without time zone</c> ("Cannot write DateTime with Kind=UTC"), so a model that holds both
+    /// kinds of column has no setting that serves both: give the instants a <see cref="DateTimeOffset"/> member.
+    /// </para>
+    /// <para>
+    /// A C# <see cref="DateTime"/> placed in <c>Values</c> follows the same reading. One of
+    /// <see cref="DateTimeKind.Utc"/> or <see cref="DateTimeKind.Unspecified"/> is taken as UTC; one of
+    /// <see cref="DateTimeKind.Local"/> keeps its offset under <see cref="DataType.DateTime"/>, so it filters on
+    /// the moment it holds, and under <see cref="DataType.Date"/> it names the calendar day it was written for,
+    /// which is compared with the member's UTC day. A provider with no time zones (SQLite, the in-memory
+    /// provider, LINQ to objects) compares the clock reading alone and ignores the kind of the stored value.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The options are already configured.</exception>
+    public bool UtcDateTime
+    {
+        get => _utcDateTime;
+        set
+        {
+            if (IsFrozen)
+            {
+                throw new InvalidOperationException("Date options cannot be changed once configured.");
+            }
+
+            _utcDateTime = value;
+        }
+    }
+
     /// <summary>True once these options have been handed to <see cref="DwDates.Configure(DwDateOptions)"/>.</summary>
     public bool IsFrozen => _frozen is not null;
 
@@ -308,8 +356,34 @@ public static class DwDates
     private static volatile DwDateOptions _options = Frozen(new DwDateOptions());
     private static int _configured;
 
-    /// <summary>The formats in force. Frozen; with nothing configured it declares none.</summary>
-    public static DwDateOptions Options => _options;
+    private static readonly AsyncLocal<DwDateOptions?> Scoped = new();
+
+    /// <summary>The date options in force, frozen: the declared formats (none until configured) and <see cref="DwDateOptions.UtcDateTime"/>.</summary>
+    public static DwDateOptions Options => Scoped.Value ?? _options;
+
+    /// <summary>
+    /// Puts other options in force for the calling flow until the result is disposed, so a test can ask
+    /// what a configured deployment answers without configuring the process.
+    /// </summary>
+    internal static IDisposable Use(DwDateOptions options)
+    {
+        options.Freeze();
+
+        DwDateOptions? before = Scoped.Value;
+
+        Scoped.Value = options;
+
+        return new Restore(before);
+    }
+
+    private sealed class Restore : IDisposable
+    {
+        private readonly DwDateOptions? _before;
+
+        public Restore(DwDateOptions? before) => _before = before;
+
+        public void Dispose() => Scoped.Value = _before;
+    }
 
     /// <summary>True once <see cref="Configure(DwDateOptions)"/> has been called.</summary>
     public static bool IsConfigured => _configured == 1;

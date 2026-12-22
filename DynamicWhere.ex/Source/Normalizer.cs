@@ -81,7 +81,10 @@ internal static class Normalizer
     /// </remarks>
     public static List<string> Normalize(IEnumerable<object?> values, DataType dataType, Type? memberType)
     {
-        bool instant = dataType == DataType.DateTime && DateValue.KindOf(memberType) == DateValue.Kind.Offset;
+        // A DateTime member the deployment declared UTC holds an instant too, so a local value keeps its offset.
+        bool instant = dataType == DataType.DateTime
+            && (DateValue.KindOf(memberType) == DateValue.Kind.Offset
+                || DateValue.IsUtcDateTime(memberType, DwDates.Options));
 
         return values
             .Select(value => instant && value is DateTime { Kind: DateTimeKind.Local } local

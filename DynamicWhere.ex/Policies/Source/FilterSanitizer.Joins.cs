@@ -633,12 +633,29 @@ internal static partial class FilterSanitizer
 
             if (matched is not null)
             {
-                Type elementType = matched.ElementType;
+                // A hand-written IQueryable may state no element type at all.
+                Type? elementType = matched.ElementType;
 
-                RefuseClosedTarget(elementType, target, options, rootGate, trace);
-
-                if (!elementType.IsClass || elementType == typeof(string))
+                if (elementType is not null)
                 {
+                    RefuseClosedTarget(elementType, target, options, rootGate, trace);
+                }
+
+                if (elementType is null || !elementType.IsClass || elementType == typeof(string))
+                {
+                    trace.Add(new PolicyDecision(
+                        WholeClause, PolicyFeature.Join, PolicyAction.Denied, $"join target '{RefusalAudit.Escaped(RefusalAudit.Cut(target, FromQueryEngine.MaxNameLength))}' holds no rows of a class"));
+
+                    // The strict tier answers as for a target the host never listed, so a caller cannot tell a
+                    // listed source it cannot use from a name that matches nothing.
+                    if (rootGate.HidesExistence)
+                    {
+                        throw new PolicyException(PolicyErrorCode.JoinTargetDenied, WholeClause, PolicyFeature.Join, options.Tier)
+                        {
+                            AuditPath = target
+                        };
+                    }
+
                     throw new LogicException(ErrorCode.JoinSourceMustBeClassType(target));
                 }
 
@@ -681,7 +698,8 @@ internal static partial class FilterSanitizer
         // A target that matches nothing is text the caller wrote, of whatever length, and the reason and the
         // error answer with it. The audit cuts its own path.
         string named = RefusalAudit.Cut(target, FromQueryEngine.MaxNameLength);
-        string origin = $"join target '{named}' is not exposed to this query";
+        // Escaped as well as cut: a trace is written to logs too, and a line break in the name would forge a line.
+        string origin = $"join target '{RefusalAudit.Escaped(named)}' is not exposed to this query";
         trace.Add(new PolicyDecision(WholeClause, PolicyFeature.Join, PolicyAction.Denied, origin));
 
         if (rootGate.HidesExistence)

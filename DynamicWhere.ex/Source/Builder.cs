@@ -322,6 +322,12 @@ internal static class Builder
         bool nullable = memberType is null || nullableOf is not null || !memberType.IsValueType;
         DateValue.Kind kind = DateValue.KindOf(memberType);
 
+        // Where the deployment declared its DateTime members UTC, the value is an instant: read as one, and
+        // handed to the provider as a DateTime of Kind Utc, the only kind a timestamp with time zone takes.
+        // Read once, so the reading of the value and the literal built from it cannot be of two settings.
+        DwDateOptions dates = DwDates.Options;
+        bool utc = DateValue.IsUtcDateTime(memberType, dates);
+
         // A DateOnly is already a day, and has no .Date to ask for.
         bool byDay = dataType == DataType.Date && kind != DateValue.Kind.DateOnly;
 
@@ -341,7 +347,7 @@ internal static class Builder
         string Literal(string value)
         {
             // The same reader validation uses, so a value it accepted is one this can build.
-            string parsed = DateValue.Read(value, memberType, field);
+            string parsed = DateValue.Read(value, memberType, field, dates);
 
             string call = kind switch
             {
@@ -351,6 +357,7 @@ internal static class Builder
                 // text under every calendar, so those two stay as they are.
                 DateValue.Kind.DateOnly => $"DateOnly({DateOnlyArguments(parsed)})",
                 DateValue.Kind.Offset => $"DateTimeOffset.Parse(\"{parsed}\")",
+                _ when utc => $"DateTimeOffset.Parse(\"{parsed}\").UtcDateTime",
                 _ => $"DateTime.Parse(\"{parsed}\")"
             };
 

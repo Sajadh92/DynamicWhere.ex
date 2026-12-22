@@ -109,7 +109,9 @@ internal static class Validator
                 // refuses, or refuse one it could build. This used to check the host's culture.
                 Type memberType = CacheReflection.GetFieldType(ownerType, path);
 
-                foreach (string value in normalized)
+                // Written with the member's type, as the builder writes them: a local DateTime compared as an
+                // instant keeps its offset there, and a value read here without it could pass one and fail the other.
+                foreach (string value in Normalizer.Normalize(condition.Values, condition.DataType, memberType))
                 {
                     DateValue.Read(value, memberType, condition.Field!);
                 }
@@ -672,7 +674,7 @@ internal static class Validator
             case DataType.Date:
             case DataType.DateTime:
                 // The reader the HAVING predicate uses, with the type the alias stands for.
-                foreach (string value in normalized)
+                foreach (string value in Normalizer.Normalize(condition.Values, condition.DataType, aliasType))
                 {
                     DateValue.Read(value, aliasType, condition.Field);
                 }

@@ -57,4 +57,4 @@ The skill lists the `dotnet add package` commands that install the library from 
 
 [Documentation](https://doc.dynamicwhere.com) · [NuGet](https://www.nuget.org/packages/DynamicWhere.ex) · [Source](https://github.com/Sajadh92/DynamicWhere.ex) · [Privacy](https://doc.dynamicwhere.com/privacy/) · [Terms](https://doc.dynamicwhere.com/terms/)
 
-MIT license. Made by Sajjad H. Al-Khafaji. Not made or endorsed by Anthropic or Microsoft.
+MIT license. Published by [Jamkhana LLC](https://jamkhana.com). DynamicWhere.ex is written by Sajjad H. Al-Khafaji. Not made or endorsed by Anthropic or Microsoft.

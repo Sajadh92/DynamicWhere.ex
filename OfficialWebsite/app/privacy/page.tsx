@@ -8,7 +8,7 @@ export const metadata: Metadata = docMeta({
   href: "/privacy",
   title: "Privacy",
   description:
-    "What the DynamicWhere.ex library, its Claude plugin and this website do with data: none of them sends personal data to the author.",
+    "What the DynamicWhere.ex library, its Claude plugin and this website do with data: none of them sends personal data to its makers.",
 });
 
 export default function Page() {
@@ -18,9 +18,13 @@ export default function Page() {
         <h1>Privacy</h1>
         <p>Last updated: 22 December 2026.</p>
         <p>
-          This page covers three things made by {SITE.author}: the DynamicWhere.ex
-          NuGet packages, the DynamicWhere.ex plugin for Claude, and this website.
-          None of them sends personal data to the author.
+          This page covers three things: the DynamicWhere.ex NuGet packages and this
+          website, made by {SITE.author}, and the DynamicWhere.ex plugin for Claude,
+          published by{" "}
+          <a href="https://jamkhana.com" target="_blank" rel="noreferrer">
+            Jamkhana LLC
+          </a>
+          . None of them sends personal data to either.
         </p>
 
         <h2 id="plugin">The Claude plugin</h2>
@@ -32,7 +36,7 @@ export default function Page() {
           <a href="https://www.anthropic.com/legal/privacy" target="_blank" rel="noreferrer">
             Anthropic&apos;s own privacy policy
           </a>
-          . Anthropic may show the author usage totals for the plugin, such as the
+          . Anthropic may show Jamkhana LLC usage totals for the plugin, such as the
           number of installs.
         </p>
 

@@ -19,8 +19,12 @@ export default function Page() {
         <h1>Terms of use</h1>
         <p>Last updated: 22 December 2026.</p>
         <p>
-          These terms cover the DynamicWhere.ex NuGet packages, the DynamicWhere.ex
-          plugin for Claude, and this website, all made by {SITE.author}.
+          These terms cover the DynamicWhere.ex NuGet packages and this website, made
+          by {SITE.author}, and the DynamicWhere.ex plugin for Claude, published by{" "}
+          <a href="https://jamkhana.com" target="_blank" rel="noreferrer">
+            Jamkhana LLC
+          </a>
+          .
         </p>
 
         <h2 id="license">License</h2>

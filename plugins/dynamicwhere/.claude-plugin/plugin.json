@@ -5,8 +5,8 @@
   "version": "3.7.0",
   "description": "Helps Claude write correct C# and JSON for DynamicWhere.ex, the .NET library for dynamic filtering, sorting, paging, joins and grouping on Entity Framework Core. Holds the complete API reference, split by topic, so Claude reads only what a task needs: queries, field-level policies, errors and the reflection cache.",
   "author": {
-    "name": "Sajjad H. Al-Khafaji",
-    "url": "https://github.com/Sajadh92"
+    "name": "Jamkhana LLC",
+    "url": "https://jamkhana.com"
   },
   "homepage": "https://doc.dynamicwhere.com",
   "repository": "https://github.com/Sajadh92/DynamicWhere.ex",

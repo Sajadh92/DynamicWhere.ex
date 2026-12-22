@@ -24,8 +24,11 @@ DwPolicy.Configure(options, providers);
 - Validation never runs automatically.
 - It reads only the public instance properties of the listed types, so pass DTO and navigated types too.
 - It does not check runtime rules.
-- Each message starts with `Type.Member: `, except the `DefaultOrder`, `DefaultOrderAsTiebreak` and `RefuseSelects`
-  messages, which start with `Type: `.
+- Each message starts with `Type.Member: `, except the `DefaultOrder`, `DefaultOrderAsTiebreak`, `RefuseSelects`,
+  `RefuseJoins` and `RefuseFrom` messages, which start with `Type: `, and the three about the posture's default
+  source (3.8.0), which start with `DwPolicyOptions.DefaultFrom: `.
+- The posture's `DefaultFrom` is checked once per call, whatever types are listed, and only when `options` is passed
+  and sets one (3.8.0).
 
 Errors:
 - two members of one type with the same `[DwAlias]`, compared case-insensitively
@@ -65,6 +68,14 @@ Errors:
   - `MaskStrategy.Null` on a non-nullable value type
   - `Format`, `Truncate`, `Bucket`, or any mask other than `Null`, on a member that is not `string`
     (after unwrapping `Nullable<T>`)
+- `DwPolicyOptions.DefaultFrom` naming a source the gate refuses (3.8.0), so that every request relying on the
+  default fails, under `Strict` with a refusal that names nothing:
+  - the catalogue does not expose the name while `RequireCatalogForFrom` is set:
+    `"DwPolicyOptions.DefaultFrom: '{name}' is not exposed in Entities while RequireCatalogForFrom is set, so every request that omits From is refused."`
+  - the catalogue answers the name with a type declaring `[DwEntity(RefuseFrom = true)]`:
+    `"DwPolicyOptions.DefaultFrom: '{name}' names {Type}, which declares RefuseFrom, so every request that omits From is refused."`
+  - Only the catalogue says which type a name stands for, so a default it does not hold is not checked for the
+    second. Neither reads the host's dictionary: a default naming a key no request's dictionary holds is not seen.
 
 Warnings:
 - the member has a transform other than `[DwDefault]`, and no DwDeny-family attribute on it covers `Order`.
@@ -82,6 +93,12 @@ Warnings:
   `"{Type}: RefuseSelects is set without RequirePolicy, so a query that does not apply a policy still honours Selects."`
 - `[DwEntity(RefuseJoins = true)]` without `RequirePolicy`, for the same reason (3.6.0):
   `"{Type}: RefuseJoins is set without RequirePolicy, so a query that does not apply a policy still joins it."`
+- `[DwEntity(RefuseFrom = true)]` without `RequirePolicy`, for the same reason (3.8.0): an unguarded dictionary call
+  still names the type's source as its root:
+  `"{Type}: RefuseFrom is set without RequirePolicy, so a query that does not apply a policy can still select it via From."`
+- `DwPolicyOptions.DefaultFrom` set while `RequireFrom` is set too (3.8.0). Nothing fails, but the default is never
+  read, so one of the two is not what the host meant:
+  `"DwPolicyOptions.DefaultFrom: '{name}' is never read, because RequireFrom refuses a request that omits From."`
 - `[DwEntity(DefaultOrderAsTiebreak = true)]`, declared or inherited, on a type whose `DefaultOrder` names no usable
   field (3.5.0), so nothing is appended. Whether the default ends with a unique field is not checked: without the
   model a key configured in code is invisible to the scan. The posture's switch is never reported:

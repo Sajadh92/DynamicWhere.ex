@@ -10,10 +10,15 @@ PolicyExtensions                                                          static
   ApplyPolicy<T>(this IEnumerable<T> query, DwPolicyContext context)      -> PolicyQueryable<T>   in-memory, via AsQueryable()
   ApplyPolicy<T>(this IQueryable<T> query, DwPolicyContext context,
                  DwPolicyOptions options, PolicyResolver resolver)        -> PolicyQueryable<T>   explicit posture; DwPolicy not read
+  ApplyPolicy(this IReadOnlyDictionary<string, IQueryable> sources,
+              DwPolicyContext context)                                    -> PolicySources        3.8.0; reads DwPolicy.Options + DwPolicy.Resolver
+  ApplyPolicy(this IReadOnlyDictionary<string, IQueryable> sources,
+              DwPolicyContext context,
+              DwPolicyOptions options, PolicyResolver resolver)           -> PolicySources        3.8.0; explicit posture; DwPolicy not read
   where T : class; any null argument → ArgumentNullException
 ```
 
-- `ApplyPolicy` builds the handle and resolves no policy. The two overloads that read `DwPolicy` refuse an unprepared context at the call, with `PolicyContextNotPrepared` (3.1.0), and write that refusal to the context's audit buffer when `DwPolicy.Options.AuditRefusals` is on; the four-argument overload checks nothing. Every other refusal comes from the method called on the handle.
+- `ApplyPolicy` builds the handle and resolves no policy. The overloads that read `DwPolicy`, the dictionary one included (3.8.0), refuse an unprepared context at the call, with `PolicyContextNotPrepared` (3.1.0), and write that refusal to the context's audit buffer when `DwPolicy.Options.AuditRefusals` is on; the four-argument overload checks nothing. Every other refusal comes from the method called on the handle.
 - A resolver built with `new PolicyResolver(...)` for the four-argument overload does not include `AttributePolicyProvider`. Add `new AttributePolicyProvider()` yourself, or attributes are ignored.
 
 ### PolicyQueryable<T>
@@ -168,6 +173,94 @@ Terminal endings
 - `LastTrace` is the handle's `PolicyQueryable<T>.LastTrace`: set by the method that ends the chain, and the only place
   a composable ending's decisions can be read.
 
+### PolicySources (3.8.0)
+
+```
+PolicySources                          sealed class, namespace DynamicWhere.ex.Policies.Source; no public constructor.
+                                       Returned by sources.ApplyPolicy(context). One per request.
+  LastTrace                                                                           : PolicyTrace?
+Composable
+  From<T>(string? from = null)  where T : class                                       -> PolicyQueryable<T>
+  FilterDynamic(Filter filter)                                                        -> IQueryable
+  Summary(Summary summary)                                                            -> IQueryable
+Terminal
+  ToListDynamic(Filter filter, bool getQueryString = false)                           -> FilterResult<dynamic>
+  ToListAsyncDynamic(Filter filter, bool getQueryString = false)                      -> Task<FilterResult<dynamic>>
+  ToListAsyncDynamic(Filter filter, CancellationToken cancellationToken)              -> Task<FilterResult<dynamic>>
+  ToListAsyncDynamic(Filter filter, bool getQueryString, CancellationToken cancellationToken) -> Task<FilterResult<dynamic>>
+  ToList(Summary summary, bool getQueryString = false)                                -> SummaryResult
+  ToListAsync(Summary summary, bool getQueryString = false)                           -> Task<SummaryResult>
+  ToListAsync(Summary summary, CancellationToken cancellationToken)                   -> Task<SummaryResult>
+  ToListAsync(Summary summary, bool getQueryString, CancellationToken cancellationToken) -> Task<SummaryResult>
+  ToListAsync(Segment segment)                                                        -> Task<SegmentResult<dynamic>>
+  ToListAsync(Segment segment, CancellationToken cancellationToken)                   -> Task<SegmentResult<dynamic>>
+```
+
+- The guarded mirror of the 13 dictionary extensions (section 6), method for method. Each call resolves `From`,
+  passes it through one gate, and runs the request on the `PolicyQueryable<T>` of the source it names, so forced
+  predicates, masks, transforms, caps, the group floor, the default order, joins and the audit are that handle's.
+  `FilterDynamic` and `Summary` throw `TransformRequiresMaterialization` as they do there.
+- Nothing here hands a source back as a plain query. `From<T>` returns a guarded `PolicyQueryable<T>`, which carries
+  what the gate recorded, and `AsUnguardedQueryable()` on it is the one way out. `T` is the source's exact element
+  type.
+- The name: `From`, trimmed and resolved as in section 6 (a key the dictionary finds, else the one key equal to it
+  ignoring case and outer spaces; 256 characters at most). With no `From`: `FromMustHasValidSource` when
+  `DwPolicyOptions.RequireFrom` is set; else `DefaultFrom`; else the sole source of a one-entry dictionary; else
+  `FromMustHasValidSource` (section 12).
+- The gate, in order:
+  1. no source answers to the name, or `From<T>` asks for another row type than the source's;
+  2. `DwPolicyOptions.RequireCatalogForFrom` is on and `Entities.Resolve(name)` is not the source's row type;
+  3. the row type declares `[DwEntity(RefuseFrom = true)]`;
+  4. no request can run on the source: its rows are not of a class, or it is not an `IQueryable<T>` of them. The
+     host's mistake and not the caller's, so it fails on the first call.
+
+```
+                               Convenience                               Strict, outside a dry run
+1 unknown name, other type     LogicException                            PolicyException FromSourceDenied (27),
+                               FromSource[<from>]NotFound                FieldPath "*", SourceOrigin null
+2 outside the catalogue        FromSourceDenied, FieldPath the name,     the refusal of row 1
+                               SourceOrigin
+                               "DwPolicyOptions.RequireCatalogForFrom"
+3 RefuseFrom                   FromSourceDenied, FieldPath the name,     the refusal of row 1
+                               SourceOrigin
+                               "DwEntityAttribute(RefuseFrom = true)"
+4 no request can run on it     LogicException FromSource[<from>]         the refusal of row 1
+                               ElementTypeMustBeReferenceType
+```
+
+- Under `Strict` the four are one answer, member for member, so a caller cannot tell a table that does not exist
+  from one it may not read, or from one the host listed and no request can run on, and cannot list the names. An
+  answer of its own for row 4 would say the name is listed. `Feature` is `None`, and `Segment` for a segment.
+  - The reason is in `LastTrace`: a `Denied` decision whose `FieldPath` is the name sent and whose reason is
+    `Unlisted From source`, `DwPolicyOptions.RequireCatalogForFrom`, `DwEntityAttribute(RefuseFrom = true)` or
+    `From source is not a typed query of a class`.
+  - With `AuditRefusals` it is also in the audit: one `DwAuditEvent` for each refusal, carrying the name, and as
+    `EntityType` the row type the source holds (`System.Object` for a name that matches nothing).
+- A dry run hides nothing, in either tier: rows 2 and 3 are recorded and the query runs, and rows 1 and 4 are the
+  plain `FromSource[<from>]NotFound` and `FromSource[<from>]ElementTypeMustBeReferenceType`, since there is nothing
+  to read.
+- The policy is the source's own element type's, exactly as for a typed `ApplyPolicy<T>`. A source the host typed
+  as a base class, by `Cast<BaseRow>()` or as an `IQueryable<BaseRow>`, is read under `BaseRow`'s policy even where
+  every row in it is of a derived type: the derived type's `RefuseFrom`, `RequirePolicy`, forced predicates and
+  field policies do not apply to it, and the catalogue compares `BaseRow`. List a source by the type whose policy it
+  must obey. The other direction is inherited: a derived type with no `[DwEntity]` of its own takes its base
+  type's, `RefuseFrom` included (section 14).
+- Joins: a request's `Joins` resolve their targets among the same sources. With `RequireCatalogForFrom`, among the
+  exposed ones only: a target outside the catalogue is refused exactly as one absent from the dictionary,
+  `JoinTargetDenied` (25) under `Strict` and `JoinTarget[<target>]NotFound` under `Convenience`. A dry run joins it
+  and records `join target '<target>': DwPolicyOptions.RequireCatalogForFrom`. `RefuseFrom` is not read for a target;
+  `[DwEntity(RefuseJoins = true)]` closes that. A `PolicyQueryable<T>` from `From<T>` joins against the `joinSources`
+  its own call is given, which the catalogue does not narrow.
+  - The exposed sources are worked out from the dictionary for each joined request and kept by none: a key the
+    host removes is gone from the joins of the next request on the same handle, as it is gone as a root.
+- `ToListAsync(Segment)` returns `SegmentResult<dynamic>` whose rows are whole entities of the source's type, with
+  the values the typed guarded segment returns.
+- `LastTrace` is set by every call that reaches the gate, refused or not, whatever the tier.
+- A null shape → `ArgumentNullException`. The asynchronous methods are `async`: every refusal arrives in the task.
+- One `PolicySources` for each request, built from that request's `DbContext` and its prepared context, as a
+  `PolicyQueryable<T>` is. Never share one between concurrent requests: it keeps the last trace, and its sources
+  would share one `DbContext`.
+
 ### Default order — `[DwEntity(DefaultOrder = ...)]` (3.1.0)
 
 ```csharp
@@ -215,7 +308,7 @@ public class Ticket { … }
 - `[DwEntity]` allows one attribute per type and is inherited the .NET way: a `[DwEntity]` on a derived type replaces
   its base type's instead of merging with it. `[DwEntity(RequirePolicy = true)]` on a type whose base declares
   `DefaultOrder` has no default order, and the reverse drops `RequirePolicy`; either drops a base type's
-  `DefaultOrderAsTiebreak` and `RefuseSelects` (3.5.0) and `RefuseJoins` (3.6.0). Repeat every setting on the derived type.
+  `DefaultOrderAsTiebreak` and `RefuseSelects` (3.5.0), `RefuseJoins` (3.6.0) and `RefuseFrom` (3.8.0). Repeat every setting on the derived type.
 - An entry naming a field the type does not have, one that is not a field and a direction (`"Id sideways"`), one
   the core refuses to order by, a path ending on a collection of entities (`"Tags"`), or one whose name the parser
   keeps for itself (`"Null"`, section 5) is skipped, never refused, and `PolicyModelValidator` reports all four
@@ -279,12 +372,15 @@ DwPolicy.Configure(new DwPolicyOptions { DefaultOrderAsTiebreak = true });   // 
 
 ### [DwEntity(RequirePolicy = true)] enforcement
 
-- All 48 public methods of `DynamicWhere.ex.Source.Extension` (the `IQueryable<T>` and `IEnumerable<T>` overloads, the 18
-  taking `joinSources` and the two `Join` included) run the guard first, and those also run it for the type of every joined source.
+- All 61 public methods of `DynamicWhere.ex.Source.Extension` run the guard. The 48 on `IQueryable<T>` and
+  `IEnumerable<T>` (the 18 taking `joinSources` and the two `Join` included) run it first, and those also run it for the type of every joined source.
+  The 13 on a dictionary of named sources (3.8.0) run it for the row type of the source `From` names, once that source is found.
   - They throw `PolicyException` with `ErrorCode = PolicyRequired` (10) when `T` requires a policy and the call is not running inside a `PolicyQueryable<T>` method.
 - Composables such as `Select` and `Where` throw when called, not when enumerated.
 - The exception carries:
-  - `FieldPath` = `typeof(T).Name`;
+  - `FieldPath` = `typeof(T).Name`; from a dictionary method (3.8.0) the name the request sent instead, since the
+    caller chose a key and never saw the type behind it; for a joined source the `JoinBy.Target` as written,
+    trimmed (3.8.0; the joined type's short name until then), from every method that takes joins;
   - `Feature` = `None`;
   - `Tier` = `Strict` (whatever is configured);
   - `SourceOrigin` = `"DwEntityAttribute(RequirePolicy = true)"`.
@@ -363,6 +459,27 @@ public class Payslip { public int Id { get; set; } }
 - An unguarded query never reads it; `PolicyModelValidator` warns when it stands without `RequirePolicy`:
   `"{Type}: RefuseJoins is set without RequirePolicy, so a query that does not apply a policy still joins it."` A `[DwEntity]`
   on a derived type replaces it.
+
+### [DwEntity(RefuseFrom = true)] (3.8.0)
+
+```csharp
+[DwEntity(RequirePolicy = true, RefuseFrom = true)]   // joined by other requests, never the root of one
+public class Currency { public int Id { get; set; } public string? Code { get; set; } }
+```
+
+- A request run through `PolicySources` that names the type's source as its `From` throws `PolicyException`
+  `FromSourceDenied` (27), in both tiers. Under `Convenience` `FieldPath` is the name sent and `SourceOrigin` is
+  `"DwEntityAttribute(RefuseFrom = true)"`. Under `Strict`, outside a dry run, it is the refusal an unknown name gets:
+  `FieldPath` `"*"`, `SourceOrigin` null (PolicySources, above). A dry run records the decision and runs the query.
+- It closes the root only, and hides nothing a join reaches. A request rooted at another source that names this type
+  as a `JoinBy.Target` reads its rows, and the join answering tells a caller the type is there. Set `RefuseJoins` as
+  well to close it to callers altogether. A lookup table other requests join is what the flag alone is for.
+- Read for the name a request sent, for `DefaultFrom` and for `PolicySources.From<T>` alike. A typed handle,
+  `db.Currencies.ApplyPolicy(context)`, never reads it, so server code still queries the type.
+- An unguarded dictionary call never reads it either, so pair it with `RequirePolicy`; `PolicyModelValidator` warns
+  when it stands alone:
+  `"{Type}: RefuseFrom is set without RequirePolicy, so a query that does not apply a policy can still select it via From."`
+- `PolicySchema.RefusesFrom`, `refusesFrom` in `POST /schema`, is true. A `[DwEntity]` on a derived type replaces it.
 
 ---
 

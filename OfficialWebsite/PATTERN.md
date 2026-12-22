@@ -61,8 +61,8 @@ export default function Page() {
 
 - Enums: `/docs/enums/join-type` | `/data-type` | `/operator` | `/connector` | `/aggregator` | `/direction` | `/intersection` | `/cache-eviction-strategy` | `/cache-memory-type`
 - Classes: `/docs/classes/join-by` | `/condition` | `/condition-group` | `/group-by` | `/aggregate-by` | `/order-by` | `/page-by` | `/condition-set` | `/filter` | `/summary` | `/segment` | `/filter-result` | `/summary-result` | `/segment-result`
-- Extensions: `/docs/extensions/select` | `/select-dynamic` | `/join` | `/where` | `/group` | `/order` | `/page` | `/filter` | `/filter-dynamic` | `/to-list-filter` | `/to-list-async-filter` | `/to-list-dynamic-filter` | `/to-list-async-dynamic-filter` | `/summary` | `/to-list-summary` | `/to-list-async-summary` | `/to-list-async-segment`
-- Validation: `/docs/validation/select` | `/join` | `/condition` | `/condition-group` | `/group-by` | `/order` | `/page` | `/summary` | `/segment`
+- Extensions: `/docs/extensions/select` | `/select-dynamic` | `/from` | `/join` | `/where` | `/group` | `/order` | `/page` | `/filter` | `/filter-dynamic` | `/to-list-filter` | `/to-list-async-filter` | `/to-list-dynamic-filter` | `/to-list-async-dynamic-filter` | `/summary` | `/to-list-summary` | `/to-list-async-summary` | `/to-list-async-segment`
+- Validation: `/docs/validation/select` | `/from` | `/join` | `/condition` | `/condition-group` | `/group-by` | `/order` | `/page` | `/summary` | `/segment`
 - Examples: `/docs/examples/select` | `/select-dynamic` | `/joins` | `/where-single` | `/where-group` | `/nested-collection` | `/group` | `/order` | `/page` | `/filter` | `/filter-dynamic` | `/summary` | `/segment`
 - Cache: `/docs/cache/architecture` | `/stores` | `/options` | `/presets` | `/configuration` | `/warmup` | `/monitoring`
 - Reference: `/docs/errors` | `/docs/breaking-changes`

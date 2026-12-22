@@ -40,9 +40,12 @@ export default function Page() {
               <code>string?</code>
             </td>
             <td>
-              Optional root source name when executing against a sources dictionary via{" "}
-              <Link href="/docs/extensions/from"><code>sources.ToListDynamic(filter)</code></Link> or{" "}
-              <code>sources.ApplyPolicy(ctx)</code>. Ignored on typed <code>IQueryable&lt;T&gt;</code> calls.
+              New in 3.8.0. The name of the root source, read only by a call on a
+              dictionary of named sources:{" "}
+              <Link href="/docs/extensions/from"><code>sources.ToListDynamic(filter)</code></Link>, or the
+              same call on <code>sources.ApplyPolicy(context)</code>. A typed call on{" "}
+              <code>IQueryable&lt;T&gt;</code> or <code>PolicyQueryable&lt;T&gt;</code>{" "}
+              never reads it. See <Link href="/docs/validation/from">From rules</Link>.
             </td>
           </tr>
           <tr>

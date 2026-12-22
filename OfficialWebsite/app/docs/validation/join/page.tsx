@@ -120,6 +120,17 @@ export default function Page() {
           </tr>
           <tr>
             <td>
+              Under <code>ApplyPolicy</code>, the source must be an{" "}
+              <code>IQueryable&lt;T&gt;</code> of its own row type, which a
+              wrapper that is not generic is not (3.8.0)
+            </td>
+            <td>
+              <code>JoinSourceMustBeClassType(&#123;target&#125;)</code>, and
+              under <code>Strict</code> <code>JoinTargetDenied</code>
+            </td>
+          </tr>
+          <tr>
+            <td>
               The root and the source must both be EF Core queries or both be in
               memory
             </td>
@@ -263,6 +274,13 @@ export default function Page() {
         or <code>JoinTargetDenied</code>. These are{" "}
         <code>PolicyException</code>s. See{" "}
         <Link href="/docs/classes/join-by#policy">Joins under a policy</Link>.
+        Since 3.8.0 a guarded query names a target that matches nothing by at
+        most its first 256 characters, in{" "}
+        <code>JoinTargetNotFound(&#123;target&#125;)</code> and in the trace.
+        Without a policy, a target whose row type is marked{" "}
+        <code>[DwEntity(RequirePolicy = true)]</code> is refused with{" "}
+        <code>PolicyRequired</code>, and since 3.8.0 its <code>FieldPath</code>{" "}
+        is the target the request wrote, not the CLR type name.
       </Callout>
 
       <h2 id="related">Related</h2>

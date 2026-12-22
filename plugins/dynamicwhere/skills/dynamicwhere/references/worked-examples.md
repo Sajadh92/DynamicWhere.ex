@@ -246,5 +246,62 @@ app.MapPost("/tenants/export", async (Filter filter, HttpContext http, AppDbCont
 });
 ```
 
----
+### One endpoint for several tables, with From (3.8.0)
 
+```csharp
+using DynamicWhere.ex.Policies.Config;
+using DynamicWhere.ex.Policies.Context;
+using DynamicWhere.ex.Policies.Enums;
+using DynamicWhere.ex.Policies.Source;
+
+// Program.cs — once. The catalogue is the allow-list of From, and Strict answers every refused name alike.
+builder.Services.AddDwPolicies(builder.Configuration.GetSection("DynamicWhere:Policies"), options =>
+{
+    options.Tier = DwTier.Strict;
+    options.RequireFrom = true;              // a request says which table it reads
+    options.RequireCatalogForFrom = true;    // and only an exposed one answers, as root or as join target
+    options.Entities.Expose<Product>("Products").Expose<Category>("Categories");
+});
+
+// per request
+app.MapPost("/query", async (Filter filter, HttpContext http, AppDbContext db, CancellationToken ct) =>
+{
+    // Built here, from this request's DbContext. One dictionary for the application would share a context.
+    Dictionary<string, IQueryable> sources = new()
+    {
+        ["Products"]   = db.Products,
+        ["Categories"] = db.Categories,
+    };
+
+    DwPolicyContext caller = await DwPolicy.PrepareAsync(new DwPolicyContext()
+        .WithSubject(DwSubjectKind.User, http.User.FindFirstValue(ClaimTypes.NameIdentifier)!)
+        .WithValue("TenantId", int.Parse(http.User.FindFirstValue("tenant_id")!)), ct);
+
+    try
+    {
+        FilterResult<dynamic> result = await sources.ApplyPolicy(caller).ToListAsyncDynamic(filter, ct);
+        return Results.Ok(result);
+    }
+    catch (PolicyException ex) { return Results.Json(new { error = ex.Code, field = ex.FieldPath }, statusCode: 403); }
+    catch (LogicException ex)  { return Results.BadRequest(new { error = ex.Message }); }
+}).RequireAuthorization();
+```
+
+```jsonc
+// POST /query — enum names need JsonStringEnumConverter (section 9); send 1 for "Left" without it
+{ "from": "Products",
+  "joins": [ { "sort": 1, "type": "Left", "target": "Categories", "alias": "cat",
+               "on": [ { "leftField": "CategoryId", "rightField": "Id" } ] } ],
+  "selects": ["Id", "Name", "cat.Name"],
+  "page": { "pageNumber": 1, "pageSize": 25 } }
+```
+
+```csharp
+// The host chooses the row type and the request the rest: a guarded, typed chain from a name.
+PolicyQueryable<Product> products = sources.ApplyPolicy(caller).From<Product>("Products");
+FilterResult<Product> page = await products.ToListAsync(filter, ct);
+
+// Without a policy, for an internal tool. The dictionary is then the only allow-list.
+FilterResult<dynamic> rows = await sources.ToListAsyncDynamic(filter, ct);
+IQueryable<Product> plain = sources.From<Product>("Products");
+```

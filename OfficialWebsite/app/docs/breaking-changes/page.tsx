@@ -17,10 +17,23 @@ export default function Page() {
       <h1>Breaking Changes & Known Limitations</h1>
       <p>
         DynamicWhere.ex is intentionally opinionated about how queries are shaped.
-        The sixty-one points below cover constraints, surprises, and corner cases —
+        The sixty-two points below cover constraints, surprises, and corner cases —
         read them before designing an API around the library so you can pick the
         right entry points and avoid runtime exceptions in production.
       </p>
+      <Callout tone="danger" title="Visible changes in 3.8.0">
+        Point&nbsp;62 is new in <strong>3.8.0</strong>. A request can name its
+        root source with <code>From</code>, so one endpoint serves several
+        tables. No signature changes, and two things are visible to code
+        written for 3.7.0: a <code>Filter</code>,{" "}
+        <code>Summary</code> or <code>Segment</code> written as JSON carries a{" "}
+        <code>from</code> member, and a class deriving from one of them that
+        declares a <code>From</code> of its own now hides the inherited member.
+        Three answers about a join target change with it: what{" "}
+        <code>PolicyRequired</code> names, and under a policy what a target
+        that is no typed query, or a name longer than 256 characters, is
+        answered with.
+      </Callout>
       <Callout tone="danger" title="Behaviour changes in 3.6.0">
         Points&nbsp;58 to 61 changed in <strong>3.6.0</strong>. A{" "}
         <code>Filter</code> or a <code>Summary</code> can carry joins, and the
@@ -3099,10 +3112,89 @@ public LocalizedText Name { get; set; }`}</Code>
         column twice.
       </p>
 
+      <h2 id="from">62. A Request Can Name Its Root Source With <code>From</code></h2>
+      <p>
+        New in <strong>3.8.0</strong>. <code>Filter.From</code>,{" "}
+        <code>Summary.From</code> and <code>Segment.From</code> name the root
+        source of a request run on a dictionary of named sources, or on the{" "}
+        <code>PolicySources</code> that <code>ApplyPolicy</code> returns for
+        one; see <Link href="/docs/extensions/from"><code>.From&lt;T&gt;</code></Link>.
+        No existing signature changes. Three answers about a join target do,
+        the last three points below.
+      </p>
+      <ul>
+        <li>
+          The three shapes serialize the new member. A <code>Filter</code>,{" "}
+          <code>Summary</code> or <code>Segment</code> written as JSON carries{" "}
+          <code>&quot;from&quot;: null</code> when it is unset, as{" "}
+          <code>&quot;joins&quot;: null</code> has been since 3.6.0.
+        </li>
+        <li>
+          A class deriving from one of the three that declares a member named{" "}
+          <code>From</code> now hides the inherited one, and the compiler warns
+          with <code>CS0108</code>. A build that treats warnings as errors
+          fails until the member is renamed or marked <code>new</code>.
+        </li>
+        <li>
+          A typed call ignores <code>From</code>, as it ignored an unknown{" "}
+          <code>from</code> in a body before:{" "}
+          <code>db.Orders.ToListAsync(filter)</code> and{" "}
+          <code>db.Orders.ApplyPolicy(caller).ToListAsync(filter)</code> read
+          orders whatever the request says, and refuse nothing.
+        </li>
+        <li>
+          <code>PolicyErrorCode</code> gains <code>FromSourceDenied</code> (27),
+          appended, so every existing number is unchanged.{" "}
+          <code>PolicySchema</code> gains <code>RefusesFrom</code>, and{" "}
+          <code>POST /schema</code> <code>refusesFrom</code>.{" "}
+          <code>DwPolicyOptions</code> gains <code>RequireFrom</code>,{" "}
+          <code>DefaultFrom</code> and <code>RequireCatalogForFrom</code>, which
+          a second <code>DwPolicy.Configure</code> compares.
+        </li>
+        <li>
+          A <code>Segment</code> run by <code>From</code> returns whole rows of
+          the source&apos;s type, as the typed segment does. One dictionary is
+          both the list of roots and the list of join targets, and{" "}
+          <code>[DwEntity(RefuseFrom = true)]</code> closes a type as a root
+          without hiding it from a join.
+        </li>
+        <li>
+          Without a policy, a join target whose row type is marked{" "}
+          <code>[DwEntity(RequirePolicy = true)]</code> is still refused with{" "}
+          <code>PolicyRequired</code>, and its <code>FieldPath</code> is now
+          the <code>Target</code> the request wrote, where it was the joined
+          type&apos;s name: the caller chose a key and never saw the type.
+        </li>
+        <li>
+          Under <code>ApplyPolicy</code>, a join target that is not an{" "}
+          <code>IQueryable&lt;T&gt;</code> of its own row type, as a wrapper
+          that is not generic is not, is refused with{" "}
+          <code>JoinSourceMustBeClassType(target)</code>, and{" "}
+          <code>JoinTargetDenied</code> under <code>Strict</code>. It failed
+          with an <code>ArgumentException</code> that named CLR types.
+        </li>
+        <li>
+          Under <code>ApplyPolicy</code>, a join target that matches nothing is
+          named by at most its first 256 characters, followed by{" "}
+          <code>…</code> when it was longer, in{" "}
+          <code>JoinTargetNotFound(target)</code> and in the trace. A longer
+          key the host did list is still joined.
+        </li>
+      </ul>
+      <p>
+        <strong>Who is affected:</strong> a client or a test that compares a
+        serialized request member for member, a host that subclasses a request
+        shape with a <code>From</code> of its own, code that switches over{" "}
+        <code>PolicyErrorCode</code>, and code that reads the{" "}
+        <code>FieldPath</code> of a <code>PolicyRequired</code> raised for a
+        join target.
+      </p>
+
+      <h2 id="next">See also</h2>
       <h2 id="next">See also</h2>
       <ul>
         <li>
-          <Link href="/docs/errors">Error Codes Reference →</Link> the 51 stable
+          <Link href="/docs/errors">Error Codes Reference →</Link> the 54 stable
           validation messages.
         </li>
         <li>

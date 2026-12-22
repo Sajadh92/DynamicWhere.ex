@@ -1,11 +1,11 @@
 ---
 name: dynamicwhere
-description: API reference for the DynamicWhere.ex .NET library and its Policies packages. JSON-driven dynamic filtering, sorting, paging, joins, grouping and aggregation over IQueryable and EF Core, plus field-level policies, guarded queries and the reflection cache. Use before writing, reviewing or debugging C# or JSON that uses DynamicWhere.ex (Filter, Segment, Summary, Condition, Join or JoinedQuery, ApplyPolicy, PolicyQueryable or Dw* attributes), or when a DynamicWhere error string or policy error code appears.
+description: API reference for the DynamicWhere.ex .NET library and its Policies packages. JSON-driven dynamic filtering, sorting, paging, joins, grouping and aggregation over IQueryable and EF Core, plus field-level policies, guarded queries and the reflection cache. Use before writing, reviewing or debugging C# or JSON that uses DynamicWhere.ex (Filter, Segment, Summary, Condition, Join or JoinedQuery, From or PolicySources, ApplyPolicy, PolicyQueryable or Dw* attributes), or when a DynamicWhere error string or policy error code appears.
 ---
 
 # DynamicWhere.ex
 
-Written against DynamicWhere.ex 3.7.0. The four packages always share one version.
+Written against DynamicWhere.ex 3.8.0. The four packages always share one version.
 
 The files under `references/` are the library's complete reference, split by topic. Every public type
 and member of the four packages is in them, with the behaviour behind it, the JSON on the wire, every
@@ -26,7 +26,7 @@ https://doc.dynamicwhere.com/llms.txt and say nothing that file does not.
 ## Install
 
 ```
-dotnet add package DynamicWhere.ex --version 3.7.0
+dotnet add package DynamicWhere.ex --version 3.8.0
 dotnet add package DynamicWhere.ex.Policies.Redis                 # optional, same version as the core
 dotnet add package DynamicWhere.ex.Policies.EntityFrameworkCore   # optional, same version as the core
 dotnet add package DynamicWhere.ex.Policies.AspNetCore            # optional, same version as the core
@@ -43,6 +43,7 @@ Read the files in the order given, from `references/`. Stop when the task is cov
 | --- | --- |
 | JSON filter endpoint (filter, sort, page, select) | `traps-query-engine.md`, `shapes-and-results.md`, `conditions.md`, `extension-methods.md`, `extension-methods-query.md`, `json-wire-format.md`, `json-recipes.md` |
 | Join a source with no navigation property | `shapes-and-results.md`, `extension-methods.md`, `extension-methods-join.md`, `json-recipes.md` |
+| One endpoint for several tables (`From`) | `traps-policies.md`, `extension-methods.md`, `guarded-queries.md`, `policy-options-and-caps.md`, `worked-examples.md` |
 | Summary, grouping and aggregation | `shapes-and-results.md`, `grouping-and-aggregation.md`, `enums.md`, `json-recipes.md` |
 | Segment (Union, Intersect, Except) | `shapes-and-results.md`, `extension-methods.md`, `extension-methods-query.md`, `json-recipes.md`, `traps-query-engine.md` |
 | Protect an entity with policies | `traps-policies.md`, `policy-setup.md`, `policy-options-and-caps.md`, `guarded-queries.md`, `policy-attributes.md`, `transforms.md`, `policy-recipes.md` |
@@ -58,21 +59,21 @@ One row per file, in the order of llms.txt. `#` is the llms.txt section number.
 | # | Section | File | Read when |
 | --- | --- | --- | --- |
 | 1 | Packages, dependencies, namespaces | [packages.md](references/packages.md) | Adding a package reference or a using directive: which of the four packages holds a type, its dependencies, and every namespace. |
-| 2 | Shapes and results | [shapes-and-results.md](references/shapes-and-results.md) | Building or reading a Filter, Segment, Summary, Condition, ConditionGroup, OrderBy, GroupBy, AggregateBy, PageBy or JoinBy, or a FilterResult, SummaryResult or SegmentResult. |
+| 2 | Shapes and results | [shapes-and-results.md](references/shapes-and-results.md) | Building or reading a Filter, Segment, Summary (and their From), Condition, ConditionGroup, OrderBy, GroupBy, AggregateBy, PageBy or JoinBy, or a FilterResult, SummaryResult or SegmentResult. |
 | 3 | Enums — `DynamicWhere.ex.Enums` | [enums.md](references/enums.md) | Writing an Operator, DataType, Connector, Aggregator, Direction, Intersection or JoinType value, by name or by the number a JSON body sends. |
 | 4 | Conditions: operators, values, generated predicates | [conditions.md](references/conditions.md) | Writing a Condition: which Operator fits which DataType, how Values are typed and coerced, DwDates formats, DwText case-insensitive matching, and the SQL each operator generates. |
 | 5 | Field paths | [field-paths.md](references/field-paths.md) | Writing a dotted Field path through references or collections, or debugging how a path resolves and when .Any() is wrapped. |
-| 6 | Extension methods (part 1 of 3) | [extension-methods.md](references/extension-methods.md) | Calling any IQueryable extension method: the full list with signatures, the rules every method follows, and Select<T> / SelectDynamic<T>. |
+| 6 | Extension methods (part 1 of 3) | [extension-methods.md](references/extension-methods.md) | Calling any IQueryable extension method: the full list with signatures, the rules every method follows, Select<T> / SelectDynamic<T>, and From<T> with the dictionary overloads that run one endpoint for several tables by Filter.From, Summary.From or Segment.From. |
 | 6 | Extension methods (part 2 of 3) | [extension-methods-join.md](references/extension-methods-join.md) | Joining a source with no navigation property: the joinSources overloads, JoinBy, Join<T> and JoinedQuery<T>; read extension-methods.md first. |
 | 6 | Extension methods (part 3 of 3) | [extension-methods-query.md](references/extension-methods-query.md) | Calling Where, Order, Page, Filter, FilterDynamic, ToList/ToListAsync(Filter), ToListAsync(Segment) or the IEnumerable<T> overloads; read extension-methods.md first. |
 | 7 | Grouping and aggregation — Group<T>, Summary<T>, ToList(Summary) | [grouping-and-aggregation.md](references/grouping-and-aggregation.md) | Writing a Summary, GroupBy, AggregateBy or Having, or calling Group<T>, Summary<T> or ToList/ToListAsync(Summary). |
 | 8 | Validation and core error strings | [core-errors.md](references/core-errors.md) | A query-engine error string or exception appears, or you need the validation checks each shape runs and their order. |
-| 9 | JSON wire format | [json-wire-format.md](references/json-wire-format.md) | Binding a request body to Filter, Segment or Summary, choosing enum converters and casing, or shaping the JSON a result serializes to. |
+| 9 | JSON wire format | [json-wire-format.md](references/json-wire-format.md) | Binding a request body to Filter, Segment or Summary, its from member included, choosing enum converters and casing, or shaping the JSON a result serializes to. |
 | 10 | JSON recipes | [json-recipes.md](references/json-recipes.md) | Writing a JSON request body by hand: copy-paste recipes for select, join, where, order, page, filter, summary and segment. |
 | 11 | Traps — query engine | [traps-query-engine.md](references/traps-query-engine.md) | Before writing or reviewing any query code: the query-engine traps that compile, validate and return the wrong rows. |
 | 12 | Policy lifecycle and configuration (part 1 of 2) | [policy-setup.md](references/policy-setup.md) | Turning the policy layer on: the lifecycle, DwPolicy.Configure, AddDwPolicies, Bind and the configuration keys. |
-| 12 | Policy lifecycle and configuration (part 2 of 2) | [policy-options-and-caps.md](references/policy-options-and-caps.md) | Setting DwPolicyOptions, DwCaps, page caps per purpose (DwCaps.Purposes), DwPolicyContext or DwSubject; read policy-setup.md first. |
-| 13 | Guarded queries | [guarded-queries.md](references/guarded-queries.md) | Calling ApplyPolicy, PolicyQueryable<T> or PolicyJoinedQuery<T>, or setting DwEntity DefaultOrder, DefaultOrderAsTiebreak, RequirePolicy, RefuseSelects or RefuseJoins. |
+| 12 | Policy lifecycle and configuration (part 2 of 2) | [policy-options-and-caps.md](references/policy-options-and-caps.md) | Setting DwPolicyOptions (RequireFrom, DefaultFrom and RequireCatalogForFrom included), DwCaps, page caps per purpose (DwCaps.Purposes), DwPolicyContext or DwSubject; read policy-setup.md first. |
+| 13 | Guarded queries | [guarded-queries.md](references/guarded-queries.md) | Calling ApplyPolicy, PolicyQueryable<T>, PolicyJoinedQuery<T> or PolicySources (a guarded endpoint that picks its table by From), or setting DwEntity DefaultOrder, DefaultOrderAsTiebreak, RequirePolicy, RefuseSelects, RefuseJoins or RefuseFrom. |
 | 14 | Policy attributes | [policy-attributes.md](references/policy-attributes.md) | Putting Dw* attributes on an entity: DwEntity, the DwDeny family, DwOperators, DwAlias, DwForceWhere, DwRequireWhere, DwDescribe, DwAllowedValues, DwCost, DwAudit. |
 | 15 | Policy enums | [policy-enums.md](references/policy-enums.md) | Writing a PolicyFeature, PolicyLevel, PolicyEffect, PolicyAction, DwTier, DwSubjectKind, MaskStrategy, GeneralizeMode, TransformKind or StoreFailureMode value, in code or a stored rule. |
 | 16 | Precedence | [precedence.md](references/precedence.md) | Working out which rule wins when attributes and dynamic rules for a user, role, tenant or global subject disagree. |
@@ -82,7 +83,7 @@ One row per file, in the order of llms.txt. `#` is the llms.txt section number.
 | 20 | Model validation | [model-validation.md](references/model-validation.md) | Calling DwPolicy.ValidateModel or reading a PolicyModelReport's errors and warnings. |
 | 21 | Trace, explain and custom providers | [trace-explain-providers.md](references/trace-explain-providers.md) | Reading a PolicyTrace, explaining a decision with PolicyResolver, or writing a custom IDwPolicyProvider. |
 | 22 | Audit | [audit.md](references/audit.md) | Recording guarded queries with an IDwAuditSink and DwAuditEvent, or auditing refused queries with DwPolicyOptions.AuditRefusals. |
-| 23 | Discovery: catalogue, schema, simulation | [discovery.md](references/discovery.md) | Listing guarded entities with DwEntityCatalog, building a caller's schema with PolicySchemaBuilder, or testing a filter with PolicySimulator. |
+| 23 | Discovery: catalogue, schema, simulation | [discovery.md](references/discovery.md) | Listing guarded entities with DwEntityCatalog, building a caller's schema with PolicySchemaBuilder, or testing a filter with PolicySimulator, by type or by From. |
 | 24 | Token vaults | [token-vaults.md](references/token-vaults.md) | Tokenizing values with MaskStrategy.Tokenize: IDwTokenVault, DwToken key helpers and InMemoryTokenVault. |
 | 25 | Dynamic rules | [dynamic-rules.md](references/dynamic-rules.md) | Creating a PolicyRule in code or a PolicyRuleDocument as JSON for a user, role, tenant, custom or global subject. |
 | 26 | Rule stores and StorePolicyProvider | [rule-stores.md](references/rule-stores.md) | Storing rules with InMemoryPolicyStore or another store, wiring StorePolicyProvider, zones, SealedFields, staleness and refresh. |
@@ -95,5 +96,4 @@ One row per file, in the order of llms.txt. `#` is the llms.txt section number.
 | 33 | Reflection cache | [reflection-cache.md](references/reflection-cache.md) | Tuning the reflection cache: CacheOptions, presets, eviction, CacheExpose members, memory figures and health monitoring. |
 | 34 | Version history, breaking changes and limits (part 1 of 2) | [version-history.md](references/version-history.md) | Upgrading between versions, or checking which release added, changed or broke a member. |
 | 34 | Version history, breaking changes and limits (part 2 of 2) | [limits-by-design.md](references/limits-by-design.md) | Asked whether the library can do something it seems not to: the limits kept by design; read version-history.md first. |
-| 35 | Worked examples (C#) | [worked-examples.md](references/worked-examples.md) | Starting new code from a complete C# example: join chain, filter, summary, segment, ASP.NET Core endpoint, policy-protected entity, policy wiring, purpose export. |
-| 36 | Dynamic `From` — Single-Endpoint Source Selection | [dynamic-from.md](references/dynamic-from.md) | Selecting the root table/entity dynamically from a dictionary of sources via Filter.From, Summary.From, Segment.From, sources.From(), or PolicySources. |
+| 35 | Worked examples (C#) | [worked-examples.md](references/worked-examples.md) | Starting new code from a complete C# example: join chain, filter, summary, segment, ASP.NET Core endpoint, policy-protected entity, policy wiring, purpose export, one endpoint for several tables by From. |

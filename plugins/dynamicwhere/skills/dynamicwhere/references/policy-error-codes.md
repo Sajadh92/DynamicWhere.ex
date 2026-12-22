@@ -12,9 +12,12 @@ PolicyException : LogicException                                   namespace Dyn
                                       codes 1–6, CapExceeded and MissingContextValue too (3.1.0), and for
                                       AmbiguousGroupKey, TransformRequiresMaterialization, MissingHashSalt and
                                       MissingTokenVault (3.3.0); "*" in both tiers for SelectsRefused
-                                      (3.5.0); the entity's
+                                      (3.5.0); for FromSourceDenied (3.8.0) the source name the request sent,
+                                      and "*" under the Strict tier outside a dry run; the entity's
                                       short type name for PolicyRequired, StoreUnavailable and a store provider's
-                                      PolicyContextNotPrepared;
+                                      PolicyContextNotPrepared, except that a PolicyRequired raised by a
+                                      dictionary method carries the source name the request sent, and one
+                                      raised for a joined source the JoinBy.Target as written (3.8.0);
                                       the transformed paths joined by ", " for TransformRequiresMaterialization and
                                       AmbiguousGroupKey outside the Strict tier
   Feature       : PolicyFeature       None for ApplyPolicy's PolicyContextNotPrepared; All for a store provider's refusals
@@ -28,7 +31,10 @@ PolicyException : LogicException                                   namespace Dyn
                                       AmbiguousGroupKey, MissingHashSalt and MissingTokenVault (3.3.0).
                                       TransformRequiresMaterialization keeps its origin, which names the method
                                       and what to call instead, never a field. SelectsRefused (3.5.0) carries
-                                      "DwEntityAttribute(RefuseSelects = true)" in both tiers
+                                      "DwEntityAttribute(RefuseSelects = true)" in both tiers. FromSourceDenied
+                                      (3.8.0) carries "DwEntityAttribute(RefuseFrom = true)" or
+                                      "DwPolicyOptions.RequireCatalogForFrom", and null under the Strict tier
+                                      outside a dry run
   Message       "<Code>: field '<FieldPath>', feature '<Feature>', tier '<Tier>'."
 ```
 
@@ -103,15 +109,32 @@ through `PolicySimulator` or in dry run to see the decisions).
 24  FieldDeniedForJoin                a LeftField or RightField in JoinBy.On is denied for PolicyFeature.Join    recorded
                                       ([DwNoJoin], [DwDenied], rules), or under Strict names nothing (FieldPath "*")
 25  JoinTargetDenied                  Strict tier: JoinBy.Target is absent from joinSources / DwEntityCatalog    recorded
-                                      (FieldPath "*", anti-oracle parity with unexposed vs non-existent targets).
-                                      Both tiers: the target's type declares [DwEntity(RefuseJoins = true)];
-                                      SourceOrigin names the attribute under Convenience and is null under Strict
+                                      (FieldPath "*", anti-oracle parity with unexposed vs non-existent targets),
+                                      or names an entry that is not an IQueryable<T> of its own row type (3.8.0),
+                                      refused alike. Both tiers: the target's type declares
+                                      [DwEntity(RefuseJoins = true)]; SourceOrigin names the attribute under
+                                      Convenience and is null under Strict
 26  JoinsRefused                      a non-empty Joins on a type declaring [DwEntity(RefuseJoins = true)]        recorded
                                       (3.6.0), after the caps. Both tiers; FieldPath "*", Feature Join, SourceOrigin
                                       "DwEntityAttribute(RefuseJoins = true)"
+27  FromSourceDenied                  the From of a request run through PolicySources names a source it may not   recorded
+                                      read as its root (3.8.0). Both tiers: the source's type declares
+                                      [DwEntity(RefuseFrom = true)], or RequireCatalogForFrom is on and the
+                                      catalogue does not expose it; FieldPath the name sent, SourceOrigin the
+                                      attribute or the option. Strict tier, outside a dry run: also a name that
+                                      matches no source, a From<T> of another row type and a listed source no
+                                      request can run on, and all five alike with FieldPath "*" and no
+                                      SourceOrigin, so the names cannot be listed. Feature None; Segment for a
+                                      segment. A dry run reads the source; a name that matches none is then the
+                                      LogicException FromSource[<from>]NotFound, and a source no request can
+                                      run on FromSource[<from>]ElementTypeMustBeReferenceType
 ```
 
 "recorded" means dry run writes a `Denied` decision to the trace and runs the query anyway.
+
+`FromSourceDenied` (3.8.0) under the Strict tier names no source either: an unknown name, a source outside the
+catalogue, a closed one, one of another row type and one no request can run on are one exception, with one message.
+The trace and the refusal event keep the name and the reason (section 13).
 
 Under the Strict tier (3.1.0) codes 1–6 name no field and no source, so a denied field, an alias and a name that
 matches nothing on `T` answer with the same exception and the same message. Outside dry run, a condition, select,

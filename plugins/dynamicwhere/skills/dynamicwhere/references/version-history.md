@@ -5,6 +5,32 @@
 ### History
 
 ```
+3.8.0   One endpoint can serve several tables: a request names its root source with From, under the policy of the
+        source it names.
+        - New. Filter.From, Summary.From and Segment.From (string?), copied by Clone(), and 13 Extension methods on
+          IReadOnlyDictionary<string, IQueryable>: From<T> -> IQueryable<T>, and FilterDynamic, ToListDynamic,
+          ToListAsyncDynamic, Summary, ToList and ToListAsync for a Filter, a Summary and a Segment, which find the
+          root by name and join against the same dictionary. Extension has 61 public methods. Sections 2 and 6.
+        - New. sources.ApplyPolicy(context) -> PolicySources, the same 13 under a policy: From<T> returns a guarded
+          PolicyQueryable<T>, and no method returns a source by name as a plain query. Section 13.
+        - New. DwPolicyOptions.RequireFrom, DefaultFrom and RequireCatalogForFrom, [DwEntity(RefuseFrom = true)],
+          PolicySchema.RefusesFrom, PolicyErrorCode.FromSourceDenied (27), and three PolicySimulator.Simulate
+          overloads taking IReadOnlyDictionary<string, Type> fromSources. Under Strict an unknown, an unexposed and
+          a closed source, and a listed one no request can run on, are refused alike. Sections 12, 13, 14, 23 and 30.
+        - New. 3 core error strings: FromMustHasValidSource, FromSource[<from>]NotFound and
+          FromSource[<from>]ElementTypeMustBeReferenceType (section 8). The two that carry the name write its
+          control, format and line or paragraph separator characters as escapes (section 6). ValidateModel reports
+          a DefaultFrom no request could be answered from (section 20).
+        - Visible to existing code. A Filter, Summary or Segment written as JSON carries "from", null when unset. A
+          class deriving from one of the three that declares a From of its own now hides the inherited member
+          (compiler warning CS0108). A typed call ignores From, as it ignored an unknown "from" before.
+        - Changed, join targets. PolicyRequired for a joined source that requires a policy carries the JoinBy.Target
+          the request wrote as FieldPath, where it carried the joined type's short name (section 13).
+        - Changed, join targets under ApplyPolicy. A target that is not an IQueryable<T> of its own row type is
+          refused with JoinSource[<target>]ElementTypeMustBeReferenceType, and JoinTargetDenied under Strict, where
+          it failed with an ArgumentException naming CLR types. A target that matches nothing is named by at most
+          its first 256 characters in JoinTarget[<target>]NotFound and in the trace (sections 8 and 17).
+        - No existing signature changes, and no other behaviour does.
 3.7.0   Join is an extension method of its own, returning a chain whose Where, Order and Page can name the aliases.
         - New. Extension.Join<T>(JoinBy, joinSources) and Join<T>(List<JoinBy>, joinSources) -> JoinedQuery<T>, and
           PolicyQueryable<T>.Join -> PolicyJoinedQuery<T>, each run as the Filter or Summary carrying the same Joins.

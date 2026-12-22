@@ -15,7 +15,7 @@ export default function Page() {
   return (
     <DocPage pathname="/docs/policies/admin">
       <h1>Admin API</h1>
-      <Code lang="bash">{`dotnet add package DynamicWhere.ex.Policies.AspNetCore --version 3.7.0`}</Code>
+      <Code lang="bash">{`dotnet add package DynamicWhere.ex.Policies.AspNetCore --version 3.8.0`}</Code>
       <Code lang="csharp">{`app.MapDwPolicyAdmin(options =>
 {
     options.RoutePrefix  = "/dw-policies";    // the default; mount it anywhere
@@ -80,7 +80,7 @@ export default function Page() {
       </p>
       <Code lang="json">{`{
   "entity": "employee",
-  "roots": ["Manager"], "depth": 2, "maxDepth": 4, "truncated": false, "refusesSelects": false, "refusesJoins": false,
+  "roots": ["Manager"], "depth": 2, "maxDepth": 4, "truncated": false, "refusesSelects": false, "refusesJoins": false, "refusesFrom": false,
   "fields": [ { "path": "Manager.FirstName", "parent": "Manager", ... } ],
   "nodes":  [ { "path": "Manager.Address", "parent": "Manager", "entity": "address",
                 "depth": 3, "expanded": false, "remainingDepth": 0 } ]
@@ -134,7 +134,13 @@ export default function Page() {
         front end offers no column picker for such an entity rather than hiding
         its columns. <code>refusesJoins</code> (3.6.0) is true when it declares{" "}
         <Link href="/docs/policies/attributes#refuse-joins"><code>[DwEntity(RefuseJoins = true)]</code></Link>,
-        and each field&apos;s <code>canJoin</code> is then false.
+        and each field&apos;s <code>canJoin</code> is then false.{" "}
+        <code>refusesFrom</code> (3.8.0, <code>PolicySchema.RefusesFrom</code>) is
+        true when it declares{" "}
+        <Link href="/docs/policies/attributes#refuse-from"><code>[DwEntity(RefuseFrom = true)]</code></Link>:
+        a <Link href="/docs/extensions/from">single-endpoint</Link> request may
+        join the entity and may not name it as its <code>from</code>, so a front
+        end leaves it out of the tables to start from.
       </p>
 
       <h2 id="explain">Explain</h2>

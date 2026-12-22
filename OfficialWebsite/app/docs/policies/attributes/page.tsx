@@ -46,6 +46,10 @@ export default function Page() {
             <td><code>[DwEntity(RefuseJoins = true)]</code></td>
             <td>No guarded query joins the type, as the root (<code>JoinsRefused</code>) or as a target (<code>JoinTargetDenied</code>) (3.6.0). Unguarded calls ignore it, so pair it with <code>RequirePolicy</code>. See <Link href="/docs/policies/attributes#refuse-joins">Refusing joins</Link>.</td>
           </tr>
+          <tr>
+            <td><code>[DwEntity(RefuseFrom = true)]</code></td>
+            <td>No request run through <code>PolicySources</code> names the type as its <code>From</code> (<code>FromSourceDenied</code>) (3.8.0). It closes the root only: a join still reaches the type unless <code>RefuseJoins</code> is set too. See <Link href="/docs/policies/attributes#refuse-from">Refusing a type as a root</Link>.</td>
+          </tr>
         </tbody>
       </table>
       <Callout tone="warn" title="RequirePolicy is the one that catches a forgotten guard">
@@ -283,8 +287,8 @@ DwPolicy.Configure(new DwPolicyOptions { DefaultOrderAsTiebreak = true });
         <code>[DwEntity]</code> allows one per type, and .NET attribute inheritance
         hands a derived type its own when it declares one. The base type&apos;s{" "}
         <code>DefaultOrder</code>, <code>DefaultOrderAsTiebreak</code>,{" "}
-        <code>RequirePolicy</code>, <code>RefuseSelects</code> and{" "}
-        <code>RefuseJoins</code> are then gone, not merged: a subclass declaring{" "}
+        <code>RequirePolicy</code>, <code>RefuseSelects</code>,{" "}
+        <code>RefuseJoins</code> and <code>RefuseFrom</code> are then gone, not merged: a subclass declaring{" "}
         <code>[DwEntity(DefaultOrder = &quot;Id&quot;)]</code> no longer requires a
         policy, and one declaring <code>[DwEntity(RequirePolicy = true)]</code>{" "}
         takes projections again. Repeat every setting on the derived type.
@@ -451,6 +455,63 @@ public class Payslip
         warns when it stands alone.
       </p>
 
+      <h2 id="refuse-from">Refusing a type as a root</h2>
+      <p>
+        New in <strong>3.8.0</strong>. <code>RefuseFrom</code> is for a table a{" "}
+        <Link href="/docs/extensions/from">single endpoint</Link> lists so that
+        requests can join it, and that no caller may read as the root of a
+        request: a lookup table, most often.
+      </p>
+      <Code lang="csharp">{`[DwEntity(RequirePolicy = true, RefuseFrom = true)]
+public class Currency
+{
+    public int Id { get; set; }
+    public string? Code { get; set; }
+}`}</Code>
+      <ul>
+        <li>
+          <strong>Both tiers refuse.</strong> A request run through{" "}
+          <code>PolicySources</code> that names the type&apos;s source as its{" "}
+          <code>From</code> is refused with <code>FromSourceDenied</code> (27).
+          Under <code>Convenience</code> the refusal names the source and the
+          attribute.
+        </li>
+        <li>
+          <strong><code>Strict</code> hides it.</strong> A closed source is
+          refused there exactly as a name the host never listed:{" "}
+          <code>FieldPath</code> <code>&quot;*&quot;</code>, no{" "}
+          <code>SourceOrigin</code>. The trace and the audit name it. A dry run
+          records the decision and runs the query.
+        </li>
+        <li>
+          <strong>It closes the root only, and hides nothing a join reaches.</strong>{" "}
+          A request rooted at another source that names this type as a{" "}
+          <code>Target</code> reads its rows, and the join answering tells a
+          caller the type is there. Set{" "}
+          <Link href="/docs/policies/attributes#refuse-joins"><code>RefuseJoins</code></Link>{" "}
+          as well to close it to callers altogether.
+        </li>
+        <li>
+          <strong>Server code still queries it.</strong> The flag is read for
+          the name a request sent, for <code>DefaultFrom</code> and for{" "}
+          <code>PolicySources.From&lt;T&gt;</code>. A typed handle,{" "}
+          <code>db.Currencies.ApplyPolicy(caller)</code>, never reads it.
+        </li>
+        <li>
+          <strong>The schema says it.</strong> <code>refusesFrom</code> in{" "}
+          <Link href="/docs/policies/admin#schema"><code>POST /schema</code></Link> is
+          true, so a front end leaves the type out of the tables to start from.
+        </li>
+      </ul>
+      <p>
+        An unguarded dictionary call never reads the flag, so pair it with{" "}
+        <code>RequirePolicy</code>.{" "}
+        <Link href="/docs/policies/configuration#validate">Startup validation</Link>{" "}
+        warns when it stands alone, and reports a <code>DefaultFrom</code> that
+        names such a type as an error.
+      </p>
+
+      <h2 id="access">Access control</h2>
       <h2 id="access">Access control</h2>
       <table>
         <thead><tr><th>Attribute</th><th>Effect</th></tr></thead>

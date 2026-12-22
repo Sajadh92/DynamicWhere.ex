@@ -442,7 +442,7 @@ export default function Page() {
           <tr>
             <td><code>JoinTargetNotFound(target)</code></td>
             <td><code>{`JoinTarget[{target}]NotFound`}</code></td>
-            <td><code>JoinBy.Target</code> is absent from <code>joinSources</code> (or matches multiple keys ambiguously by case)</td>
+            <td><code>JoinBy.Target</code> is absent from <code>joinSources</code> (or matches multiple keys ambiguously by case). Under <code>ApplyPolicy</code> the message names a target by at most its first 256 characters, with <code>…</code> after them when it was longer (3.8.0)</td>
           </tr>
           <tr>
             <td><code>JoinSourcesRequired</code></td>
@@ -477,7 +477,7 @@ export default function Page() {
           <tr>
             <td><code>JoinSourceMustBeClassType(target)</code></td>
             <td><code>{`JoinSource[{target}]ElementTypeMustBeReferenceType`}</code></td>
-            <td>A target <code>IQueryable</code> in <code>joinSources</code> has a value-type element instead of a reference type</td>
+            <td>A target <code>IQueryable</code> in <code>joinSources</code> has a value-type element instead of a reference type. Under <code>ApplyPolicy</code>, also a target that is not an <code>IQueryable&lt;T&gt;</code> of its own element type, as a wrapper that is not generic is not (3.8.0)</td>
           </tr>
           <tr>
             <td><code>JoinProviderMismatch(target)</code></td>
@@ -517,17 +517,17 @@ export default function Page() {
           <tr>
             <td><code>InvalidFrom</code></td>
             <td><code>FromMustHasValidSource</code></td>
-            <td>A <code>From</code> request omits the source name when <code>RequireFrom</code> is true, or when no <code>DefaultFrom</code> or single-source fallback applies</td>
+            <td>A request run on a dictionary of named sources names no source (3.8.0): <code>From</code> is null or blank and nothing stands in for it — the sole source of a one-entry dictionary, or under a policy <code>DefaultFrom</code>, unless <code>RequireFrom</code> is set — or <code>From</code> is longer than 256 characters. See <Link href="/docs/validation/from">From rules</Link></td>
           </tr>
           <tr>
             <td><code>FromSourceNotFound(from)</code></td>
             <td><code>{`FromSource[{from}]NotFound`}</code></td>
-            <td>The requested <code>From</code> name is missing or maps to <code>null</code> in the sources dictionary (on a strict-tier guarded query this is <code>PolicyErrorCode.FromSourceDenied</code> instead)</td>
+            <td>No source answers to <code>From</code> (3.8.0): no key matches, the key holds <code>null</code>, two keys equal it ignoring case, or <code>From&lt;T&gt;</code> asks for another row type than the source&apos;s. Under <code>ApplyPolicy</code> in the <code>Strict</code> tier, outside a dry run, it is a <code>PolicyException</code> <code>FromSourceDenied</code> instead. A control character, format character or line or paragraph separator in the name is written as <code>\u</code> and four hex digits</td>
           </tr>
           <tr>
             <td><code>FromSourceMustBeClassType(from)</code></td>
             <td><code>{`FromSource[{from}]ElementTypeMustBeReferenceType`}</code></td>
-            <td>The matched <code>From</code> source has a value-type element type</td>
+            <td>The source <code>From</code> names has rows no request can run on (3.8.0): its element type is not a class, or is <code>string</code> or <code>object</code>, or the source is not an <code>IQueryable&lt;T&gt;</code> of its own element type. Under <code>ApplyPolicy</code> in the <code>Strict</code> tier, outside a dry run, it is a <code>PolicyException</code> <code>FromSourceDenied</code> instead. The name is escaped as in <code>FromSourceNotFound</code></td>
           </tr>
         </tbody>
       </table>
@@ -589,6 +589,12 @@ export default function Page() {
           <code>SelectTypeMustHaveParameterlessConstructor</code>, for a typed{" "}
           <code>Select&lt;T&gt;</code> the projection cannot construct, and{" "}
           <code>TypedSelectCannotProjectJoinedField(f)</code>.
+        </li>
+        <li>
+          <Link href="/docs/validation/from">From validation →</Link>{" "}
+          <code>InvalidFrom</code>, <code>FromSourceNotFound(from)</code> and{" "}
+          <code>FromSourceMustBeClassType(from)</code>, raised only by a call on a
+          dictionary of named sources, and before any other clause is read.
         </li>
         <li>
           <Link href="/docs/validation/join">Join validation →</Link>{" "}

@@ -10,6 +10,11 @@ DwPolicyOptions                            sealed class; every setter throws Inv
   AuditRefusals           bool               false         3.1.0. true also writes every refused guarded query to the audit
   DefaultOrderAsTiebreak  bool               false         3.5.0. true ends every guarded caller's orders with the type's
                                                            DefaultOrder fields they did not name, on every type declaring one
+  RequireFrom             bool               false         3.8.0. true: a request run through PolicySources must name its From
+  DefaultFrom             string?            null          3.8.0. the source a request with no From reads through
+                                                           PolicySources; stored trimmed, blank → null
+  RequireCatalogForFrom   bool               false         3.8.0. true: PolicySources reads, as root or as join target, only
+                                                           a source Entities exposes under the name asked for
   HashSalt                string             ""            "" = none; null → ArgumentNullException; 1–15 chars → ArgumentException
   TokenVault              IDwTokenVault?     null          required only by MaskStrategy.Tokenize
   Services                IServiceProvider?  null          resolves [DwMutate] transformers
@@ -47,6 +52,26 @@ StoreFailureMode  LastKnownGood=0  FailClosed=1  StaticOnly=2
   - Off by default because it changes what reaches a sink, and the ASP.NET Core audit middleware warns on every request whose events find no sink.
 - `DefaultOrderAsTiebreak` (3.5.0, default false) ends every guarded caller's orders with the fields of the type's `[DwEntity(DefaultOrder)]` the caller did not name, on every type that declares one, as `[DwEntity(DefaultOrderAsTiebreak = true)]` does for one type (section 13).
   - Off by default because it changes the order, and so the pages, a caller who sends orders has always received. A type cannot opt out while it is on; a type without a default is unaffected.
+- `RequireFrom`, `DefaultFrom` and `RequireCatalogForFrom` (3.8.0) are read by `PolicySources`, the handle
+  `sources.ApplyPolicy(context)` returns, and by the simulator's `fromSources` overloads (sections 13 and 23). An
+  unguarded dictionary call has no posture and reads none of them, and a typed handle never reads `From` at all.
+  - A request with no `From`: refused with `FromMustHasValidSource` when `RequireFrom` is true. Otherwise it reads
+    `DefaultFrom` when one is set, otherwise the sole source of a one-entry dictionary, and otherwise is refused
+    the same way.
+  - `DefaultFrom` is gated as a name the caller wrote. A default that `RequireCatalogForFrom` or
+    `[DwEntity(RefuseFrom = true)]` refuses fails every request relying on it, under `Strict` with a refusal that
+    names nothing. `ValidateModel` reports that as an error, and a `DefaultFrom` beside `RequireFrom`, which is
+    never read, as a warning (section 20).
+  - `RequireCatalogForFrom`: a source is exposed when `Entities.Resolve(name)` answers with the source's own row
+    type, so `options.Entities.Expose<Order>("Orders")` opens the name `"Orders"` over an `IQueryable<Order>` and
+    nothing else. One allow-list then decides schema discovery and `From`. Any other source is refused with
+    `FromSourceDenied` (27), whatever the dictionary holds.
+  - It also limits the joins of a request run through the same `PolicySources`: their targets resolve among the
+    exposed sources only, so a source closed as a root is refused as a join target exactly as one the host never
+    listed. A typed handle, `From<T>` included, joins against the `joinSources` its own call is given, which this
+    does not narrow.
+  - All three freeze with the posture, bind from configuration under their own names, and are compared by a second
+    `Configure`. Off, null and off by default: with none set, a guarded request names any key of the dictionary.
 - `DryRun` takes effect per query as `DwPolicyOptions.DryRun || DwPolicyContext.DryRun`.
   - Decisions that would throw or drop are recorded in the trace and not enforced, and `PolicyTrace.DryRun` is true.
   - The group floor is recorded but not applied.

@@ -50,6 +50,7 @@ DynamicWhere.ex.Enums                     JoinType (3.6.0) DataType Operator Con
 DynamicWhere.ex.Exceptions                LogicException PolicyException
 
 DynamicWhere.ex.Policies.Source           PolicyExtensions (ApplyPolicy) PolicyQueryable<T> PolicyJoinedQuery<T> (3.7.0)
+                                          PolicySources (named sources under a policy, 3.8.0)
 DynamicWhere.ex.Policies.Config           DwPolicy DwPolicyOptions DwCaps DwPolicyConfiguration (AddDwPolicies, Bind)
                                           DwPurposeCaps DwPageCaps (3.4.0)
 DynamicWhere.ex.Policies.Context          DwPolicyContext DwSubject

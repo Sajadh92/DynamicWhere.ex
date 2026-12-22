@@ -8,7 +8,7 @@ export const SITE = {
     "DynamicWhere.ex is a free .NET library for building dynamic, JSON-driven LINQ queries on Entity Framework Core — filter, join, sort, paginate, project, group, aggregate, and run UNION / INTERSECT / EXCEPT set operations from your front-end. Works with ASP.NET Core on .NET 6, 7, 8, 9, and 10.",
   shortDescription:
     "Dynamic JSON filter, join, sort, paginate, group, aggregate, and set operations for EF Core. .NET 6/7/8/9/10.",
-  version: "3.7.0",
+  version: "3.8.0",
   domain: "doc.dynamicwhere.com",
   repo: "https://github.com/Sajadh92/DynamicWhere.ex",
   nuget: "https://www.nuget.org/packages/DynamicWhere.ex",
@@ -108,8 +108,8 @@ export const NAV: NavGroup[] = [
       { title: "Overview", href: "/docs/extensions" },
       { title: ".Select<T>", href: "/docs/extensions/select" },
       { title: ".SelectDynamic<T>", href: "/docs/extensions/select-dynamic" },
+      { title: ".From<T>", href: "/docs/extensions/from" },
       { title: ".Join<T>", href: "/docs/extensions/join" },
-      { title: "From (Single Endpoint)", href: "/docs/extensions/from" },
       { title: ".Where<T>", href: "/docs/extensions/where" },
       { title: ".Group<T>", href: "/docs/extensions/group" },
       { title: ".Order<T>", href: "/docs/extensions/order" },
@@ -131,6 +131,7 @@ export const NAV: NavGroup[] = [
     links: [
       { title: "Overview", href: "/docs/validation" },
       { title: "Select Rules", href: "/docs/validation/select" },
+      { title: "From Rules", href: "/docs/validation/from" },
       { title: "Join Rules", href: "/docs/validation/join" },
       { title: "Condition Rules", href: "/docs/validation/condition" },
       { title: "ConditionGroup Rules", href: "/docs/validation/condition-group" },

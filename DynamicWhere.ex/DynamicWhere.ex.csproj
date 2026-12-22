@@ -48,14 +48,40 @@
       <Company>Sajjad H. Al-Khafaji</Company>
       <Copyright>Free Forever — Copyright © Sajjad H. Al-Khafaji</Copyright>
       <PackageLicenseExpression>MIT</PackageLicenseExpression>
-      <Version>3.7.0</Version>
+      <Version>3.8.0</Version>
       <PackageProjectUrl>https://doc.dynamicwhere.com</PackageProjectUrl>
       <RepositoryType>git</RepositoryType>
       <RepositoryBranch>master</RepositoryBranch>
       <RepositoryUrl>https://github.com/Sajadh92/DynamicWhere.ex</RepositoryUrl>
       <PackageIcon>icon.png</PackageIcon>
       <PackageReadmeFile>README.md</PackageReadmeFile>
-      <PackageReleaseNotes>v3.7.0 — Join is an extension method of its own: query.Join(join, joinSources) and query.Join(joins, joinSources) return a JoinedQuery&lt;T&gt;, on which Where, Order and Page can name the root and the joined aliases, as Where, Order and Page on IQueryable&lt;T&gt; cannot once a row is no longer a T.
+      <PackageReleaseNotes>v3.8.0 — One endpoint can serve several tables: a Filter, a Summary or a Segment names its root source with From, and runs on a dictionary of named sources under the policy of the source it names.
+
+New: Filter.From, Summary.From and Segment.From, and 13 extension methods on IReadOnlyDictionary&lt;string, IQueryable&gt;: From&lt;T&gt;, returning IQueryable&lt;T&gt;, and FilterDynamic, ToListDynamic, ToListAsyncDynamic, Summary, ToList and ToListAsync. A name is trimmed and matched ignoring case, one that two keys answer to is refused, and the request's joins resolve against the same dictionary. A call on IQueryable&lt;T&gt; never reads From.
+
+New: sources.ApplyPolicy(context) returns PolicySources, the same 13 methods under a policy. From&lt;T&gt; returns a guarded PolicyQueryable&lt;T&gt;, and nothing returns a source by name as a plain query. DwPolicyOptions.RequireFrom and DefaultFrom decide what a request with no From reads; RequireCatalogForFrom accepts only the sources the entity catalogue exposes, as roots and as join targets; [DwEntity(RefuseFrom = true)] closes a type as a root, while a join still reaches it unless RefuseJoins is set. PolicyErrorCode.FromSourceDenied (27): under Strict an unknown, an unexposed and a closed source, and a listed one no request can run on, are refused alike. PolicySchema.RefusesFrom, and PolicySimulator.Simulate overloads taking fromSources.
+
+A source is governed by the policy of its own element type: one typed as a base class is read under the base type's policy, and a derived type's RefuseFrom, RequirePolicy and scope do not apply to it.
+
+The catalogue's limit on join targets is worked out from the dictionary for each request: a key the host removes is gone from the next request's joins as it is gone as a root.
+
+New: three LogicException codes: FromMustHasValidSource, FromSource[...]NotFound and FromSource[...]ElementTypeMustBeReferenceType. ValidateModel reports a DefaultFrom no request could be answered from.
+
+The two From messages that carry the name write a control character, a format character and a line or paragraph separator in it as \u and four hex digits, so a name cannot start a line of its own in a log.
+
+PolicySimulator answers a From mapped to an open generic, a pointer or a by-reference type with the class-type error, as for any type that is not a row type.
+
+Build the sources dictionary for each request, from that request's DbContext.
+
+Changed: PolicyRequired for a join target that requires a policy names the target the request wrote, not the CLR type.
+
+Changed: under ApplyPolicy, a join target that is not an IQueryable&lt;T&gt; of its own row type is refused with JoinSource[...]ElementTypeMustBeReferenceType, and JoinTargetDenied under Strict, where it failed with an ArgumentException.
+
+Changed: under ApplyPolicy, a join target that matches nothing is named by at most its first 256 characters, in JoinTarget[...]NotFound and in the trace.
+
+No existing signature changes. A Filter, Summary or Segment written as JSON now carries "from", null when unset, and a class deriving from one of them that declares its own From gets compiler warning CS0108.
+
+v3.7.0 — Join is an extension method of its own: query.Join(join, joinSources) and query.Join(joins, joinSources) return a JoinedQuery&lt;T&gt;, on which Where, Order and Page can name the root and the joined aliases, as Where, Order and Page on IQueryable&lt;T&gt; cannot once a row is no longer a T.
 
 New: JoinedQuery&lt;T&gt; records Join, Where, Order and Page, and ends with SelectRoot, Select, SelectDynamic, Group, Filter, FilterDynamic, Summary, ToList, ToListAsync, ToListDynamic or ToListAsyncDynamic. The chain runs as the Filter or Summary carrying the same Joins, with the same SQL. SelectRoot() returns an IQueryable&lt;T&gt; of the root rows, the way back to plain LINQ and EF Core. Several Where are combined by AND, a later Order replaces an earlier one, Page is the last clause, and one joined query can end more than once. Without a policy a bad clause is refused by the call that writes it.
 

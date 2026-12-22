@@ -72,6 +72,9 @@ a purpose's page caps       the purpose set by the host        a caller picks it
 a composed value's parts    an initializer, not a constructor  every clause on a part is refused under Strict
 RefuseSelects (3.5.0)       RequirePolicy                      an unguarded query narrows the row as asked
 RefuseJoins (3.6.0)         RequirePolicy                      an unguarded query joins the type as asked
+RefuseFrom (3.8.0)          RequirePolicy                      an unguarded dictionary call names it as its root
+RefuseFrom (3.8.0)          RefuseJoins, to close the table    a request rooted elsewhere joins it and reads its rows
+a From dictionary (3.8.0)   ApplyPolicy on the dictionary      every key is a whole table for any caller
 joinSources (3.6.0)         ApplyPolicy on the root            no cap, no key check and no mask on any joined source
 ```
 

@@ -20,6 +20,22 @@ Accept: application/json
 GET {{DynamicWhere.API_HostAddress}}/api/JoinTest/extension/refusals
 Accept: application/json
 
+### Join target answers: an unknown name bounded and escaped, a source with no row type refused
+GET {{DynamicWhere.API_HostAddress}}/api/JoinTest/target-answers
+Accept: application/json
+
+### Edge cases: every scenario, each compared with a plain LINQ query over the same database
+GET {{DynamicWhere.API_HostAddress}}/api/EdgeCaseTest/run-all
+Accept: application/json
+
+### Policy: a required field named only inside an OR is refused
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/injection/required-filter-in-or
+Accept: application/json
+
+### Policy: the forced predicate holds around a caller's OR
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/injection/forced-predicate-with-or
+Accept: application/json
+
 ### Live dynamic Filter with Left Join (Orders -> Customers, including owned ContactInfo.Email)
 # JoinType: 0 = Inner, 1 = Left | Direction: 0 = Ascending, 1 = Descending
 POST {{DynamicWhere.API_HostAddress}}/api/JoinTest/orders/filter-dynamic?getQueryString=true

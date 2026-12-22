@@ -851,6 +851,111 @@ public class JoinTestController : ControllerBase
         });
     }
 
+    /// <summary>A query that states no row type, as a hand-written wrapper may.</summary>
+    private sealed class TypelessSource : IQueryable
+    {
+        private readonly IQueryable _inner;
+
+        public TypelessSource(IQueryable inner) => _inner = inner;
+
+        public Type ElementType => null!;
+
+        public System.Linq.Expressions.Expression Expression => _inner.Expression;
+
+        public IQueryProvider Provider => _inner.Provider;
+
+        public System.Collections.IEnumerator GetEnumerator() => _inner.GetEnumerator();
+    }
+
+    /// <summary>
+    /// Scenario 12: what a join target the query cannot use is answered with. An unknown name is named whole up to
+    /// 256 characters, cut and marked past that, with every control character escaped, and a source that states
+    /// no row type is refused with the library's own error. No query reaches the database in any of them.
+    /// </summary>
+    [HttpGet("target-answers")]
+    public async Task<ActionResult<PerformanceResult>> TestTargetAnswers()
+    {
+        var metrics = new PerformanceMetrics();
+        var sw = Stopwatch.StartNew();
+        var checks = new List<object>();
+        bool allOk = true;
+
+        Filter JoinedTo(string target) => new()
+        {
+            Joins =
+            [
+                new JoinBy
+                {
+                    Sort = 1,
+                    Target = target,
+                    Alias = "x",
+                    On = [new JoinCondition { LeftField = "CustomerId", RightField = "Id" }]
+                }
+            ]
+        };
+
+        async Task<string> AnswerAsync(string target, IReadOnlyDictionary<string, IQueryable> sources)
+        {
+            try
+            {
+                await _context.Orders.AsNoTracking().ToListAsyncDynamic(JoinedTo(target), sources);
+                return "(the query ran)";
+            }
+            catch (LogicException ex)
+            {
+                return ex.Message;
+            }
+            catch (Exception ex)
+            {
+                return $"({ex.GetType().Name})";
+            }
+        }
+
+        void Check(string name, string expected, string actual)
+        {
+            bool ok = expected == actual;
+            allOk &= ok;
+            checks.Add(new { name, ok, expectedLength = expected.Length, actualLength = actual.Length, actual = actual.Length > 120 ? actual[..120] : actual });
+        }
+
+        string atBound = new('a', 256);
+        string cutMark = ((char)0x2026).ToString();
+        string lineBreak = "x" + (char)13 + (char)10 + "JoinTarget[Orders]NotFound";
+
+        Check("a name of 256 characters is named whole",
+            $"JoinTarget[{atBound}]NotFound", await AnswerAsync(atBound, JoinSources()));
+
+        Check("a longer name is cut to 256 characters and marked",
+            $"JoinTarget[{atBound}{cutMark}]NotFound", await AnswerAsync(atBound + new string('Z', 50_000), JoinSources()));
+
+        string escaped = await AnswerAsync(lineBreak, JoinSources());
+        bool noBreak = !escaped.Contains((char)13) && !escaped.Contains((char)10)
+            && escaped.StartsWith("JoinTarget[x", StringComparison.Ordinal) && escaped.EndsWith("]NotFound", StringComparison.Ordinal);
+        allOk &= noBreak;
+        checks.Add(new { name = "a line break in the name is escaped", ok = noBreak, expectedLength = 0, actualLength = escaped.Length, actual = escaped });
+
+        var withTypeless = new Dictionary<string, IQueryable>(JoinSources())
+        {
+            ["Typeless"] = new TypelessSource(_context.Customers.AsNoTracking())
+        };
+
+        Check("a source that states no row type is refused with the library's error",
+            "JoinSource[Typeless]ElementTypeMustBeReferenceType", await AnswerAsync("Typeless", withTypeless));
+
+        metrics.TotalTimeMs = sw.Elapsed.TotalMilliseconds;
+
+        return Ok(new PerformanceResult
+        {
+            TestName = "Dynamic Join - Answers For An Unusable Target",
+            Metrics = metrics,
+            Output = checks,
+            Success = allOk,
+            Message = allOk
+                ? "Unknown targets are named bounded and escaped, and a typeless source is refused with JoinSource[..]ElementTypeMustBeReferenceType."
+                : "A join target was answered differently than expected: see Output."
+        });
+    }
+
     /// <summary>
     /// Runs all dynamic join demonstration scenarios and aggregates their results.
     /// </summary>
@@ -872,7 +977,8 @@ public class JoinTestController : ControllerBase
             TestExtensionChain,
             TestExtensionRootRows,
             TestExtensionListAndSummary,
-            () => Task.FromResult(TestExtensionRefusals())
+            () => Task.FromResult(TestExtensionRefusals()),
+            TestTargetAnswers
         })
         {
             ActionResult<PerformanceResult> action = await test();

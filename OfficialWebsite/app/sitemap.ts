@@ -48,5 +48,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }
   }
 
+  for (const href of ["/privacy", "/terms"]) {
+    routes.push({ url: `${base}${href}`, lastModified: now, changeFrequency: "yearly", priority: 0.3 });
+  }
+
   return routes;
 }

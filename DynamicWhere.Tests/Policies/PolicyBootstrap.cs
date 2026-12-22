@@ -33,10 +33,19 @@ namespace DynamicWhere.Tests.Policies
         /// <summary>The name the join endpoint suite addresses <c>EpJoinUpload</c> by.</summary>
         internal const string JoinUploadName = "join-upload";
 
+        /// <summary>The name the 3.8.0 endpoint suite addresses <c>EpLookupRow</c> by.</summary>
+        internal const string LookupRowName = "lookup-row";
+
         /// <summary>Configures the posture, or confirms the one already in force is it.</summary>
+        /// <remarks>
+        /// <c>RequireFrom</c> is set so that the process holds a posture an unguarded dictionary call would
+        /// trip over if it read one: with it in force, a request with no <c>From</c> on a one-entry dictionary
+        /// runs unguarded and is refused guarded, and <c>FromHardeningTests</c> asserts both. Every guarded
+        /// dictionary call in this assembly either names its source or passes options of its own.
+        /// </remarks>
         internal static void Ensure()
         {
-            DwPolicyOptions options = new();
+            DwPolicyOptions options = new() { RequireFrom = true };
 
             options.Entities
                 .Expose<Staff>(StaffName)
@@ -44,7 +53,8 @@ namespace DynamicWhere.Tests.Policies
                 .Expose<EpCardRow>(CardRowName)
                 .Expose<EpQueueRow>(QueueRowName)
                 .Expose<EpJoinInvoice>(JoinInvoiceName)
-                .Expose<EpJoinUpload>(JoinUploadName);
+                .Expose<EpJoinUpload>(JoinUploadName)
+                .Expose<EpLookupRow>(LookupRowName);
 
             if (Type.GetType("DynamicWhere.API.Models.Employee, DynamicWhere.API") is { } employee)
             {

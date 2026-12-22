@@ -1,3 +1,8 @@
+using System.Collections;
+using System.Linq.Expressions;
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using DynamicWhere.ex.Classes.Complex;
 using DynamicWhere.ex.Classes.Core;
@@ -9,6 +14,7 @@ using DynamicWhere.ex.Policies.Audit;
 using DynamicWhere.ex.Policies.Config;
 using DynamicWhere.ex.Policies.Context;
 using DynamicWhere.ex.Policies.Discovery;
+using DynamicWhere.ex.Policies.DTOs;
 using DynamicWhere.ex.Policies.Enums;
 using DynamicWhere.ex.Policies.Resolution;
 using DynamicWhere.ex.Policies.Source;
@@ -133,11 +139,11 @@ public sealed class FromTests
         var invoices = new List<ProtectedInvoice>
         {
             new() { Id = 100, CustomerId = 1, TenantId = "t1", SecretNote = "S1", InternalCode = "IC1", Amount = 10m, Region = "North" },
-            new() { Id = 101, CustomerId = 2, TenantId = "t1", SecretNote = "S2", InternalCode = "IC2", Amount = 20m, Region = "North" },
-            new() { Id = 102, CustomerId = 3, TenantId = "t2", SecretNote = "S3", InternalCode = "IC3", Amount = 30m, Region = "South" },
-            new() { Id = 103, CustomerId = 1, TenantId = "t1", SecretNote = "S4", InternalCode = "IC4", Amount = 40m, Region = "North" },
-            new() { Id = 104, CustomerId = 2, TenantId = "t1", SecretNote = "S5", InternalCode = "IC5", Amount = 50m, Region = "North" },
-            new() { Id = 105, CustomerId = 3, TenantId = "t1", SecretNote = "S6", InternalCode = "IC6", Amount = 60m, Region = "North" }
+            new() { Id = 101, CustomerId = 2, TenantId = "t1", SecretNote = "S22", InternalCode = "IC2", Amount = 20m, Region = "North" },
+            new() { Id = 102, CustomerId = 3, TenantId = "t2", SecretNote = "S333", InternalCode = "IC3", Amount = 30m, Region = "South" },
+            new() { Id = 103, CustomerId = 1, TenantId = "t1", SecretNote = "S4444", InternalCode = "IC4", Amount = 40m, Region = "North" },
+            new() { Id = 104, CustomerId = 2, TenantId = "t1", SecretNote = "S55555", InternalCode = "IC5", Amount = 50m, Region = "North" },
+            new() { Id = 105, CustomerId = 3, TenantId = "t1", SecretNote = "S666666", InternalCode = "IC6", Amount = 60m, Region = "North" }
         };
 
         var lookups = new List<JoinOnlyLookup>
@@ -177,6 +183,78 @@ public sealed class FromTests
 
     private static PolicyResolver AttrResolver() => new(new IDwPolicyProvider[] { new AttributePolicyProvider() });
 
+    /// <summary>A join of the SQLite sources' customers, as <c>c</c>, on the root's <paramref name="leftField"/>.</summary>
+    private static JoinBy CustomersOf(string leftField, JoinType type = JoinType.Inner) => new()
+    {
+        Sort = 1,
+        Type = type,
+        Target = "customers",
+        Alias = "c",
+        On = new() { new JoinCondition { LeftField = leftField, RightField = "Id" } }
+    };
+
+    /// <summary>The customers of the North, united with Bob: all three, in two sets.</summary>
+    private static Segment NorthOrBob(string? from) => new()
+    {
+        From = from,
+        ConditionSets = new()
+        {
+            new ConditionSet
+            {
+                Sort = 1,
+                Intersection = Intersection.Union,
+                ConditionGroup = new ConditionGroup
+                {
+                    Conditions = new() { new Condition { Field = "Region", Operator = Operator.Equal, DataType = DataType.Text, Values = new() { "North" } } }
+                }
+            },
+            new ConditionSet
+            {
+                Sort = 2,
+                Intersection = Intersection.Union,
+                ConditionGroup = new ConditionGroup
+                {
+                    Conditions = new() { new Condition { Field = "Name", Operator = Operator.Equal, DataType = DataType.Text, Values = new() { "Bob" } } }
+                }
+            }
+        },
+        Orders = new() { new OrderBy { Sort = 1, Field = "Id", Direction = Direction.Ascending } }
+    };
+
+    /// <summary>A query that says its rows are of a class and is no <see cref="IQueryable{T}"/> of it.</summary>
+    private sealed class Untyped : IQueryable
+    {
+        private readonly IQueryable _inner;
+
+        public Untyped(IQueryable inner) => _inner = inner;
+
+        public Type ElementType => _inner.ElementType;
+
+        public Expression Expression => _inner.Expression;
+
+        public IQueryProvider Provider => _inner.Provider;
+
+        public IEnumerator GetEnumerator() => _inner.GetEnumerator();
+    }
+
+    /// <summary>Awaits a call that must hand its failure back in the task, never throw it at the call.</summary>
+    private static async Task<TException> FaultsAsync<TException>(Func<Task> call) where TException : Exception
+    {
+        Task task;
+
+        try
+        {
+            task = call();
+        }
+        catch (Exception thrown)
+        {
+            Assert.Fail($"Thrown at the call instead of in the task: {thrown.GetType().Name}: {thrown.Message}");
+            throw;
+        }
+
+        return await Assert.ThrowsAsync<TException>(() => task);
+    }
+
     // ------------------------------------------------------------------ 1. Clone & JSON
 
     [Fact]
@@ -206,11 +284,69 @@ public sealed class FromTests
     }
 
     [Fact]
-    public void TypedQueryable_IgnoresFrom()
+    public void A_request_without_From_serializes_it_as_null()
     {
-        var (customers, _, _, _, _) = Seed();
-        var result = customers.AsQueryable().ToList(new Filter { From = "NonExistentTable" });
-        Assert.Equal(3, result.TotalCount);
+        // The wire shape of all three requests gained a member, written as null like Joins before it.
+        Assert.StartsWith("{\"From\":null,", JsonSerializer.Serialize(new Filter()));
+        Assert.StartsWith("{\"From\":null,", JsonSerializer.Serialize(new Summary()));
+        Assert.StartsWith("{\"From\":null,", JsonSerializer.Serialize(new Segment()));
+    }
+
+    [Fact]
+    public async Task A_typed_call_reads_its_own_source_whatever_From_says()
+    {
+        var (connection, db, sources) = await OpenSqliteAsync();
+        await using var _c = connection;
+        await using var _d = db;
+
+        // Plain, in memory and on a database: the rows are customers though From names another table,
+        // a closed one, or nothing the host listed.
+        FilterResult<FromCustomer> plain = db.Customers.AsNoTracking().ToList(new Filter { From = "orders" });
+        Assert.Equal(new[] { "Alice", "Bob", "Charlie" }, plain.Data.Select(c => c.Name).OrderBy(n => n));
+        Assert.Equal(3, Seed().Customers.AsQueryable().ToList(new Filter { From = "NonExistentTable" }).TotalCount);
+        Assert.Equal(3, db.Customers.AsNoTracking().ToListDynamic(new Filter { From = "invoices", Selects = new() { "Name" } }).TotalCount);
+
+        // Joined: the root stays the typed one.
+        FilterResult<dynamic> joined = db.Orders.AsNoTracking().ToListDynamic(
+            new Filter
+            {
+                From = "customers",
+                Joins = new() { CustomersOf("CustomerId") },
+                Selects = new() { "Id", "c.Name" },
+                Orders = new() { new OrderBy { Sort = 1, Field = "Id", Direction = Direction.Ascending } }
+            },
+            sources);
+        Assert.Equal(new[] { 10, 11, 12, 13 }, joined.Data.Select(row => (int)row.Id));
+
+        // Summary and Segment.
+        SummaryResult grouped = db.Orders.AsNoTracking().ToList(new Summary
+        {
+            From = "customers",
+            GroupBy = new GroupBy
+            {
+                Fields = new() { "Status" },
+                AggregateBy = new() { new AggregateBy { Aggregator = Aggregator.Count, Alias = "Cnt" } }
+            }
+        });
+        Assert.Equal(2, grouped.TotalCount);
+
+        SegmentResult<FromCustomer> segment = await db.Customers.AsNoTracking().ToListAsync(NorthOrBob("orders"));
+        Assert.Equal(3, segment.TotalCount);
+        Assert.All(segment.Data, row => Assert.IsType<FromCustomer>(row));
+
+        // A typed query taken from the dictionary is typed from then on.
+        Assert.Equal(3, sources.From<FromCustomer>("customers").ToList(new Filter { From = "orders" }).TotalCount);
+
+        // Guarded and typed: the tenant's invoices, not the orders From names, and no refusal for a closed name.
+        var options = new DwPolicyOptions { Tier = DwTier.Strict };
+        FilterResult<dynamic> guarded = db.Invoices.AsNoTracking()
+            .ApplyPolicy(TenantContext("t1"), options, AttrResolver())
+            .ToListDynamic(new Filter { From = "orders", Selects = new() { "Id" } });
+        Assert.Equal(new[] { 100, 101, 103, 104, 105 }, guarded.Data.Select(row => (int)row.Id).OrderBy(id => id));
+
+        var simulated = PolicySimulator.Simulate<ProtectedInvoice>(
+            new Filter { From = "Lookups", Selects = new() { "Id" } }, TenantContext("t1"), options, AttrResolver());
+        Assert.True(simulated.WouldRun);
     }
 
     // ------------------------------------------------------------------ 2. Unguarded dictionary extensions
@@ -241,7 +377,7 @@ public sealed class FromTests
     }
 
     [Fact]
-    public async Task Unguarded_ToListAsyncDynamic_WorksWithCancellation()
+    public async Task Unguarded_ToListAsyncDynamic_ReadsTheNamedTable_WithALiveToken()
     {
         var (connection, db, sources) = await OpenSqliteAsync();
         await using var _c = connection;
@@ -250,7 +386,7 @@ public sealed class FromTests
         var result = await sources.ToListAsyncDynamic(new Filter { From = "Customers", Selects = new() { "Name" } }, CancellationToken.None);
 
         Assert.Equal(3, result.TotalCount);
-        Assert.Equal(3, result.Data.Count);
+        Assert.Equal(new[] { "Alice", "Bob", "Charlie" }, result.Data.Select(row => (string)row.Name).OrderBy(n => n));
     }
 
     [Fact]
@@ -422,6 +558,30 @@ public sealed class FromTests
         Assert.Equal(PolicyErrorCode.PolicyRequired, ex.ErrorCode);
     }
 
+    [Fact]
+    public void An_unguarded_read_of_a_protected_source_is_refused_by_the_name_the_caller_sent()
+    {
+        var sources = BuildSources();
+
+        // The caller chose a key and never saw the CLR type behind it, so the refusal names the key as sent.
+        var named = Assert.Throws<PolicyException>(() => sources.ToListDynamic(new Filter { From = "  invoices " }));
+        Assert.Equal(PolicyErrorCode.PolicyRequired, named.ErrorCode);
+        Assert.Equal("invoices", named.FieldPath);
+        Assert.DoesNotContain(nameof(ProtectedInvoice), named.Message);
+
+        var typed = Assert.Throws<PolicyException>(() => sources.From<ProtectedInvoice>("INVOICES"));
+        Assert.Equal("INVOICES", typed.FieldPath);
+
+        // With no From it is the sole key that answers.
+        IReadOnlyDictionary<string, IQueryable> single = new Dictionary<string, IQueryable>
+        {
+            ["Billing"] = Seed().Invoices.AsQueryable()
+        };
+        var sole = Assert.Throws<PolicyException>(() => single.ToListDynamic(new Filter()));
+        Assert.Equal(PolicyErrorCode.PolicyRequired, sole.ErrorCode);
+        Assert.Equal("Billing", sole.FieldPath);
+    }
+
     // ------------------------------------------------------------------ 3. EF Core SQLite integration
 
     [Fact]
@@ -498,10 +658,20 @@ public sealed class FromTests
         // Tenant t1 has 5 rows (t2 row excluded by forced predicate)
         Assert.Equal(5, result.TotalCount);
         Assert.NotNull(handle.LastTrace);
+
+        Dictionary<int, string> secrets = Seed().Invoices.ToDictionary(i => i.Id, i => i.SecretNote);
+        Assert.Equal(new[] { 100, 101, 103, 104, 105 }, result.Data.Select(row => (int)row.Id).OrderBy(id => id));
+
         foreach (dynamic row in result.Data)
         {
-            Assert.NotEqual("S1", (string)row.SecretNote); // masked
+            // Each row's own secret, masked whole: the secrets differ in length, so one row's mask is not another's.
+            Assert.Equal(new string('*', secrets[(int)row.Id].Length), (string)row.SecretNote);
+
+            // A field no caller may select is not a member of the row at all.
+            Assert.Null(((object)row).GetType().GetProperty(nameof(ProtectedInvoice.InternalCode)));
         }
+
+        Assert.DoesNotContain("IC", JsonSerializer.Serialize(result.Data));
     }
 
     [Fact]
@@ -530,6 +700,8 @@ public sealed class FromTests
             Assert.Equal(PolicyErrorCode.FromSourceDenied, ex.ErrorCode);
             Assert.Equal("*", ex.FieldPath);
             Assert.Equal(DwTier.Strict, ex.Tier);
+            Assert.Null(ex.SourceOrigin);
+            Assert.Equal(exUnknown.Message, ex.Message);
         }
 
         DwAuditEvent[] audits = ctx.TakeAuditEvents();
@@ -552,6 +724,7 @@ public sealed class FromTests
         var ex = Assert.Throws<PolicyException>(() => handle.ToListDynamic(new Filter { From = "Lookups" }));
         Assert.Equal(PolicyErrorCode.FromSourceDenied, ex.ErrorCode);
         Assert.Equal("Lookups", ex.FieldPath);
+        Assert.Equal("DwEntityAttribute(RefuseFrom = true)", ex.SourceOrigin);
 
         // CAN be joined from Invoices
         var result = handle.ToListDynamic(new Filter
@@ -621,7 +794,17 @@ public sealed class FromTests
         var result = handle.ToListDynamic(new Filter { From = "Lookups", Selects = new() { "Id", "Label" } });
         Assert.Equal(2, result.TotalCount);
         Assert.NotNull(handle.LastTrace);
-        Assert.True(handle.LastTrace!.Decisions.Count(d => d.Action == PolicyAction.Denied) >= 2);
+
+        // The catalogue and the attribute each refused the source, in that order, and the query ran.
+        Assert.Equal(
+            new[]
+            {
+                "Lookups|None|DwPolicyOptions.RequireCatalogForFrom",
+                "Lookups|None|DwEntityAttribute(RefuseFrom = true)"
+            },
+            handle.LastTrace!.Decisions
+                .Where(d => d.Action == PolicyAction.Denied)
+                .Select(d => $"{d.FieldPath}|{d.Feature}|{d.Reason}"));
     }
 
     [Fact]
@@ -901,10 +1084,19 @@ public sealed class FromTests
         Assert.False(denied.WouldRun);
         Assert.Equal(PolicyErrorCode.JoinTargetDenied, denied.Refusal!.ErrorCode);
 
-        // Value type in map throws LogicException
+        // Value type in map throws LogicException where the tier hides nothing
         var badMap = new Dictionary<string, Type> { ["Nums"] = typeof(int) };
+        var open = new DwPolicyOptions { Tier = DwTier.Convenience };
         Assert.Equal(ErrorCode.FromSourceMustBeClassType("Nums"),
-            Assert.Throws<LogicException>(() => PolicySimulator.Simulate(new Filter { From = "Nums" }, badMap, ctx, options, AttrResolver())).Message);
+            Assert.Throws<LogicException>(() => PolicySimulator.Simulate(new Filter { From = "Nums" }, badMap, ctx, open, AttrResolver())).Message);
+
+        // Under the strict tier it is the refusal of a name the map does not hold, as the call answers
+        var hidden = PolicySimulator.Simulate(new Filter { From = "Nums" }, badMap, ctx, options, AttrResolver());
+        var unknown = PolicySimulator.Simulate(new Filter { From = "Nope" }, badMap, ctx, options, AttrResolver());
+        Assert.False(hidden.WouldRun);
+        Assert.Equal(PolicyErrorCode.FromSourceDenied, hidden.Refusal!.ErrorCode);
+        Assert.Equal("*", hidden.Refusal.FieldPath);
+        Assert.Equal(unknown.Refusal!.Message, hidden.Refusal.Message);
     }
 
     [Fact]
@@ -932,20 +1124,30 @@ public sealed class FromTests
     {
         var sources = BuildSources();
 
-        IQueryable orders = sources.From("orders");
-        Assert.Equal(typeof(FromOrder), orders.ElementType);
-        Assert.Equal(4, orders.Cast<FromOrder>().Count());
+        IQueryable<FromOrder> orders = sources.From<FromOrder>("orders");
+        Assert.Equal(4, orders.Count());
+
+        // It composes like any typed query.
+        Assert.Equal(new[] { 12, 10, 13 }, orders
+            .Where(new Condition { Field = "Status", Operator = Operator.Equal, DataType = DataType.Text, Values = new() { "Paid" } })
+            .Order(new OrderBy { Sort = 1, Field = "Total", Direction = Direction.Descending })
+            .Select(o => o.Id));
+
+        // A name that holds rows of another type is not the source asked for.
+        Assert.Equal(ErrorCode.FromSourceNotFound("orders"),
+            Assert.Throws<LogicException>(() => sources.From<FromCustomer>("orders")).Message);
 
         // RequirePolicy entity is refused on unguarded standalone From
-        var exPolicy = Assert.Throws<PolicyException>(() => sources.From("Invoices"));
+        var exPolicy = Assert.Throws<PolicyException>(() => sources.From<ProtectedInvoice>("Invoices"));
         Assert.Equal(PolicyErrorCode.PolicyRequired, exPolicy.ErrorCode);
 
-        // Guarded standalone From respects RefuseFrom & returns query for allowed entity
+        // Guarded standalone From respects RefuseFrom & returns a guarded handle for an allowed entity
         var options = new DwPolicyOptions { Tier = DwTier.Convenience };
         var handle = sources.ApplyPolicy(TenantContext("t1"), options, AttrResolver());
-        Assert.Equal(typeof(ProtectedInvoice), handle.From("Invoices").ElementType);
+        PolicyQueryable<ProtectedInvoice> invoices = handle.From<ProtectedInvoice>("Invoices");
+        Assert.Equal(5, invoices.ToListDynamic(new Filter { Selects = new() { "Id" } }).TotalCount);
 
-        var exRefused = Assert.Throws<PolicyException>(() => handle.From("Lookups"));
+        var exRefused = Assert.Throws<PolicyException>(() => handle.From<JoinOnlyLookup>("Lookups"));
         Assert.Equal(PolicyErrorCode.FromSourceDenied, exRefused.ErrorCode);
     }
 
@@ -967,11 +1169,11 @@ public sealed class FromTests
         var handle = single.ApplyPolicy(TenantContext(), options, AttrResolver());
         var guarded = handle.ToListDynamic(new Filter { Selects = new() { "Id" } });
         Assert.Equal(4, guarded.TotalCount);
-        Assert.Equal(typeof(FromOrder), handle.From().ElementType);
+        Assert.Equal(4, handle.From<FromOrder>().ToList(new Filter()).TotalCount);
 
         // Empty dictionary still throws InvalidFrom
         IReadOnlyDictionary<string, IQueryable> empty = new Dictionary<string, IQueryable>();
-        Assert.Equal(ErrorCode.InvalidFrom, Assert.Throws<LogicException>(() => empty.From()).Message);
+        Assert.Equal(ErrorCode.InvalidFrom, Assert.Throws<LogicException>(() => empty.From<FromOrder>()).Message);
     }
 
     [Fact]
@@ -1002,7 +1204,7 @@ public sealed class FromTests
         var strictRequire = new DwPolicyOptions { Tier = DwTier.Convenience, RequireFrom = true, DefaultFrom = "Orders" };
         var handleRequire = sources.ApplyPolicy(TenantContext(), strictRequire, AttrResolver());
         Assert.Equal(ErrorCode.InvalidFrom, Assert.Throws<LogicException>(() => handleRequire.ToListDynamic(new Filter())).Message);
-        Assert.Equal(ErrorCode.InvalidFrom, Assert.Throws<LogicException>(() => handleRequire.From()).Message);
+        Assert.Equal(ErrorCode.InvalidFrom, Assert.Throws<LogicException>(() => handleRequire.From<FromOrder>()).Message);
 
         // Configuration binding & Freeze
         var config = new ConfigurationBuilder()
@@ -1019,5 +1221,806 @@ public sealed class FromTests
         bound.Freeze();
         Assert.Throws<InvalidOperationException>(() => bound.RequireFrom = false);
         Assert.Throws<InvalidOperationException>(() => bound.DefaultFrom = "Customers");
+    }
+
+    // ------------------------------------------------------------------ 10. Names
+
+    [Fact]
+    public void Keys_that_differ_only_by_case_are_refused_in_whatever_order_they_were_added()
+    {
+        var (customers, orders, _, _, _) = Seed();
+
+        foreach (bool ordersFirst in new[] { true, false })
+        {
+            Dictionary<string, IQueryable> sources = new(StringComparer.Ordinal);
+
+            if (ordersFirst)
+            {
+                sources["orders"] = orders.AsQueryable();
+                sources["ORDERS"] = customers.AsQueryable();
+            }
+            else
+            {
+                sources["ORDERS"] = customers.AsQueryable();
+                sources["orders"] = orders.AsQueryable();
+            }
+
+            // A third spelling is neither key and two keys answer to it: the order they were added in must not choose.
+            Assert.Equal(ErrorCode.FromSourceNotFound("Orders"),
+                Assert.Throws<LogicException>(() => sources.ToListDynamic(new Filter { From = "Orders" })).Message);
+            Assert.Equal(ErrorCode.FromSourceNotFound("Orders"),
+                Assert.Throws<LogicException>(() => sources.From<FromOrder>("Orders")).Message);
+
+            // The same behind a policy, and in a simulation.
+            var options = new DwPolicyOptions { Tier = DwTier.Convenience };
+            var handle = sources.ApplyPolicy(TenantContext(), options, AttrResolver());
+            Assert.Equal(ErrorCode.FromSourceNotFound("Orders"),
+                Assert.Throws<LogicException>(() => handle.ToListDynamic(new Filter { From = "Orders" })).Message);
+
+            var map = sources.ToDictionary(entry => entry.Key, entry => entry.Value.ElementType, StringComparer.Ordinal);
+            Assert.Equal(ErrorCode.FromSourceNotFound("Orders"),
+                Assert.Throws<LogicException>(() => PolicySimulator.Simulate(
+                    new Filter { From = "Orders" }, map, TenantContext(), options, AttrResolver())).Message);
+
+            // A key written exactly as the name is taken, whatever else there is.
+            Assert.Equal(4, sources.ToListDynamic(new Filter { From = "orders", Selects = new() { "Id" } }).TotalCount);
+            Assert.Equal(3, sources.ToListDynamic(new Filter { From = "ORDERS", Selects = new() { "Id" } }).TotalCount);
+            Assert.Equal(4, handle.ToListDynamic(new Filter { From = "orders", Selects = new() { "Id" } }).TotalCount);
+            Assert.Equal(3, handle.ToListDynamic(new Filter { From = "ORDERS", Selects = new() { "Id" } }).TotalCount);
+        }
+    }
+
+    [Fact]
+    public void A_null_at_the_exact_key_is_not_found_and_never_another_spelling_of_it()
+    {
+        var (customers, _, _, _, _) = Seed();
+        IReadOnlyDictionary<string, IQueryable> sources = new Dictionary<string, IQueryable>(StringComparer.Ordinal)
+        {
+            ["Orders"] = null!,
+            ["orders"] = customers.AsQueryable()
+        };
+
+        // The host listed the name and left it empty. Reading the other entry would answer with another table.
+        Assert.Equal(ErrorCode.FromSourceNotFound("Orders"),
+            Assert.Throws<LogicException>(() => sources.ToListDynamic(new Filter { From = "Orders" })).Message);
+
+        var handle = sources.ApplyPolicy(TenantContext(), new DwPolicyOptions { Tier = DwTier.Convenience }, AttrResolver());
+        Assert.Equal(ErrorCode.FromSourceNotFound("Orders"),
+            Assert.Throws<LogicException>(() => handle.ToListDynamic(new Filter { From = "Orders" })).Message);
+
+        Assert.Equal(3, sources.ToListDynamic(new Filter { From = "orders", Selects = new() { "Id" } }).TotalCount);
+    }
+
+    [Fact]
+    public void A_padded_key_is_found_by_its_trimmed_name()
+    {
+        var (customers, orders, _, _, _) = Seed();
+        IReadOnlyDictionary<string, IQueryable> sources = new Dictionary<string, IQueryable>
+        {
+            [" Orders "] = orders.AsQueryable(),
+            ["Customers"] = customers.AsQueryable()
+        };
+
+        Assert.Equal(4, sources.ToListDynamic(new Filter { From = "orders", Selects = new() { "Id" } }).TotalCount);
+        Assert.Equal(4, sources.From<FromOrder>("ORDERS").Count());
+
+        var handle = sources.ApplyPolicy(TenantContext(), new DwPolicyOptions { Tier = DwTier.Convenience }, AttrResolver());
+        Assert.Equal(4, handle.ToListDynamic(new Filter { From = "Orders", Selects = new() { "Id" } }).TotalCount);
+
+        // As a join target the key was found this way already; the root is found by the same rule.
+        FilterResult<dynamic> joined = sources.ToListDynamic(new Filter
+        {
+            From = "customers",
+            Joins = new()
+            {
+                new JoinBy
+                {
+                    Sort = 1,
+                    Type = JoinType.Inner,
+                    Target = "orders",
+                    Alias = "o",
+                    On = new() { new JoinCondition { LeftField = "Id", RightField = "CustomerId" } }
+                }
+            },
+            Selects = new() { "Name", "o.Id" }
+        });
+        Assert.Equal(4, joined.TotalCount);
+
+        // The sole key of a one-entry dictionary answers a request with no From, padded or not.
+        IReadOnlyDictionary<string, IQueryable> single = new Dictionary<string, IQueryable>
+        {
+            [" Orders "] = orders.AsQueryable()
+        };
+        Assert.Equal(4, single.ToListDynamic(new Filter { Selects = new() { "Id" } }).TotalCount);
+    }
+
+    [Fact]
+    public void A_name_longer_than_256_characters_is_no_name_at_all()
+    {
+        var (_, orders, _, _, _) = Seed();
+        string longest = new('k', 256);
+        string tooLong = new('k', 257);
+
+        IReadOnlyDictionary<string, IQueryable> sources = new Dictionary<string, IQueryable>
+        {
+            [longest] = orders.AsQueryable(),
+            [tooLong] = orders.AsQueryable()
+        };
+
+        Assert.Equal(4, sources.ToListDynamic(new Filter { From = longest, Selects = new() { "Id" } }).TotalCount);
+        Assert.Equal(4, sources.ToListDynamic(new Filter { From = "  " + longest + "  ", Selects = new() { "Id" } }).TotalCount);
+
+        // Refused before it is looked up, though a key that long is there, so no answer carries it back.
+        Assert.Equal(ErrorCode.InvalidFrom,
+            Assert.Throws<LogicException>(() => sources.ToListDynamic(new Filter { From = tooLong })).Message);
+        Assert.Equal(ErrorCode.InvalidFrom,
+            Assert.Throws<LogicException>(() => sources.From<FromOrder>(tooLong)).Message);
+
+        var map = new Dictionary<string, Type> { [longest] = typeof(FromOrder), [tooLong] = typeof(FromOrder) };
+
+        foreach (DwTier tier in new[] { DwTier.Strict, DwTier.Convenience })
+        {
+            var options = new DwPolicyOptions { Tier = tier };
+            var handle = sources.ApplyPolicy(TenantContext(), options, AttrResolver());
+
+            Assert.Equal(4, handle.ToListDynamic(new Filter { From = longest, Selects = new() { "Id" } }).TotalCount);
+            Assert.Equal(ErrorCode.InvalidFrom,
+                Assert.Throws<LogicException>(() => handle.ToListDynamic(new Filter { From = tooLong })).Message);
+            Assert.Equal(ErrorCode.InvalidFrom,
+                Assert.Throws<LogicException>(() => PolicySimulator.Simulate(
+                    new Filter { From = tooLong }, map, TenantContext(), options, AttrResolver())).Message);
+        }
+    }
+
+    [Fact]
+    public void A_source_no_typed_query_can_be_made_of_is_refused_by_name()
+    {
+        var (_, orders, _, _, _) = Seed();
+        IReadOnlyDictionary<string, IQueryable> sources = new Dictionary<string, IQueryable>
+        {
+            // Rows cast to object declare no member to filter by and carry no policy to read.
+            ["Boxed"] = orders.AsQueryable().Cast<object>(),
+            // A wrapper that says its rows are orders and is no IQueryable of them.
+            ["Wrapped"] = new Untyped(orders.AsQueryable()),
+            ["Words"] = new[] { "a", "b" }.AsQueryable(),
+            ["Numbers"] = new[] { 1, 2 }.AsQueryable()
+        };
+
+        Assert.Equal(typeof(object), sources["Boxed"].ElementType);
+        Assert.Equal(typeof(FromOrder), sources["Wrapped"].ElementType);
+
+        foreach (string name in sources.Keys)
+        {
+            string refused = ErrorCode.FromSourceMustBeClassType(name);
+
+            Assert.Equal(refused,
+                Assert.Throws<LogicException>(() => sources.ToListDynamic(new Filter { From = name })).Message);
+            Assert.Equal(refused,
+                Assert.Throws<LogicException>(() => sources.FilterDynamic(new Filter { From = name })).Message);
+
+            // Behind a policy that hides nothing, the same error by the same name.
+            var open = sources.ApplyPolicy(TenantContext(), new DwPolicyOptions { Tier = DwTier.Convenience }, AttrResolver());
+
+            Assert.Equal(refused,
+                Assert.Throws<LogicException>(() => open.ToListDynamic(new Filter { From = name })).Message);
+
+            // The strict tier hides whether a name is listed, so it answers a listed source it cannot run
+            // exactly as it answers a name that matches nothing.
+            var strict = sources.ApplyPolicy(TenantContext(), new DwPolicyOptions { Tier = DwTier.Strict }, AttrResolver());
+            var hidden = Assert.Throws<PolicyException>(() => strict.ToListDynamic(new Filter { From = name }));
+            var unknown = Assert.Throws<PolicyException>(() => strict.ToListDynamic(new Filter { From = "Missing" }));
+
+            Assert.Equal(PolicyErrorCode.FromSourceDenied, hidden.ErrorCode);
+            Assert.Equal("*", hidden.FieldPath);
+            Assert.Null(hidden.SourceOrigin);
+            Assert.Equal(unknown.Message, hidden.Message);
+        }
+
+        // Asked for by its row type, the wrapper is still not a query of that type.
+        Assert.Equal(ErrorCode.FromSourceMustBeClassType("Wrapped"),
+            Assert.Throws<LogicException>(() => sources.From<FromOrder>("Wrapped")).Message);
+    }
+
+    /// <summary>A query that states no row type at all.</summary>
+    private sealed class Typeless : IQueryable
+    {
+        private readonly IQueryable _inner;
+
+        public Typeless(IQueryable inner) => _inner = inner;
+
+        public Type ElementType => null!;
+
+        public Expression Expression => _inner.Expression;
+
+        public IQueryProvider Provider => _inner.Provider;
+
+        public IEnumerator GetEnumerator() => _inner.GetEnumerator();
+    }
+
+    [Fact]
+    public void A_source_that_states_no_row_type_is_refused_alike_guarded_and_unguarded()
+    {
+        var (customers, orders, _, _, _) = Seed();
+        IReadOnlyDictionary<string, IQueryable> sources = new Dictionary<string, IQueryable>
+        {
+            ["Orders"] = orders.AsQueryable(),
+            ["Customers"] = customers.AsQueryable(),
+            ["Typeless"] = new Typeless(orders.AsQueryable())
+        };
+
+        Assert.Null(sources["Typeless"].ElementType);
+
+        string refused = ErrorCode.FromSourceMustBeClassType("Typeless");
+        Summary Grouped() => new() { From = "Typeless", GroupBy = new GroupBy { Fields = new() { "Status" } } };
+
+        // Unguarded: the error of a source no typed query can be made of, and no error of the runtime's own.
+        Assert.Equal(refused, Assert.Throws<LogicException>(() => sources.ToListDynamic(new Filter { From = "Typeless" })).Message);
+        Assert.Equal(refused, Assert.Throws<LogicException>(() => sources.FilterDynamic(new Filter { From = "Typeless" })).Message);
+        Assert.Equal(refused, Assert.Throws<LogicException>(() => sources.ToList(Grouped())).Message);
+
+        // Guarded, where the tier hides nothing and in a dry run: the same error.
+        var open = sources.ApplyPolicy(TenantContext(), new DwPolicyOptions { Tier = DwTier.Convenience }, AttrResolver());
+        var dry = sources.ApplyPolicy(TenantContext(), new DwPolicyOptions { Tier = DwTier.Strict, DryRun = true }, AttrResolver());
+
+        Assert.Equal(refused, Assert.Throws<LogicException>(() => open.ToListDynamic(new Filter { From = "Typeless" })).Message);
+        Assert.Equal(refused, Assert.Throws<LogicException>(() => open.ToList(Grouped())).Message);
+        Assert.Equal(refused, Assert.Throws<LogicException>(() => dry.ToListDynamic(new Filter { From = "Typeless" })).Message);
+
+        // Under the strict tier it is refused as a name that matches nothing.
+        var strict = sources.ApplyPolicy(TenantContext(), new DwPolicyOptions { Tier = DwTier.Strict }, AttrResolver());
+        var hidden = Assert.Throws<PolicyException>(() => strict.ToListDynamic(new Filter { From = "Typeless" }));
+
+        Assert.Equal(PolicyErrorCode.FromSourceDenied, hidden.ErrorCode);
+        Assert.Equal(
+            Assert.Throws<PolicyException>(() => strict.ToListDynamic(new Filter { From = "Missing" })).Message, hidden.Message);
+
+        // Asked for by a row type it is no source of that type, guarded or not.
+        string notFound = ErrorCode.FromSourceNotFound("Typeless");
+
+        Assert.Equal(notFound, Assert.Throws<LogicException>(() => sources.From<FromOrder>("Typeless")).Message);
+        Assert.Equal(notFound, Assert.Throws<LogicException>(() => open.From<FromOrder>("Typeless")).Message);
+
+        // The catalogue exposes it as nothing: refused as a root by the option's name, recorded by a dry run
+        // that then meets the same error, and no join target among the exposed sources.
+        DwPolicyOptions Catalogued(bool dryRun)
+        {
+            var options = new DwPolicyOptions { Tier = DwTier.Convenience, RequireCatalogForFrom = true, DryRun = dryRun };
+            options.Entities.Expose<FromOrder>("Orders").Expose<FromCustomer>("Customers");
+            return options;
+        }
+
+        var enforced = sources.ApplyPolicy(TenantContext(), Catalogued(dryRun: false), AttrResolver());
+        var outside = Assert.Throws<PolicyException>(() => enforced.ToListDynamic(new Filter { From = "Typeless" }));
+
+        Assert.Equal(PolicyErrorCode.FromSourceDenied, outside.ErrorCode);
+        Assert.Equal("DwPolicyOptions.RequireCatalogForFrom", outside.SourceOrigin);
+
+        var recording = sources.ApplyPolicy(TenantContext(), Catalogued(dryRun: true), AttrResolver());
+
+        Assert.Equal(refused, Assert.Throws<LogicException>(() => recording.ToListDynamic(new Filter { From = "Typeless" })).Message);
+        Assert.Contains("Typeless|None|Denied|DwPolicyOptions.RequireCatalogForFrom", Decisions(recording.LastTrace));
+
+        Filter joined = new()
+        {
+            From = "Customers",
+            Joins = new()
+            {
+                new JoinBy
+                {
+                    Sort = 1,
+                    Type = JoinType.Inner,
+                    Target = "Typeless",
+                    Alias = "t",
+                    On = new() { new JoinCondition { LeftField = "Id", RightField = "CustomerId" } }
+                }
+            },
+            Selects = new() { "Name" }
+        };
+
+        Assert.Equal("JoinTarget[Typeless]NotFound", Assert.Throws<LogicException>(() => enforced.ToListDynamic(joined)).Message);
+    }
+
+    [Fact]
+    public void A_simulated_type_no_query_has_rows_of_is_refused_as_any_unusable_type()
+    {
+        var map = new Dictionary<string, Type>
+        {
+            ["Orders"] = typeof(FromOrder),
+            ["Open"] = typeof(List<>),
+            ["Pointer"] = typeof(int).MakePointerType(),
+            ["ByRef"] = typeof(FromOrder).MakeByRefType()
+        };
+
+        var open = new DwPolicyOptions { Tier = DwTier.Convenience };
+        var strict = new DwPolicyOptions { Tier = DwTier.Strict };
+
+        PolicyException unknown = PolicySimulator.Simulate(
+            new Filter { From = "Missing" }, map, TenantContext(), strict, AttrResolver()).Refusal!;
+
+        foreach (string name in new[] { "Open", "Pointer", "ByRef" })
+        {
+            string refused = ErrorCode.FromSourceMustBeClassType(name);
+
+            // Where the tier hides nothing: the error of a type that is no row type, for each shape.
+            Assert.Equal(refused, Assert.Throws<LogicException>(() => PolicySimulator.Simulate(
+                new Filter { From = name }, map, TenantContext(), open, AttrResolver())).Message);
+            Assert.Equal(refused, Assert.Throws<LogicException>(() => PolicySimulator.Simulate(
+                new Summary { From = name, GroupBy = new GroupBy { Fields = new() { "Id" } } }, map, TenantContext(), open, AttrResolver())).Message);
+            Assert.Equal(refused, Assert.Throws<LogicException>(() => PolicySimulator.Simulate(
+                NorthOrBob(name), map, TenantContext(), open, AttrResolver())).Message);
+
+            // Under the strict tier: the refusal of a name that matches nothing.
+            PolicySimulation<Filter> hidden = PolicySimulator.Simulate(
+                new Filter { From = name }, map, TenantContext(), strict, AttrResolver());
+
+            Assert.False(hidden.WouldRun);
+            Assert.Equal(PolicyErrorCode.FromSourceDenied, hidden.Refusal!.ErrorCode);
+            Assert.Equal(unknown.Message, hidden.Refusal.Message);
+        }
+
+        // A row type beside them is simulated as ever.
+        Assert.True(PolicySimulator.Simulate(
+            new Filter { From = "Orders", Selects = new() { "Id" } }, map, TenantContext(), open, AttrResolver()).WouldRun);
+    }
+
+    [Fact]
+    public void A_blank_sole_key_names_no_source()
+    {
+        var (_, orders, _, _, _) = Seed();
+
+        foreach (string blank in new[] { string.Empty, "   " })
+        {
+            IReadOnlyDictionary<string, IQueryable> single = new Dictionary<string, IQueryable>
+            {
+                [blank] = orders.AsQueryable()
+            };
+
+            // A request with no From falls back to the sole key, and a blank key is no name to fall back to:
+            // taken as one, it would be read by a request that named nothing.
+            Assert.Equal(ErrorCode.InvalidFrom,
+                Assert.Throws<LogicException>(() => single.ToListDynamic(new Filter { Selects = new() { "Id" } })).Message);
+            Assert.Equal(ErrorCode.InvalidFrom,
+                Assert.Throws<LogicException>(() => single.From<FromOrder>()).Message);
+
+            var handle = single.ApplyPolicy(TenantContext(), new DwPolicyOptions { Tier = DwTier.Convenience }, AttrResolver());
+
+            Assert.Equal(ErrorCode.InvalidFrom,
+                Assert.Throws<LogicException>(() => handle.ToListDynamic(new Filter { Selects = new() { "Id" } })).Message);
+        }
+    }
+
+    /// <summary>A character as the six characters of its escape, put together here so that no tool rewrites it.</summary>
+    private static string Escape(char character) => "\\" + "u" + ((int)character).ToString("x4");
+
+    [Fact]
+    public async Task A_name_holding_control_characters_is_escaped_in_the_error_that_answers_with_it()
+    {
+        var (_, orders, _, _, _) = Seed();
+
+        // A carriage return and a line feed that would start a line of their own in a log, a NUL, a line
+        // separator and a right-to-left override.
+        char separator = (char)0x2028;
+        char reversal = (char)0x202E;
+        string hostile = "aNope]NotFound\r\nFromSource[Orders" + "\0" + separator + reversal + "z";
+        string shown = "aNope]NotFound" + Escape('\r') + Escape('\n') + "FromSource[Orders"
+            + Escape('\0') + Escape(separator) + Escape(reversal) + "z";
+        string expected = "FromSource[" + shown + "]NotFound";
+
+        IReadOnlyDictionary<string, IQueryable> sources = new Dictionary<string, IQueryable>
+        {
+            ["Orders"] = orders.AsQueryable(),
+            ["Num\nbers"] = new[] { 1, 2 }.AsQueryable()
+        };
+
+        var open = sources.ApplyPolicy(TenantContext(), new DwPolicyOptions { Tier = DwTier.Convenience }, AttrResolver());
+        var map = new Dictionary<string, Type> { ["Orders"] = typeof(FromOrder) };
+
+        // Unguarded, behind a policy that hides nothing, and simulated.
+        string[] messages =
+        {
+            Assert.Throws<LogicException>(() => sources.ToListDynamic(new Filter { From = hostile })).Message,
+            Assert.Throws<LogicException>(() => sources.FilterDynamic(new Filter { From = hostile })).Message,
+            Assert.Throws<LogicException>(() => sources.From<FromOrder>(hostile)).Message,
+            Assert.Throws<LogicException>(() => sources.ToList(new Summary { From = hostile })).Message,
+            (await Assert.ThrowsAsync<LogicException>(() => sources.ToListAsyncDynamic(new Filter { From = hostile }))).Message,
+            (await Assert.ThrowsAsync<LogicException>(() => sources.ToListAsync(new Segment { From = hostile }))).Message,
+            Assert.Throws<LogicException>(() => open.ToListDynamic(new Filter { From = hostile })).Message,
+            Assert.Throws<LogicException>(() => open.From<FromOrder>(hostile)).Message,
+            Assert.Throws<LogicException>(() => PolicySimulator.Simulate(
+                new Filter { From = hostile }, map, TenantContext(), new DwPolicyOptions { Tier = DwTier.Convenience }, AttrResolver())).Message
+        };
+
+        foreach (string message in messages)
+        {
+            Assert.Equal(expected, message);
+            Assert.False(message.Any(char.IsControl), message);
+            Assert.DoesNotContain(separator, message);
+            Assert.DoesNotContain(reversal, message);
+        }
+
+        // The other error that names a source, where the name is a key the host wrote.
+        string numbers = "FromSource[Num" + Escape('\n') + "bers]ElementTypeMustBeReferenceType";
+
+        Assert.Equal(numbers, Assert.Throws<LogicException>(() => sources.ToListDynamic(new Filter { From = "Num\nbers" })).Message);
+        Assert.Equal(numbers, Assert.Throws<LogicException>(() => open.ToListDynamic(new Filter { From = "Num\nbers" })).Message);
+
+        // A name with nothing to escape is answered as it was sent.
+        Assert.Equal("FromSource[Sales 2026 / Q1]NotFound",
+            Assert.Throws<LogicException>(() => sources.ToListDynamic(new Filter { From = "Sales 2026 / Q1" })).Message);
+
+        // The strict tier names nothing to the caller, and its audit records the name escaped the same way.
+        var caller = TenantContext();
+        var strict = sources.ApplyPolicy(caller, new DwPolicyOptions { Tier = DwTier.Strict, AuditRefusals = true }, AttrResolver());
+        var hidden = Assert.Throws<PolicyException>(() => strict.ToListDynamic(new Filter { From = hostile }));
+
+        Assert.Equal("*", hidden.FieldPath);
+        Assert.Equal(shown, Assert.Single(caller.TakeAuditEvents()).FieldPath);
+    }
+
+    // ------------------------------------------------------------------ 11. Async, tokens and SQL
+
+    [Fact]
+    public async Task Every_async_overload_hands_a_null_request_and_an_unknown_source_back_in_its_task()
+    {
+        IReadOnlyDictionary<string, IQueryable> sources = BuildSources();
+        Summary Grouped() => new() { From = "Nope", GroupBy = new GroupBy { Fields = new() { "Status" } } };
+
+        // Unguarded: the eight asynchronous overloads.
+        await FaultsAsync<ArgumentNullException>(() => sources.ToListAsyncDynamic((Filter)null!));
+        await FaultsAsync<ArgumentNullException>(() => sources.ToListAsyncDynamic((Filter)null!, CancellationToken.None));
+        await FaultsAsync<ArgumentNullException>(() => sources.ToListAsyncDynamic((Filter)null!, false, CancellationToken.None));
+        await FaultsAsync<ArgumentNullException>(() => sources.ToListAsync((Summary)null!));
+        await FaultsAsync<ArgumentNullException>(() => sources.ToListAsync((Summary)null!, CancellationToken.None));
+        await FaultsAsync<ArgumentNullException>(() => sources.ToListAsync((Summary)null!, false, CancellationToken.None));
+        await FaultsAsync<ArgumentNullException>(() => sources.ToListAsync((Segment)null!));
+        await FaultsAsync<ArgumentNullException>(() => sources.ToListAsync((Segment)null!, CancellationToken.None));
+
+        string notFound = ErrorCode.FromSourceNotFound("Nope");
+
+        Assert.Equal(notFound, (await FaultsAsync<LogicException>(() => sources.ToListAsyncDynamic(new Filter { From = "Nope" }))).Message);
+        Assert.Equal(notFound, (await FaultsAsync<LogicException>(() => sources.ToListAsyncDynamic(new Filter { From = "Nope" }, CancellationToken.None))).Message);
+        Assert.Equal(notFound, (await FaultsAsync<LogicException>(() => sources.ToListAsyncDynamic(new Filter { From = "Nope" }, false, CancellationToken.None))).Message);
+        Assert.Equal(notFound, (await FaultsAsync<LogicException>(() => sources.ToListAsync(Grouped()))).Message);
+        Assert.Equal(notFound, (await FaultsAsync<LogicException>(() => sources.ToListAsync(Grouped(), CancellationToken.None))).Message);
+        Assert.Equal(notFound, (await FaultsAsync<LogicException>(() => sources.ToListAsync(Grouped(), false, CancellationToken.None))).Message);
+        Assert.Equal(notFound, (await FaultsAsync<LogicException>(() => sources.ToListAsync(new Segment { From = "Nope" }))).Message);
+        Assert.Equal(notFound, (await FaultsAsync<LogicException>(() => sources.ToListAsync(new Segment { From = "Nope" }, CancellationToken.None))).Message);
+
+        // A null dictionary and a protected source fail in the task too.
+        IReadOnlyDictionary<string, IQueryable> none = null!;
+        await FaultsAsync<ArgumentNullException>(() => none.ToListAsyncDynamic(new Filter { From = "Orders" }));
+        await FaultsAsync<PolicyException>(() => sources.ToListAsyncDynamic(new Filter { From = "Invoices" }));
+
+        // Guarded: the same eight, and the refusal of a name the strict tier hides.
+        PolicySources handle = sources.ApplyPolicy(TenantContext(), new DwPolicyOptions { Tier = DwTier.Strict }, AttrResolver());
+
+        await FaultsAsync<ArgumentNullException>(() => handle.ToListAsyncDynamic((Filter)null!));
+        await FaultsAsync<ArgumentNullException>(() => handle.ToListAsyncDynamic((Filter)null!, CancellationToken.None));
+        await FaultsAsync<ArgumentNullException>(() => handle.ToListAsyncDynamic((Filter)null!, false, CancellationToken.None));
+        await FaultsAsync<ArgumentNullException>(() => handle.ToListAsync((Summary)null!));
+        await FaultsAsync<ArgumentNullException>(() => handle.ToListAsync((Summary)null!, CancellationToken.None));
+        await FaultsAsync<ArgumentNullException>(() => handle.ToListAsync((Summary)null!, false, CancellationToken.None));
+        await FaultsAsync<ArgumentNullException>(() => handle.ToListAsync((Segment)null!));
+        await FaultsAsync<ArgumentNullException>(() => handle.ToListAsync((Segment)null!, CancellationToken.None));
+
+        PolicyException[] refusals =
+        {
+            await FaultsAsync<PolicyException>(() => handle.ToListAsyncDynamic(new Filter { From = "Nope" })),
+            await FaultsAsync<PolicyException>(() => handle.ToListAsyncDynamic(new Filter { From = "Nope" }, CancellationToken.None)),
+            await FaultsAsync<PolicyException>(() => handle.ToListAsyncDynamic(new Filter { From = "Nope" }, false, CancellationToken.None)),
+            await FaultsAsync<PolicyException>(() => handle.ToListAsync(Grouped())),
+            await FaultsAsync<PolicyException>(() => handle.ToListAsync(Grouped(), CancellationToken.None)),
+            await FaultsAsync<PolicyException>(() => handle.ToListAsync(Grouped(), false, CancellationToken.None)),
+            await FaultsAsync<PolicyException>(() => handle.ToListAsync(new Segment { From = "Nope" })),
+            await FaultsAsync<PolicyException>(() => handle.ToListAsync(new Segment { From = "Nope" }, CancellationToken.None))
+        };
+
+        Assert.All(refusals, refusal => Assert.Equal(PolicyErrorCode.FromSourceDenied, refusal.ErrorCode));
+    }
+
+    [Fact]
+    public async Task A_cancelled_token_stops_every_overload_that_takes_one()
+    {
+        var (connection, db, sources) = await OpenSqliteAsync();
+        await using var _c = connection;
+        await using var _d = db;
+
+        CancellationToken cancelled = new(canceled: true);
+
+        Filter Plain() => new() { From = "orders", Selects = new() { "Id" } };
+        Filter Joined() => new() { From = "orders", Joins = new() { CustomersOf("CustomerId") }, Selects = new() { "Id", "c.Name" } };
+        Summary Grouped(bool joined) => new()
+        {
+            From = "orders",
+            Joins = joined ? new() { CustomersOf("CustomerId") } : null,
+            GroupBy = new GroupBy
+            {
+                Fields = new() { joined ? "c.Name" : "Status" },
+                AggregateBy = new() { new AggregateBy { Aggregator = Aggregator.Count, Alias = "Cnt" } }
+            }
+        };
+
+        PolicySources handle = sources.ApplyPolicy(
+            TenantContext("t1"), new DwPolicyOptions { Tier = DwTier.Convenience }, AttrResolver());
+
+        Func<Task>[] calls =
+        {
+            () => sources.ToListAsyncDynamic(Plain(), cancelled),
+            () => sources.ToListAsyncDynamic(Plain(), false, cancelled),
+            () => sources.ToListAsyncDynamic(Joined(), cancelled),
+            () => sources.ToListAsyncDynamic(Joined(), false, cancelled),
+            () => sources.ToListAsync(Grouped(joined: false), cancelled),
+            () => sources.ToListAsync(Grouped(joined: false), false, cancelled),
+            () => sources.ToListAsync(Grouped(joined: true), cancelled),
+            () => sources.ToListAsync(Grouped(joined: true), false, cancelled),
+            () => sources.ToListAsync(NorthOrBob("customers"), cancelled),
+            () => handle.ToListAsyncDynamic(Plain(), cancelled),
+            () => handle.ToListAsyncDynamic(Plain(), false, cancelled),
+            () => handle.ToListAsyncDynamic(Joined(), cancelled),
+            () => handle.ToListAsyncDynamic(Joined(), false, cancelled),
+            () => handle.ToListAsync(Grouped(joined: false), cancelled),
+            () => handle.ToListAsync(Grouped(joined: false), false, cancelled),
+            () => handle.ToListAsync(Grouped(joined: true), cancelled),
+            () => handle.ToListAsync(Grouped(joined: true), false, cancelled),
+            () => handle.ToListAsync(NorthOrBob("customers"), cancelled)
+        };
+
+        for (int i = 0; i < calls.Length; i++)
+        {
+            Exception? thrown = await Record.ExceptionAsync(calls[i]);
+
+            Assert.True(thrown is OperationCanceledException, $"Call {i} answered a cancelled token with {thrown?.GetType().Name ?? "a result"}.");
+        }
+
+        // The same requests with a live token run, so it is the token that stopped them.
+        Assert.Equal(4, (await sources.ToListAsyncDynamic(Joined(), CancellationToken.None)).TotalCount);
+        Assert.Equal(4, (await handle.ToListAsyncDynamic(Joined(), CancellationToken.None)).TotalCount);
+        Assert.Equal(3, (await handle.ToListAsync(NorthOrBob("customers"), CancellationToken.None)).TotalCount);
+    }
+
+    [Fact]
+    public async Task A_cancelled_token_stops_every_typed_root_join_ending()
+    {
+        var (connection, db, sources) = await OpenSqliteAsync();
+        await using var _c = connection;
+        await using var _d = db;
+
+        CancellationToken cancelled = new(canceled: true);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            db.Orders.AsNoTracking().ToListAsync(new Filter { Joins = new() { CustomersOf("CustomerId") } }, sources, cancelled));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            db.Orders.AsNoTracking().ToListAsync(new Filter { Joins = new() { CustomersOf("CustomerId") } }, sources, false, cancelled));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            db.Orders.AsNoTracking().ToListAsyncDynamic(
+                new Filter { Joins = new() { CustomersOf("CustomerId") }, Selects = new() { "Id", "c.Name" } }, sources, cancelled));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            db.Orders.AsNoTracking().ToListAsyncDynamic(
+                new Filter { Joins = new() { CustomersOf("CustomerId") }, Selects = new() { "Id", "c.Name" } }, sources, false, cancelled));
+
+        Summary ByCustomer() => new()
+        {
+            Joins = new() { CustomersOf("CustomerId") },
+            GroupBy = new GroupBy
+            {
+                Fields = new() { "c.Name" },
+                AggregateBy = new() { new AggregateBy { Aggregator = Aggregator.Count, Alias = "N" } }
+            }
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            db.Orders.AsNoTracking().ToListAsync(ByCustomer(), sources, cancelled));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            db.Orders.AsNoTracking().ToListAsync(ByCustomer(), sources, false, cancelled));
+    }
+
+    [Fact]
+    public async Task The_generated_SQL_comes_back_only_when_it_is_asked_for()
+    {
+        var (connection, db, sources) = await OpenSqliteAsync();
+        await using var _c = connection;
+        await using var _d = db;
+
+        Filter Plain() => new() { From = "orders", Selects = new() { "Id" } };
+        Filter Joined() => new() { From = "orders", Joins = new() { CustomersOf("CustomerId") }, Selects = new() { "Id", "c.Name" } };
+        Summary Grouped(bool joined) => new()
+        {
+            From = "orders",
+            Joins = joined ? new() { CustomersOf("CustomerId") } : null,
+            GroupBy = new GroupBy
+            {
+                Fields = new() { joined ? "c.Name" : "Status" },
+                AggregateBy = new() { new AggregateBy { Aggregator = Aggregator.Count, Alias = "Cnt" } }
+            }
+        };
+
+        // Filter, plain and joined, synchronous and asynchronous.
+        Assert.Contains("\"Orders\"", sources.ToListDynamic(Plain(), getQueryString: true).QueryString);
+        Assert.Contains("JOIN \"Customers\"", sources.ToListDynamic(Joined(), getQueryString: true).QueryString);
+        Assert.Null(sources.ToListDynamic(Plain()).QueryString);
+        Assert.Null(sources.ToListDynamic(Joined(), getQueryString: false).QueryString);
+
+        Assert.Contains("\"Orders\"", (await sources.ToListAsyncDynamic(Plain(), getQueryString: true)).QueryString);
+        Assert.Contains("\"Orders\"", (await sources.ToListAsyncDynamic(Plain(), true, CancellationToken.None)).QueryString);
+        Assert.Contains("JOIN \"Customers\"", (await sources.ToListAsyncDynamic(Joined(), true, CancellationToken.None)).QueryString);
+        Assert.Null((await sources.ToListAsyncDynamic(Plain())).QueryString);
+        Assert.Null((await sources.ToListAsyncDynamic(Plain(), CancellationToken.None)).QueryString);
+        Assert.Null((await sources.ToListAsyncDynamic(Joined(), false, CancellationToken.None)).QueryString);
+
+        // Summary, plain and joined, synchronous and asynchronous.
+        Assert.Contains("GROUP BY", sources.ToList(Grouped(joined: false), getQueryString: true).QueryString);
+        Assert.Contains("JOIN \"Customers\"", sources.ToList(Grouped(joined: true), getQueryString: true).QueryString);
+        Assert.Null(sources.ToList(Grouped(joined: false)).QueryString);
+        Assert.Null(sources.ToList(Grouped(joined: true), getQueryString: false).QueryString);
+
+        Assert.Contains("GROUP BY", (await sources.ToListAsync(Grouped(joined: false), getQueryString: true)).QueryString);
+        Assert.Contains("GROUP BY", (await sources.ToListAsync(Grouped(joined: false), true, CancellationToken.None)).QueryString);
+        Assert.Contains("JOIN \"Customers\"", (await sources.ToListAsync(Grouped(joined: true), true, CancellationToken.None)).QueryString);
+        Assert.Null((await sources.ToListAsync(Grouped(joined: false))).QueryString);
+        Assert.Null((await sources.ToListAsync(Grouped(joined: false), CancellationToken.None)).QueryString);
+        Assert.Null((await sources.ToListAsync(Grouped(joined: true), false, CancellationToken.None)).QueryString);
+
+        // Behind a policy the convenience tier hands it back the same way.
+        PolicySources handle = sources.ApplyPolicy(
+            TenantContext("t1"), new DwPolicyOptions { Tier = DwTier.Convenience }, AttrResolver());
+
+        Assert.Contains("\"Orders\"", handle.ToListDynamic(Plain(), getQueryString: true).QueryString);
+        Assert.Contains("JOIN \"Customers\"", handle.ToListDynamic(Joined(), getQueryString: true).QueryString);
+        Assert.Null(handle.ToListDynamic(Plain()).QueryString);
+        Assert.Contains("\"Orders\"", (await handle.ToListAsyncDynamic(Plain(), getQueryString: true)).QueryString);
+        Assert.Contains("JOIN \"Customers\"", (await handle.ToListAsyncDynamic(Joined(), true, CancellationToken.None)).QueryString);
+        Assert.Null((await handle.ToListAsyncDynamic(Plain(), CancellationToken.None)).QueryString);
+        Assert.Contains("GROUP BY", handle.ToList(Grouped(joined: false), getQueryString: true).QueryString);
+        Assert.Contains("JOIN \"Customers\"", handle.ToList(Grouped(joined: true), getQueryString: true).QueryString);
+        Assert.Null(handle.ToList(Grouped(joined: false)).QueryString);
+        Assert.Contains("GROUP BY", (await handle.ToListAsync(Grouped(joined: false), getQueryString: true)).QueryString);
+        Assert.Contains("JOIN \"Customers\"", (await handle.ToListAsync(Grouped(joined: true), true, CancellationToken.None)).QueryString);
+        Assert.Null((await handle.ToListAsync(Grouped(joined: false), CancellationToken.None)).QueryString);
+    }
+
+    // ------------------------------------------------------------------ 12. Segment by name
+
+    private static string[] Decisions(PolicyTrace? trace) =>
+        trace is null
+            ? Array.Empty<string>()
+            : trace.Decisions.Select(d => $"{d.FieldPath}|{d.Feature}|{d.Action}|{d.Reason}").ToArray();
+
+    private static void AssertSameSegment<T>(SegmentResult<T> typed, SegmentResult<dynamic> named) where T : class
+    {
+        Assert.Equal(typed.PageNumber, named.PageNumber);
+        Assert.Equal(typed.PageSize, named.PageSize);
+        Assert.Equal(typed.PageCount, named.PageCount);
+        Assert.Equal(typed.TotalCount, named.TotalCount);
+        Assert.Equal(typed.QueryString, named.QueryString);
+        Assert.Equal(typed.Policy is null, named.Policy is null);
+        Assert.Equal(Decisions(typed.Policy), Decisions(named.Policy));
+        Assert.Equal(typed.Data.Count, named.Data.Count);
+
+        for (int i = 0; i < typed.Data.Count; i++)
+        {
+            T row = Assert.IsType<T>((object)named.Data[i]);
+
+            Assert.Equal(JsonSerializer.Serialize(typed.Data[i]), JsonSerializer.Serialize(row));
+        }
+    }
+
+    [Fact]
+    public async Task A_segment_by_name_is_the_typed_segment_in_every_field_and_row()
+    {
+        var (connection, db, sources) = await OpenSqliteAsync();
+        await using var _c = connection;
+        await using var _d = db;
+
+        Segment Request(string? from)
+        {
+            Segment segment = NorthOrBob(from);
+            segment.Selects = new() { "Id", "Name" };
+            segment.Page = new PageBy { PageNumber = 2, PageSize = 2 };
+            return segment;
+        }
+
+        SegmentResult<FromCustomer> typed = await db.Customers.AsNoTracking().ToListAsync(Request(null));
+        SegmentResult<dynamic> named = await sources.ToListAsync(Request("customers"));
+
+        Assert.Equal((2, 2, 2, 3), (typed.PageNumber, typed.PageSize, typed.PageCount, typed.TotalCount));
+        Assert.Equal("Charlie", Assert.Single(typed.Data).Name);
+        AssertSameSegment(typed, named);
+
+        // The rows are whole entities, so a member outside Selects is there and holds its default.
+        Assert.Equal(string.Empty, ((FromCustomer)Assert.Single(named.Data)).Email);
+
+        // Behind a policy: the same page, the same masked rows and the same record of what was decided.
+        var options = new DwPolicyOptions { Tier = DwTier.Convenience };
+
+        Segment Northern(string? from) => new()
+        {
+            From = from,
+            ConditionSets = new()
+            {
+                new ConditionSet
+                {
+                    Sort = 1,
+                    Intersection = Intersection.Union,
+                    ConditionGroup = new ConditionGroup
+                    {
+                        Conditions = new() { new Condition { Field = "Region", Operator = Operator.Equal, DataType = DataType.Text, Values = new() { "North" } } }
+                    }
+                }
+            },
+            Selects = new() { "Id", "SecretNote" },
+            Orders = new() { new OrderBy { Sort = 1, Field = "Id", Direction = Direction.Ascending } },
+            Page = new PageBy { PageNumber = 2, PageSize = 2 }
+        };
+
+        SegmentResult<ProtectedInvoice> typedGuarded = await db.Invoices.AsNoTracking()
+            .ApplyPolicy(TenantContext("t1"), options, AttrResolver())
+            .ToListAsync(Northern(null));
+        SegmentResult<dynamic> namedGuarded = await sources
+            .ApplyPolicy(TenantContext("t1"), options, AttrResolver())
+            .ToListAsync(Northern("invoices"));
+
+        Assert.Equal((2, 2, 3, 5), (typedGuarded.PageNumber, typedGuarded.PageSize, typedGuarded.PageCount, typedGuarded.TotalCount));
+        Assert.Equal(new[] { 103, 104 }, typedGuarded.Data.Select(i => i.Id));
+        Assert.Equal(new[] { "*****", "******" }, typedGuarded.Data.Select(i => i.SecretNote));
+        Assert.NotEmpty(Decisions(typedGuarded.Policy));
+        AssertSameSegment(typedGuarded, namedGuarded);
+    }
+
+    // ------------------------------------------------------------------ 13. Collectible row types
+
+    /// <summary>
+    /// Covers the runner table: the one table a call by name adds. What it proves of the other caches on the
+    /// path is only that this request, on this provider, left the type collectible.
+    /// </summary>
+    [Fact]
+    public void The_runner_table_does_not_keep_a_row_type_of_a_collectible_assembly_alive()
+    {
+        WeakReference rowType = CallByNameOnACollectibleType();
+
+        // Bounded: a type some cache still holds stays alive however often the collector runs.
+        for (int i = 0; i < 20 && rowType.IsAlive; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+
+        Assert.False(rowType.IsAlive, "The runner table still holds the row type, so its assembly can never unload.");
+    }
+
+    /// <summary>
+    /// Builds a row type in an assembly the runtime may unload, runs a request on it by name, and lets go of it.
+    /// </summary>
+    /// <remarks>Not inlined, so nothing of it is on the stack of the test that then collects.</remarks>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference CallByNameOnACollectibleType()
+    {
+        AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
+            new AssemblyName("FromCollectible" + Guid.NewGuid().ToString("N")), AssemblyBuilderAccess.RunAndCollect);
+        TypeBuilder builder = assembly.DefineDynamicModule("rows").DefineType("Row", TypeAttributes.Public | TypeAttributes.Class);
+
+        FieldBuilder field = builder.DefineField("_id", typeof(int), FieldAttributes.Private);
+        PropertyBuilder property = builder.DefineProperty("Id", PropertyAttributes.None, typeof(int), null);
+        MethodBuilder getter = builder.DefineMethod(
+            "get_Id", MethodAttributes.Public | MethodAttributes.SpecialName | MethodAttributes.HideBySig, typeof(int), Type.EmptyTypes);
+        ILGenerator il = getter.GetILGenerator();
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Ldfld, field);
+        il.Emit(OpCodes.Ret);
+        property.SetGetMethod(getter);
+        builder.DefineDefaultConstructor(MethodAttributes.Public);
+
+        Type row = builder.CreateType()!;
+
+        IQueryable source = (IQueryable)typeof(Queryable).GetMethods()
+            .First(method => method.Name == nameof(Queryable.AsQueryable) && method.IsGenericMethod)
+            .MakeGenericMethod(row)
+            .Invoke(null, new object[] { Array.CreateInstance(row, 0) })!;
+
+        IReadOnlyDictionary<string, IQueryable> sources = new Dictionary<string, IQueryable> { ["rows"] = source };
+
+        Assert.Equal(row, sources.FilterDynamic(new Filter { From = "rows" }).ElementType);
+
+        return new WeakReference(row);
     }
 }

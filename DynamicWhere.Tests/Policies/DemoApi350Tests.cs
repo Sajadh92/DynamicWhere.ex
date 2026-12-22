@@ -135,6 +135,15 @@ public sealed class DemoApi350Tests : IClassFixture<DemoApiFixture>
     [InlineData("/api/JoinTest/extension/root-rows")]
     [InlineData("/api/JoinTest/extension/list-and-summary")]
     [InlineData("/api/JoinTest/extension/refusals")]
+    [InlineData("/api/FromTest/scenario/filter")]
+    [InlineData("/api/FromTest/scenario/summary")]
+    [InlineData("/api/FromTest/scenario/segment")]
+    [InlineData("/api/FromTest/scenario/join")]
+    [InlineData("/api/FromTest/scenario/typed-source")]
+    [InlineData("/api/FromTest/scenario/unknown-name")]
+    [InlineData("/api/PolicyTest/from/masked-scoped")]
+    [InlineData("/api/PolicyTest/from/refused")]
+    [InlineData("/api/PolicyTest/from/catalogue-join")]
     public async Task Every_350_scenario_reports_success(string path)
     {
         HttpResponseMessage response = await _demo.Host.GetTestClient().GetAsync(path);
@@ -145,5 +154,20 @@ public sealed class DemoApi350Tests : IClassFixture<DemoApiFixture>
         JsonElement result = JsonDocument.Parse(body).RootElement;
 
         Assert.True(result.GetProperty("success").GetBoolean(), result.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task The_From_run_all_runs_every_From_scenario_and_none_fails()
+    {
+        HttpResponseMessage response = await _demo.Host.GetTestClient().GetAsync("/api/FromTest/run-all");
+        string body = await response.Content.ReadAsStringAsync();
+
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"{(int)response.StatusCode}: {body}");
+
+        JsonElement result = JsonDocument.Parse(body).RootElement;
+
+        Assert.Equal(6, result.GetProperty("totalTests").GetInt32());
+        Assert.Equal(6, result.GetProperty("successfulTests").GetInt32());
+        Assert.Equal(0, result.GetProperty("failedTests").GetInt32());
     }
 }

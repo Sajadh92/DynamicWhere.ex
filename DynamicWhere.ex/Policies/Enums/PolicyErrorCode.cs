@@ -229,9 +229,15 @@ public enum PolicyErrorCode
     /// Raised when a guarded query executed against a sources dictionary names a <c>From</c> source
     /// whose type declares <c>[DwEntity(RefuseFrom = true)]</c>, when
     /// <c>DwPolicyOptions.RequireCatalogForFrom</c> is enabled and the source is not exposed in
-    /// <c>DwPolicyOptions.Entities</c>, or — under the strict tier — when the host did not list the
-    /// requested source name at all. Under the strict tier all three are refused alike with <c>"*"</c>
-    /// so a caller cannot enumerate available tables.
+    /// <c>DwPolicyOptions.Entities</c>, or, under the strict tier, when the host did not list the
+    /// requested source name at all, listed another type under it than a typed caller asked for, or
+    /// listed a source no request can be run on.
+    /// <para>
+    /// Under the strict tier, outside a dry run, all of them are refused alike so a caller cannot
+    /// enumerate available tables: the field path is <c>"*"</c> and <c>PolicyException.SourceOrigin</c>
+    /// is null. The reason is in the trace and the audit. Elsewhere the field path is the name the
+    /// request sent and <c>SourceOrigin</c> names the attribute or the option that refused.
+    /// </para>
     /// </remarks>
     FromSourceDenied = 27
 }

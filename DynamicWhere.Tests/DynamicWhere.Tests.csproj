@@ -113,6 +113,10 @@
     <!-- Kept: dynamic joins build Join / GroupJoin + SelectMany expression trees and query EF Core's
          model metadata for primary-key presence across both EF Core 6 and EF Core 8. -->
     <Compile Include="DynamicJoinTests.cs" />
+    <!-- Kept: a request run by From dispatches to the typed methods through a runner made for the row type
+         at run time, and its joins, segments and asynchronous reads take the paths above that differ between
+         6 and 8. It carries its own SQLite model. -->
+    <Compile Include="FromTests.cs" />
     <Compile Remove="Policies/EfPolicyModelTests.cs" />
     <Compile Remove="Policies/EfPolicyStoreTests.cs" />
     <Compile Remove="Policies/EfStoreConformanceTests.cs" />
@@ -125,6 +129,7 @@
     <Compile Remove="Policies/PolicyEndpointHardeningTests.cs" />
     <Compile Remove="Policies/PolicyAdminControllerTests.cs" />
     <Compile Remove="Policies/DemoApi350Tests.cs" />
+    <Compile Remove="Policies/DemoApiFromTests.cs" />
     <Compile Remove="Policies/PolicyEndpoint350Tests.cs" />
     <Compile Remove="Policies/PolicyEndpointJoinTests.cs" />
     <Compile Remove="Policies/JoinWebApiTests.cs" />

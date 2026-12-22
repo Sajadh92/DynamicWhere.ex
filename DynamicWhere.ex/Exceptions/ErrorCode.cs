@@ -1,4 +1,6 @@
-﻿namespace DynamicWhere.ex.Exceptions;
+﻿using DynamicWhere.ex.Policies.Audit;
+
+namespace DynamicWhere.ex.Exceptions;
 
 /// <summary>
 /// Provides error codes used for indicating specific validation or logic errors in the application.
@@ -300,7 +302,8 @@ internal static class ErrorCode
         $"TypedSelectField[{field}]CannotReferenceJoinedAlias";
 
     /// <summary>
-    /// Indicates that a join source's element type must be a reference type (class).
+    /// Indicates that a join source's element type must be a reference type (class), or, on a guarded query,
+    /// that the source is not a typed query of its own element type.
     /// </summary>
     public static string JoinSourceMustBeClassType(string target) =>
         $"JoinSource[{target}]ElementTypeMustBeReferenceType";
@@ -350,22 +353,32 @@ internal static class ErrorCode
     public static string JoinsBelongInJoin => "JoinedQueryTakesJoinsThroughJoin";
 
     /// <summary>
-    /// Indicates that a request executed against a dictionary of named sources must specify a non-empty <c>From</c> name.
+    /// Indicates that a request executed against a dictionary of named sources names no source: its <c>From</c>
+    /// is missing or blank where one is needed, or is longer than 256 characters.
     /// </summary>
     public static string InvalidFrom => "FromMustHasValidSource";
 
     /// <summary>
-    /// Indicates that the requested <c>From</c> source name could not be found in the supplied sources dictionary.
+    /// Indicates that no source of the supplied dictionary answers to the requested <c>From</c> name: no key
+    /// matches it, the key holds null, more than one key equals it ignoring case, or the source holds rows of
+    /// another type than a typed caller asked for.
     /// </summary>
+    /// <remarks>
+    /// The name is text a caller wrote, so every control, format, line separator and paragraph separator
+    /// character in it is written as its <c>\uXXXX</c> escape, as the refusal audit records a path: a line
+    /// break in a name cannot forge a second line in a log that writes the message.
+    /// </remarks>
     /// <param name="from">The source name, as the request wrote it.</param>
     /// <returns>A formatted error message naming the source.</returns>
-    public static string FromSourceNotFound(string from) => $"FromSource[{from}]NotFound";
+    public static string FromSourceNotFound(string from) => $"FromSource[{RefusalAudit.Escaped(from)}]NotFound";
 
     /// <summary>
-    /// Indicates that a <c>From</c> source's element type must be a reference type (class).
+    /// Indicates that a <c>From</c> source cannot be queried by name: its element type is not a class, or is
+    /// <see cref="string"/> or <see cref="object"/>, or the source is not a typed query of its own element type.
     /// </summary>
+    /// <remarks>The name is escaped as <see cref="FromSourceNotFound"/> escapes it.</remarks>
     /// <param name="from">The source name, as the request wrote it.</param>
     /// <returns>A formatted error message naming the source.</returns>
     public static string FromSourceMustBeClassType(string from) =>
-        $"FromSource[{from}]ElementTypeMustBeReferenceType";
+        $"FromSource[{RefusalAudit.Escaped(from)}]ElementTypeMustBeReferenceType";
 }

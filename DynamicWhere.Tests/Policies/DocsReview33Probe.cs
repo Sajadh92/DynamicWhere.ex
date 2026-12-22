@@ -619,6 +619,7 @@ namespace DynamicWhere.Tests.Policies
                 DryRun = inForce.DryRun,
                 IncludeTraceInResult = inForce.IncludeTraceInResult,
                 AuditRefusals = inForce.AuditRefusals,
+                RequireFrom = inForce.RequireFrom,
                 StoreFailure = inForce.StoreFailure,
                 MaxSnapshotAge = inForce.MaxSnapshotAge,
                 RefreshInterval = inForce.RefreshInterval

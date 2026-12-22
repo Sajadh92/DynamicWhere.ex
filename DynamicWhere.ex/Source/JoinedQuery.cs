@@ -53,44 +53,6 @@ public sealed class JoinedQuery<T> where T : class
         return new JoinedQuery<T>(query, request, Scope(query, request));
     }
 
-    // Direct entry points for Filter/Summary overloads carrying joinSources:
-    // keep JoinedQuery<T> as the sole caller of JoinQueryEngine without cloning or double-validating clauses.
-    internal static IQueryable<T> FilterDirect(
-        IQueryable<T> query, Filter filter, IReadOnlyDictionary<string, IQueryable> joinSources) =>
-        JoinQueryEngine.FilterTyped(query, filter, joinSources);
-
-    internal static IQueryable FilterDynamicDirect(
-        IQueryable<T> query, Filter filter, IReadOnlyDictionary<string, IQueryable> joinSources) =>
-        JoinQueryEngine.FilterDynamic(query, filter, joinSources);
-
-    internal static FilterResult<T> ToListDirect(
-        IQueryable<T> query, Filter filter, IReadOnlyDictionary<string, IQueryable> joinSources, bool getQueryString) =>
-        JoinQueryEngine.ToListTyped(query, filter, joinSources, getQueryString);
-
-    internal static Task<FilterResult<T>> ToListAsyncDirect(
-        IQueryable<T> query, Filter filter, IReadOnlyDictionary<string, IQueryable> joinSources, bool getQueryString, CancellationToken cancellationToken) =>
-        JoinQueryEngine.ToListTypedAsync(query, filter, joinSources, getQueryString, cancellationToken);
-
-    internal static FilterResult<dynamic> ToListDynamicDirect(
-        IQueryable<T> query, Filter filter, IReadOnlyDictionary<string, IQueryable> joinSources, bool getQueryString) =>
-        JoinQueryEngine.ToListDynamic(query, filter, joinSources, getQueryString);
-
-    internal static Task<FilterResult<dynamic>> ToListDynamicAsyncDirect(
-        IQueryable<T> query, Filter filter, IReadOnlyDictionary<string, IQueryable> joinSources, bool getQueryString, CancellationToken cancellationToken) =>
-        JoinQueryEngine.ToListDynamicAsync(query, filter, joinSources, getQueryString, cancellationToken);
-
-    internal static IQueryable SummaryDirect(
-        IQueryable<T> query, Summary summary, IReadOnlyDictionary<string, IQueryable> joinSources) =>
-        JoinQueryEngine.SummaryQuery(query, summary, joinSources);
-
-    internal static SummaryResult ToListSummaryDirect(
-        IQueryable<T> query, Summary summary, IReadOnlyDictionary<string, IQueryable> joinSources, bool getQueryString) =>
-        JoinQueryEngine.ToListSummary(query, summary, joinSources, getQueryString);
-
-    internal static Task<SummaryResult> ToListSummaryAsyncDirect(
-        IQueryable<T> query, Summary summary, IReadOnlyDictionary<string, IQueryable> joinSources, bool getQueryString, CancellationToken cancellationToken) =>
-        JoinQueryEngine.ToListSummaryAsync(query, summary, joinSources, getQueryString, cancellationToken);
-
     /// <summary>
     /// Validates every join so far as the request will, and refuses a joined type that requires a policy context.
     /// </summary>

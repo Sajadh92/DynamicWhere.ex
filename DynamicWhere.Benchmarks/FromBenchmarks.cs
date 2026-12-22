@@ -14,8 +14,14 @@ namespace DynamicWhere.Benchmarks;
 
 /// <summary>
 /// Measures <c>From</c> dynamic root-source dispatch overhead against direct typed <c>ToListDynamic</c>
-/// calls across unguarded, policy-guarded, and joined queries.
+/// calls across unguarded, policy-guarded, and joined queries, and the cost of <c>From&lt;T&gt;</c> itself.
 /// </summary>
+/// <remarks>
+/// A whole request costs a few hundred microseconds, most of it building and compiling the query, so the
+/// dispatch disappears in it. <see cref="From_Typed_Resolve"/> is the dispatch alone: the name resolved,
+/// the row type checked and its runner found. The guarded posture requires the catalogue, so the joined
+/// case also pays for the exposed view of the sources its join targets resolve from.
+/// </remarks>
 [MemoryDiagnoser]
 public class FromBenchmarks
 {
@@ -122,6 +128,23 @@ public class FromBenchmarks
     [Benchmark]
     public int From_Policy_WithJoin_ToListDynamic() =>
         _sources.ApplyPolicy(_context, _options, _resolver).ToListDynamic(_fromJoinFilter).Data.Count;
+
+    // Returns the element type, not the query: BenchmarkDotNet refuses a benchmark that hands back a
+    // deferred query, and nothing here is meant to run one.
+    [Benchmark]
+    public Type From_Typed_Resolve() =>
+        _sources.From<FromBenchOrder>("Orders").ElementType;
+
+    [Benchmark]
+    public int From_Typed_ToListDynamic() =>
+        _sources.From<FromBenchOrder>("Orders").ToListDynamic(_directFilter).Data.Count;
+
+    [Benchmark]
+    public int From_Typed_Policy_ToListDynamic() =>
+        _sources.ApplyPolicy(_context, _options, _resolver)
+            .From<FromBenchOrder>("Orders")
+            .ToListDynamic(_directFilter)
+            .Data.Count;
 
     public sealed class FromBenchOrder
     {

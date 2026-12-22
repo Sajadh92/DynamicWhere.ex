@@ -1,9 +1,11 @@
-using System.Collections.Concurrent;
-using System.Reflection;
+using System.Runtime.CompilerServices;
 using DynamicWhere.ex.Classes.Complex;
 using DynamicWhere.ex.Classes.Result;
 using DynamicWhere.ex.Exceptions;
 using DynamicWhere.ex.Policies.Config;
+using DynamicWhere.ex.Policies.Context;
+using DynamicWhere.ex.Policies.DTOs;
+using DynamicWhere.ex.Policies.Resolution;
 using DynamicWhere.ex.Policies.Source;
 
 namespace DynamicWhere.ex.Source;
@@ -11,66 +13,22 @@ namespace DynamicWhere.ex.Source;
 /// <summary>
 /// Resolves a named root source (<c>From</c>) from a dictionary of queryables and dispatches
 /// <see cref="Filter"/>, <see cref="Summary"/>, and <see cref="Segment"/> requests to the existing
-/// strongly-typed extension methods via cached generic delegates/methods.
+/// strongly-typed extension methods through one <see cref="SourceRunner"/> per row type.
 /// </summary>
 internal static class FromQueryEngine
 {
-    private static readonly ConcurrentDictionary<Type, Func<IQueryable, Filter, IReadOnlyDictionary<string, IQueryable>, IQueryable>> FilterDynamicDelegates = new();
-    private static readonly ConcurrentDictionary<Type, Func<IQueryable, Filter, IReadOnlyDictionary<string, IQueryable>, bool, FilterResult<dynamic>>> ToListDynamicDelegates = new();
-    private static readonly ConcurrentDictionary<Type, Func<IQueryable, Filter, IReadOnlyDictionary<string, IQueryable>, bool, CancellationToken, Task<FilterResult<dynamic>>>> ToListAsyncDynamicDelegates = new();
-    private static readonly ConcurrentDictionary<Type, Func<IQueryable, Summary, IReadOnlyDictionary<string, IQueryable>, IQueryable>> SummaryDelegates = new();
-    private static readonly ConcurrentDictionary<Type, Func<IQueryable, Summary, IReadOnlyDictionary<string, IQueryable>, bool, SummaryResult>> SummaryToListDelegates = new();
-    private static readonly ConcurrentDictionary<Type, Func<IQueryable, Summary, IReadOnlyDictionary<string, IQueryable>, bool, CancellationToken, Task<SummaryResult>>> SummaryToListAsyncDelegates = new();
-    private static readonly ConcurrentDictionary<Type, Func<IQueryable, Segment, CancellationToken, Task<SegmentResult<dynamic>>>> SegmentToListAsyncDelegates = new();
-
-    private static readonly MethodInfo FilterDynamicTemplate = GetTemplate(nameof(RunFilterDynamic));
-    private static readonly MethodInfo ToListDynamicTemplate = GetTemplate(nameof(RunToListDynamic));
-    private static readonly MethodInfo ToListAsyncDynamicTemplate = GetTemplate(nameof(RunToListAsyncDynamic));
-    private static readonly MethodInfo SummaryTemplate = GetTemplate(nameof(RunSummary));
-    private static readonly MethodInfo SummaryToListTemplate = GetTemplate(nameof(RunSummaryToList));
-    private static readonly MethodInfo SummaryToListAsyncTemplate = GetTemplate(nameof(RunSummaryToListAsync));
-    private static readonly MethodInfo SegmentToListAsyncTemplate = GetTemplate(nameof(RunSegmentToListAsync));
-
-    private static TDelegate Bind<TDelegate>(MethodInfo template, Type elementType) where TDelegate : Delegate =>
-        (TDelegate)template.MakeGenericMethod(elementType).CreateDelegate(typeof(TDelegate));
-
-    private static MethodInfo GetTemplate(string name) =>
-        typeof(FromQueryEngine).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static)
-        ?? throw new InvalidOperationException($"Missing FromQueryEngine dispatch template '{name}'.");
+    /// <summary>The most characters of a source name a request may send, the audit's own bound for a path.</summary>
+    internal const int MaxNameLength = 256;
 
     /// <summary>
-    /// Attempts to find a source by name in <paramref name="sources"/>, matching case-insensitively.
-    /// Returns false when absent or mapped to null.
+    /// Determines the effective <c>From</c> name: the explicit name when provided; otherwise refused if
+    /// <paramref name="requireFrom"/> is true, else <paramref name="defaultFrom"/> when set, else the sole
+    /// source when the dictionary has exactly one entry.
     /// </summary>
-    internal static bool TryFind(
-        IReadOnlyDictionary<string, IQueryable> sources,
-        string wanted,
-        out IQueryable? query)
-    {
-        if (sources.TryGetValue(wanted, out query) && query is not null)
-        {
-            return true;
-        }
-
-        foreach (KeyValuePair<string, IQueryable> entry in sources)
-        {
-            if (string.Equals(entry.Key, wanted, StringComparison.OrdinalIgnoreCase) && entry.Value is not null)
-            {
-                query = entry.Value;
-                return true;
-            }
-        }
-
-        query = null;
-        return false;
-    }
-
-    /// <summary>
-    /// Determines the effective <c>From</c> name according to configuration and the supplied dictionary:
-    /// uses the explicit name when provided; otherwise refuses if <paramref name="requireFrom"/> is true,
-    /// falls back to <paramref name="defaultFrom"/> when set, or uses the sole source when the dictionary
-    /// has exactly one entry.
-    /// </summary>
+    /// <remarks>
+    /// A name longer than <see cref="MaxNameLength"/> characters is refused as no name at all, before it is
+    /// looked up: the errors and the trace answer with the name, and a caller chooses its length.
+    /// </remarks>
     internal static string ResolveName<TValue>(
         IReadOnlyDictionary<string, TValue> sources,
         string? from,
@@ -79,7 +37,14 @@ internal static class FromQueryEngine
     {
         if (!string.IsNullOrWhiteSpace(from))
         {
-            return from!.Trim();
+            string name = from!.Trim();
+
+            if (name.Length > MaxNameLength)
+            {
+                throw new LogicException(ErrorCode.InvalidFrom);
+            }
+
+            return name;
         }
 
         if (requireFrom)
@@ -87,9 +52,10 @@ internal static class FromQueryEngine
             throw new LogicException(ErrorCode.InvalidFrom);
         }
 
+        // Already trimmed: DwPolicyOptions.DefaultFrom trims what it is given.
         if (!string.IsNullOrWhiteSpace(defaultFrom))
         {
-            return defaultFrom!.Trim();
+            return defaultFrom!;
         }
 
         if (sources.Count == 1)
@@ -106,194 +72,516 @@ internal static class FromQueryEngine
         throw new LogicException(ErrorCode.InvalidFrom);
     }
 
+    /// <summary>True for the row type of a source a request can be run on: a class other than <see cref="string"/> and <see cref="object"/>.</summary>
+    /// <remarks>
+    /// <see cref="object"/> is what a host gets from <c>Cast&lt;object&gt;()</c>. It declares no member to filter
+    /// by and carries no policy, so rows read through it would leave unscoped and unmasked.
+    /// <para>
+    /// Null, an open generic type, a pointer and a by-reference type are no row types either. No query has
+    /// rows of one, and a simulation is handed whatever <see cref="Type"/> its map holds, so each is refused
+    /// here as any other unusable type is, before a typed runner is asked for it.
+    /// </para>
+    /// </remarks>
+    internal static bool IsRowType(Type? type) =>
+        type is not null
+        && type.IsClass
+        && type != typeof(string)
+        && type != typeof(object)
+        && !type.ContainsGenericParameters
+        && !type.IsPointer
+        && !type.IsByRef;
+
     /// <summary>
-    /// Validates and resolves a <c>From</c> source name from <paramref name="sources"/>.
+    /// The runner for a source's row type, or null for a source no typed query can be made of.
     /// </summary>
-    internal static (string Name, IQueryable Query, Type ElementType) Resolve(
+    /// <param name="query">The source.</param>
+    /// <returns>
+    /// Null when the element type is missing or is not a row type, or when the source is not an
+    /// <see cref="IQueryable{T}"/> of its own element type, as a non-generic wrapper is not.
+    /// </returns>
+    internal static SourceRunner? RunnerOf(IQueryable query)
+    {
+        Type? elementType = query.ElementType;
+
+        if (IsRowType(elementType))
+        {
+            SourceRunner runner = SourceRunner.For(elementType!);
+
+            if (runner.Accepts(query))
+            {
+                return runner;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The runner for a row type a simulation names, or null when it is not one.</summary>
+    internal static SourceRunner? RunnerOf(Type type) => IsRowType(type) ? SourceRunner.For(type) : null;
+
+    /// <summary>
+    /// Validates and resolves a <c>From</c> source name from <paramref name="sources"/>, outside any policy.
+    /// </summary>
+    /// <param name="sources">The host's sources.</param>
+    /// <param name="from">The name the request wrote, which may be null or blank.</param>
+    /// <param name="expected">The row type a typed caller asked for, or null when the request alone names the source.</param>
+    /// <remarks>
+    /// Reads nothing of <c>DwPolicy.Options</c>: an unguarded call has no posture, so <c>RequireFrom</c> and
+    /// <c>DefaultFrom</c> belong to the guarded handle alone. The name is the one sent, or the sole key.
+    /// </remarks>
+    internal static (IQueryable Query, SourceRunner Runner) Resolve(
         IReadOnlyDictionary<string, IQueryable> sources,
         string? from,
-        bool requirePolicyCheck,
-        bool? requireFrom = null,
-        string? defaultFrom = null)
+        Type? expected)
     {
         if (sources is null)
         {
             throw new ArgumentNullException(nameof(sources));
         }
 
-        DwPolicyOptions options = DwPolicy.Options;
-        string wanted = ResolveName(
-            sources,
-            from,
-            requireFrom ?? options.RequireFrom,
-            defaultFrom ?? options.DefaultFrom);
+        string name = ResolveName(sources, from, requireFrom: false, defaultFrom: null);
+        IQueryable? query = JoinScope.ResolveSource(sources, name);
 
-        if (!TryFind(sources, wanted, out IQueryable? query) || query is null)
+        if (query is null || (expected is not null && query.ElementType != expected))
         {
-            throw new LogicException(ErrorCode.FromSourceNotFound(wanted));
+            throw new LogicException(ErrorCode.FromSourceNotFound(name));
         }
 
-        Type elementType = query.ElementType;
+        SourceRunner runner = RunnerOf(query)
+            ?? throw new LogicException(ErrorCode.FromSourceMustBeClassType(name));
 
-        if (elementType.IsValueType)
-        {
-            throw new LogicException(ErrorCode.FromSourceMustBeClassType(wanted));
-        }
+        runner.Require(name);
 
-        if (requirePolicyCheck)
-        {
-            PolicyScope.Require(elementType);
-        }
-
-        return (wanted, query, elementType);
+        return (query, runner);
     }
 
     // ------------------------------------------------------------------ unguarded dispatch
 
     internal static IQueryable FilterDynamic(IReadOnlyDictionary<string, IQueryable> sources, Filter filter)
     {
-        if (sources is null) throw new ArgumentNullException(nameof(sources));
         if (filter is null) throw new ArgumentNullException(nameof(filter));
 
-        IQueryable query = sources.From(filter.From);
-        var runner = FilterDynamicDelegates.GetOrAdd(query.ElementType, static t => Bind<Func<IQueryable, Filter, IReadOnlyDictionary<string, IQueryable>, IQueryable>>(FilterDynamicTemplate, t));
-        return runner(query, filter, sources);
+        var (query, runner) = Resolve(sources, filter.From, expected: null);
+        return runner.FilterDynamic(query, filter, sources, guard: null);
     }
 
     internal static FilterResult<dynamic> ToListDynamic(
         IReadOnlyDictionary<string, IQueryable> sources, Filter filter, bool getQueryString)
     {
-        if (sources is null) throw new ArgumentNullException(nameof(sources));
         if (filter is null) throw new ArgumentNullException(nameof(filter));
 
-        IQueryable query = sources.From(filter.From);
-        var runner = ToListDynamicDelegates.GetOrAdd(query.ElementType, static t => Bind<Func<IQueryable, Filter, IReadOnlyDictionary<string, IQueryable>, bool, FilterResult<dynamic>>>(ToListDynamicTemplate, t));
-        return runner(query, filter, sources, getQueryString);
+        var (query, runner) = Resolve(sources, filter.From, expected: null);
+        return runner.ToListDynamic(query, filter, sources, getQueryString, guard: null);
     }
 
-    internal static Task<FilterResult<dynamic>> ToListAsyncDynamic(
+    // The three asynchronous dispatchers are async methods, so a null request, an unknown From and a
+    // refusal arrive in the task, as they do from the typed asynchronous methods.
+    internal static async Task<FilterResult<dynamic>> ToListAsyncDynamic(
         IReadOnlyDictionary<string, IQueryable> sources,
         Filter filter,
         bool getQueryString,
         CancellationToken cancellationToken)
     {
-        if (sources is null) throw new ArgumentNullException(nameof(sources));
         if (filter is null) throw new ArgumentNullException(nameof(filter));
 
-        IQueryable query = sources.From(filter.From);
-        var runner = ToListAsyncDynamicDelegates.GetOrAdd(query.ElementType, static t => Bind<Func<IQueryable, Filter, IReadOnlyDictionary<string, IQueryable>, bool, CancellationToken, Task<FilterResult<dynamic>>>>(ToListAsyncDynamicTemplate, t));
-        return runner(query, filter, sources, getQueryString, cancellationToken);
+        var (query, runner) = Resolve(sources, filter.From, expected: null);
+        return await runner.ToListAsyncDynamic(query, filter, sources, getQueryString, cancellationToken, guard: null)
+            .ConfigureAwait(false);
     }
 
     internal static IQueryable Summary(IReadOnlyDictionary<string, IQueryable> sources, Summary summary)
     {
-        if (sources is null) throw new ArgumentNullException(nameof(sources));
         if (summary is null) throw new ArgumentNullException(nameof(summary));
 
-        IQueryable query = sources.From(summary.From);
-        var runner = SummaryDelegates.GetOrAdd(query.ElementType, static t => Bind<Func<IQueryable, Summary, IReadOnlyDictionary<string, IQueryable>, IQueryable>>(SummaryTemplate, t));
-        return runner(query, summary, sources);
+        var (query, runner) = Resolve(sources, summary.From, expected: null);
+        return runner.Summary(query, summary, sources, guard: null);
     }
 
     internal static SummaryResult ToList(
         IReadOnlyDictionary<string, IQueryable> sources, Summary summary, bool getQueryString)
     {
-        if (sources is null) throw new ArgumentNullException(nameof(sources));
         if (summary is null) throw new ArgumentNullException(nameof(summary));
 
-        IQueryable query = sources.From(summary.From);
-        var runner = SummaryToListDelegates.GetOrAdd(query.ElementType, static t => Bind<Func<IQueryable, Summary, IReadOnlyDictionary<string, IQueryable>, bool, SummaryResult>>(SummaryToListTemplate, t));
-        return runner(query, summary, sources, getQueryString);
+        var (query, runner) = Resolve(sources, summary.From, expected: null);
+        return runner.ToList(query, summary, sources, getQueryString, guard: null);
     }
 
-    internal static Task<SummaryResult> ToListAsync(
+    internal static async Task<SummaryResult> ToListAsync(
         IReadOnlyDictionary<string, IQueryable> sources,
         Summary summary,
         bool getQueryString,
         CancellationToken cancellationToken)
     {
-        if (sources is null) throw new ArgumentNullException(nameof(sources));
         if (summary is null) throw new ArgumentNullException(nameof(summary));
 
-        IQueryable query = sources.From(summary.From);
-        var runner = SummaryToListAsyncDelegates.GetOrAdd(query.ElementType, static t => Bind<Func<IQueryable, Summary, IReadOnlyDictionary<string, IQueryable>, bool, CancellationToken, Task<SummaryResult>>>(SummaryToListAsyncTemplate, t));
-        return runner(query, summary, sources, getQueryString, cancellationToken);
+        var (query, runner) = Resolve(sources, summary.From, expected: null);
+        return await runner.ToListAsync(query, summary, sources, getQueryString, cancellationToken, guard: null)
+            .ConfigureAwait(false);
     }
 
-    internal static Task<SegmentResult<dynamic>> ToListAsync(
+    internal static async Task<SegmentResult<dynamic>> ToListAsync(
         IReadOnlyDictionary<string, IQueryable> sources,
         Segment segment,
         CancellationToken cancellationToken)
     {
-        if (sources is null) throw new ArgumentNullException(nameof(sources));
         if (segment is null) throw new ArgumentNullException(nameof(segment));
 
-        IQueryable query = sources.From(segment.From);
-        var runner = SegmentToListAsyncDelegates.GetOrAdd(query.ElementType, static t => Bind<Func<IQueryable, Segment, CancellationToken, Task<SegmentResult<dynamic>>>>(SegmentToListAsyncTemplate, t));
-        return runner(query, segment, cancellationToken);
+        var (query, runner) = Resolve(sources, segment.From, expected: null);
+        return await runner.ToListAsync(query, segment, cancellationToken, guard: null).ConfigureAwait(false);
     }
+}
 
-    // ------------------------------------------------------------------ typed runners
+/// <summary>
+/// Runs a request on a source whose row type is known only at run time, by the typed methods a host would
+/// have called had it known the type.
+/// </summary>
+/// <remarks>
+/// One object per row type stands for every operation, unguarded and guarded, in place of a cached delegate
+/// per operation and per surface. Each operation takes the guarded handle the call came through, or null:
+/// null runs the typed extension method, a handle runs the same method on the
+/// <see cref="PolicyQueryable{T}"/> it opens over the source.
+/// <para>
+/// Runners are kept in a <see cref="ConditionalWeakTable{TKey, TValue}"/>, which holds its key weakly and its
+/// value only for as long as the key lives, so this table itself holds no row type: a dictionary keyed by
+/// <see cref="Type"/> would keep every row type it has seen for the life of the process. That is all it
+/// claims: other caches a request goes through are keyed by type and may still keep one alive.
+/// </para>
+/// </remarks>
+internal abstract class SourceRunner
+{
+    private static readonly ConditionalWeakTable<Type, SourceRunner> Runners = new();
 
-    private static IQueryable RunFilterDynamic<T>(
-        IQueryable query, Filter filter, IReadOnlyDictionary<string, IQueryable> sources)
-        where T : class =>
-        filter.Joins is { Count: > 0 }
-            ? ((IQueryable<T>)query).FilterDynamic(filter, sources)
-            : ((IQueryable<T>)query).FilterDynamic(filter);
+    private static readonly ConditionalWeakTable<Type, SourceRunner>.CreateValueCallback Create =
+        static elementType => (SourceRunner)Activator.CreateInstance(typeof(SourceRunner<>).MakeGenericType(elementType))!;
 
-    private static FilterResult<dynamic> RunToListDynamic<T>(
-        IQueryable query, Filter filter, IReadOnlyDictionary<string, IQueryable> sources, bool getQueryString)
-        where T : class =>
-        filter.Joins is { Count: > 0 }
-            ? ((IQueryable<T>)query).ToListDynamic(filter, sources, getQueryString)
-            : ((IQueryable<T>)query).ToListDynamic(filter, getQueryString);
+    /// <summary>The runner for a row type, which must be one <see cref="FromQueryEngine.IsRowType"/> accepts.</summary>
+    internal static SourceRunner For(Type elementType) => Runners.GetValue(elementType, Create);
 
-    private static Task<FilterResult<dynamic>> RunToListAsyncDynamic<T>(
-        IQueryable query,
+    /// <summary>True when <paramref name="source"/> is a typed query of this runner's row type.</summary>
+    internal abstract bool Accepts(IQueryable source);
+
+    /// <summary>Refuses the row type outside a policy scope when it requires one, naming <paramref name="spoken"/>.</summary>
+    internal abstract void Require(string spoken);
+
+    internal abstract IQueryable FilterDynamic(
+        IQueryable source, Filter filter, IReadOnlyDictionary<string, IQueryable> joinSources, PolicySources? guard);
+
+    internal abstract FilterResult<dynamic> ToListDynamic(
+        IQueryable source,
         Filter filter,
-        IReadOnlyDictionary<string, IQueryable> sources,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
         bool getQueryString,
-        CancellationToken cancellationToken)
-        where T : class =>
-        filter.Joins is { Count: > 0 }
-            ? ((IQueryable<T>)query).ToListAsyncDynamic(filter, sources, getQueryString, cancellationToken)
-            : ((IQueryable<T>)query).ToListAsyncDynamic(filter, getQueryString, cancellationToken);
+        PolicySources? guard);
 
-    private static IQueryable RunSummary<T>(
-        IQueryable query, Summary summary, IReadOnlyDictionary<string, IQueryable> sources)
-        where T : class =>
-        summary.Joins is { Count: > 0 }
-            ? ((IQueryable<T>)query).Summary(summary, sources)
-            : ((IQueryable<T>)query).Summary(summary);
+    internal abstract Task<FilterResult<dynamic>> ToListAsyncDynamic(
+        IQueryable source,
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString,
+        CancellationToken cancellationToken,
+        PolicySources? guard);
 
-    private static SummaryResult RunSummaryToList<T>(
-        IQueryable query, Summary summary, IReadOnlyDictionary<string, IQueryable> sources, bool getQueryString)
-        where T : class =>
-        summary.Joins is { Count: > 0 }
-            ? ((IQueryable<T>)query).ToList(summary, sources, getQueryString)
-            : ((IQueryable<T>)query).ToList(summary, getQueryString);
+    internal abstract IQueryable Summary(
+        IQueryable source, Summary summary, IReadOnlyDictionary<string, IQueryable> joinSources, PolicySources? guard);
 
-    private static Task<SummaryResult> RunSummaryToListAsync<T>(
-        IQueryable query,
+    internal abstract SummaryResult ToList(
+        IQueryable source,
         Summary summary,
-        IReadOnlyDictionary<string, IQueryable> sources,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
         bool getQueryString,
-        CancellationToken cancellationToken)
-        where T : class =>
-        summary.Joins is { Count: > 0 }
-            ? ((IQueryable<T>)query).ToListAsync(summary, sources, getQueryString, cancellationToken)
-            : ((IQueryable<T>)query).ToListAsync(summary, getQueryString, cancellationToken);
+        PolicySources? guard);
 
-    private static async Task<SegmentResult<dynamic>> RunSegmentToListAsync<T>(
-        IQueryable query, Segment segment, CancellationToken cancellationToken)
-        where T : class
+    internal abstract Task<SummaryResult> ToListAsync(
+        IQueryable source,
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString,
+        CancellationToken cancellationToken,
+        PolicySources? guard);
+
+    internal abstract Task<SegmentResult<dynamic>> ToListAsync(
+        IQueryable source, Segment segment, CancellationToken cancellationToken, PolicySources? guard);
+
+    // ------------------------------------------------------------------ simulation
+
+    /// <summary>Sanitizes a filter for the row type as a guarded call would, joins against <paramref name="joinTargets"/>.</summary>
+    internal abstract Filter Sanitize(
+        Filter filter,
+        IReadOnlyDictionary<string, Type> joinTargets,
+        PolicyResolver resolver,
+        DwPolicyContext probe,
+        DwPolicyOptions options,
+        PolicyTrace trace);
+
+    /// <summary>Sanitizes a summary for the row type as a guarded call would, joins against <paramref name="joinTargets"/>.</summary>
+    internal abstract Summary Sanitize(
+        Summary summary,
+        IReadOnlyDictionary<string, Type> joinTargets,
+        PolicyResolver resolver,
+        DwPolicyContext probe,
+        DwPolicyOptions options,
+        PolicyTrace trace);
+
+    /// <summary>Sanitizes a segment for the row type as a guarded call would.</summary>
+    internal abstract Segment Sanitize(
+        Segment segment,
+        PolicyResolver resolver,
+        DwPolicyContext probe,
+        DwPolicyOptions options,
+        PolicyTrace trace);
+}
+
+/// <summary>The runner for sources whose rows are <typeparamref name="T"/>.</summary>
+/// <typeparam name="T">The row type.</typeparam>
+internal sealed class SourceRunner<T> : SourceRunner where T : class
+{
+    internal override bool Accepts(IQueryable source) => source is IQueryable<T>;
+
+    internal override void Require(string spoken) => PolicyScope.Require<T>(spoken);
+
+    internal override IQueryable FilterDynamic(
+        IQueryable source, Filter filter, IReadOnlyDictionary<string, IQueryable> joinSources, PolicySources? guard)
     {
-        SegmentResult<T> result = await ((IQueryable<T>)query).ToListAsync(segment, cancellationToken).ConfigureAwait(false);
-        return BoxSegment(result);
+        IQueryable<T> query = (IQueryable<T>)source;
+
+        if (guard is null)
+        {
+            return filter.Joins is { Count: > 0 }
+                ? query.FilterDynamic(filter, joinSources)
+                : query.FilterDynamic(filter);
+        }
+
+        PolicyQueryable<T> handle = guard.Open(query);
+
+        try
+        {
+            return filter.Joins is { Count: > 0 }
+                ? handle.FilterDynamic(filter, joinSources)
+                : handle.FilterDynamic(filter);
+        }
+        finally
+        {
+            guard.Ran(handle.LastTrace);
+        }
     }
 
-    internal static SegmentResult<dynamic> BoxSegment<T>(SegmentResult<T> result) => new()
+    internal override FilterResult<dynamic> ToListDynamic(
+        IQueryable source,
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString,
+        PolicySources? guard)
+    {
+        IQueryable<T> query = (IQueryable<T>)source;
+
+        if (guard is null)
+        {
+            return filter.Joins is { Count: > 0 }
+                ? query.ToListDynamic(filter, joinSources, getQueryString)
+                : query.ToListDynamic(filter, getQueryString);
+        }
+
+        PolicyQueryable<T> handle = guard.Open(query);
+
+        try
+        {
+            return filter.Joins is { Count: > 0 }
+                ? handle.ToListDynamic(filter, joinSources, getQueryString)
+                : handle.ToListDynamic(filter, getQueryString);
+        }
+        finally
+        {
+            guard.Ran(handle.LastTrace);
+        }
+    }
+
+    internal override async Task<FilterResult<dynamic>> ToListAsyncDynamic(
+        IQueryable source,
+        Filter filter,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString,
+        CancellationToken cancellationToken,
+        PolicySources? guard)
+    {
+        IQueryable<T> query = (IQueryable<T>)source;
+
+        if (guard is null)
+        {
+            return filter.Joins is { Count: > 0 }
+                ? await query.ToListAsyncDynamic(filter, joinSources, getQueryString, cancellationToken).ConfigureAwait(false)
+                : await query.ToListAsyncDynamic(filter, getQueryString, cancellationToken).ConfigureAwait(false);
+        }
+
+        PolicyQueryable<T> handle = guard.Open(query);
+
+        try
+        {
+            return filter.Joins is { Count: > 0 }
+                ? await handle.ToListAsyncDynamic(filter, joinSources, getQueryString, cancellationToken).ConfigureAwait(false)
+                : await handle.ToListAsyncDynamic(filter, getQueryString, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            guard.Ran(handle.LastTrace);
+        }
+    }
+
+    internal override IQueryable Summary(
+        IQueryable source, Summary summary, IReadOnlyDictionary<string, IQueryable> joinSources, PolicySources? guard)
+    {
+        IQueryable<T> query = (IQueryable<T>)source;
+
+        if (guard is null)
+        {
+            return summary.Joins is { Count: > 0 }
+                ? query.Summary(summary, joinSources)
+                : query.Summary(summary);
+        }
+
+        PolicyQueryable<T> handle = guard.Open(query);
+
+        try
+        {
+            return summary.Joins is { Count: > 0 }
+                ? handle.Summary(summary, joinSources)
+                : handle.Summary(summary);
+        }
+        finally
+        {
+            guard.Ran(handle.LastTrace);
+        }
+    }
+
+    internal override SummaryResult ToList(
+        IQueryable source,
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString,
+        PolicySources? guard)
+    {
+        IQueryable<T> query = (IQueryable<T>)source;
+
+        if (guard is null)
+        {
+            return summary.Joins is { Count: > 0 }
+                ? query.ToList(summary, joinSources, getQueryString)
+                : query.ToList(summary, getQueryString);
+        }
+
+        PolicyQueryable<T> handle = guard.Open(query);
+
+        try
+        {
+            return summary.Joins is { Count: > 0 }
+                ? handle.ToList(summary, joinSources, getQueryString)
+                : handle.ToList(summary, getQueryString);
+        }
+        finally
+        {
+            guard.Ran(handle.LastTrace);
+        }
+    }
+
+    internal override async Task<SummaryResult> ToListAsync(
+        IQueryable source,
+        Summary summary,
+        IReadOnlyDictionary<string, IQueryable> joinSources,
+        bool getQueryString,
+        CancellationToken cancellationToken,
+        PolicySources? guard)
+    {
+        IQueryable<T> query = (IQueryable<T>)source;
+
+        if (guard is null)
+        {
+            return summary.Joins is { Count: > 0 }
+                ? await query.ToListAsync(summary, joinSources, getQueryString, cancellationToken).ConfigureAwait(false)
+                : await query.ToListAsync(summary, getQueryString, cancellationToken).ConfigureAwait(false);
+        }
+
+        PolicyQueryable<T> handle = guard.Open(query);
+
+        try
+        {
+            return summary.Joins is { Count: > 0 }
+                ? await handle.ToListAsync(summary, joinSources, getQueryString, cancellationToken).ConfigureAwait(false)
+                : await handle.ToListAsync(summary, getQueryString, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            guard.Ran(handle.LastTrace);
+        }
+    }
+
+    internal override async Task<SegmentResult<dynamic>> ToListAsync(
+        IQueryable source, Segment segment, CancellationToken cancellationToken, PolicySources? guard)
+    {
+        IQueryable<T> query = (IQueryable<T>)source;
+
+        if (guard is null)
+        {
+            return Box(await query.ToListAsync(segment, cancellationToken).ConfigureAwait(false));
+        }
+
+        PolicyQueryable<T> handle = guard.Open(query);
+
+        try
+        {
+            return Box(await handle.ToListAsync(segment, cancellationToken).ConfigureAwait(false));
+        }
+        finally
+        {
+            guard.Ran(handle.LastTrace);
+        }
+    }
+
+    internal override Filter Sanitize(
+        Filter filter,
+        IReadOnlyDictionary<string, Type> joinTargets,
+        PolicyResolver resolver,
+        DwPolicyContext probe,
+        DwPolicyOptions options,
+        PolicyTrace trace) =>
+        filter is { Joins.Count: > 0 }
+            ? FilterSanitizer.SanitizeWithJoins<T>(
+                filter,
+                joinSources: null,
+                resolver,
+                probe,
+                options,
+                trace,
+                isTypedRootProjection: false,
+                simulationJoinTargets: joinTargets).Clause
+            : FilterSanitizer.Sanitize<T>(filter, resolver, probe, options, trace);
+
+    internal override Summary Sanitize(
+        Summary summary,
+        IReadOnlyDictionary<string, Type> joinTargets,
+        PolicyResolver resolver,
+        DwPolicyContext probe,
+        DwPolicyOptions options,
+        PolicyTrace trace) =>
+        summary is { Joins.Count: > 0 }
+            ? FilterSanitizer.SanitizeWithJoins<T>(
+                summary,
+                joinSources: null,
+                resolver,
+                probe,
+                options,
+                trace,
+                simulationJoinTargets: joinTargets).Clause
+            : FilterSanitizer.Sanitize<T>(summary, resolver, probe, options, trace);
+
+    internal override Segment Sanitize(
+        Segment segment,
+        PolicyResolver resolver,
+        DwPolicyContext probe,
+        DwPolicyOptions options,
+        PolicyTrace trace) =>
+        FilterSanitizer.Sanitize<T>(segment, resolver, probe, options, trace);
+
+    /// <summary>A segment's typed result as the dynamic one a dictionary call returns: every field kept, the rows as they are.</summary>
+    private static SegmentResult<dynamic> Box(SegmentResult<T> result) => new()
     {
         PageNumber = result.PageNumber,
         PageSize = result.PageSize,

@@ -63,6 +63,28 @@ public class PolicyEndpoint350Tests
     }
 
     [Fact]
+    public async Task Schema_says_once_for_the_entity_that_it_refuses_From()
+    {
+        using IHost host = await HostAsync();
+
+        JsonElement lookup = await JsonAsync(await host.GetTestClient().PostAsJsonAsync(
+            "/dw-policies/schema", new { entity = PolicyBootstrap.LookupRowName }));
+        JsonElement card = await JsonAsync(await host.GetTestClient().PostAsJsonAsync(
+            "/dw-policies/schema", new { entity = PolicyBootstrap.CardRowName }));
+
+        // The flag is the entity's, written under the name the documentation gives it, and false elsewhere.
+        Assert.Equal(JsonValueKind.True, lookup.GetProperty("refusesFrom").ValueKind);
+        Assert.Equal(JsonValueKind.False, card.GetProperty("refusesFrom").ValueKind);
+
+        // Closed as a root is not closed to joins or to a projection, and its fields stay described.
+        Assert.False(lookup.GetProperty("refusesJoins").GetBoolean());
+        Assert.False(lookup.GetProperty("refusesSelects").GetBoolean());
+        Assert.Contains(
+            lookup.GetProperty("fields").EnumerateArray(),
+            field => field.GetProperty("path").GetString() == "Label" && field.GetProperty("canSelect").GetBoolean());
+    }
+
+    [Fact]
     public async Task Simulate_answers_a_selects_for_such_an_entity_with_SelectsRefused()
     {
         using IHost host = await HostAsync();

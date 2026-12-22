@@ -690,9 +690,10 @@ internal static class JoinQueryEngine
     {
         JoinScope scope = JoinScope.Build(rootType, rootQuery, joins, joinSources);
 
+        // By the target the request wrote: the caller never saw the CLR type behind it.
         foreach (JoinScopeEntry entry in scope.Entries)
         {
-            PolicyScope.Require(entry.TargetType);
+            PolicyScope.Require(entry.TargetType, entry.Target);
         }
 
         return scope;

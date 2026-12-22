@@ -114,6 +114,46 @@ Accept: application/json
 GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/joins/extension-cap-counts-the-chain
 Accept: application/json
 
+### Dynamic From: a Filter reads the table its From names
+GET {{DynamicWhere.API_HostAddress}}/api/FromTest/scenario/filter
+Accept: application/json
+
+### Dynamic From: a Summary groups the table its From names
+GET {{DynamicWhere.API_HostAddress}}/api/FromTest/scenario/summary
+Accept: application/json
+
+### Dynamic From: a Segment reads the table its From names, as whole rows
+GET {{DynamicWhere.API_HostAddress}}/api/FromTest/scenario/segment
+Accept: application/json
+
+### Dynamic From: joins resolve their targets from the same dictionary
+GET {{DynamicWhere.API_HostAddress}}/api/FromTest/scenario/join
+Accept: application/json
+
+### Dynamic From: From<T> hands a named source back as a typed query
+GET {{DynamicWhere.API_HostAddress}}/api/FromTest/scenario/typed-source
+Accept: application/json
+
+### Dynamic From: an unlisted name, no name and a name past 256 characters are refused
+GET {{DynamicWhere.API_HostAddress}}/api/FromTest/scenario/unknown-name
+Accept: application/json
+
+### Dynamic From: every scenario
+GET {{DynamicWhere.API_HostAddress}}/api/FromTest/run-all
+Accept: application/json
+
+### Guarded From: a named source, scoped and masked, and the same rows as a typed handle
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/from/masked-scoped
+Accept: application/json
+
+### Guarded From: a type declared RefuseFrom is no root
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/from/refused
+Accept: application/json
+
+### Guarded From: RequireCatalogForFrom limits the join targets too
+GET {{DynamicWhere.API_HostAddress}}/api/PolicyTest/from/catalogue-join
+Accept: application/json
+
 ### Dynamic From: Filter Customers from named sources dictionary
 POST {{DynamicWhere.API_HostAddress}}/api/FromTest/filter?getQueryString=true
 Content-Type: application/json
@@ -121,6 +161,7 @@ Content-Type: application/json
 {
   "from": "Customers",
   "selects": ["Id", "FirstName", "LastName"],
+  "orders": [{ "sort": 1, "field": "LastName", "direction": 0 }],
   "page": { "pageNumber": 1, "pageSize": 3 }
 }
 
@@ -140,6 +181,7 @@ Content-Type: application/json
     }
   ],
   "selects": ["Id", "TotalAmount", "c.FirstName"],
+  "orders": [{ "sort": 1, "field": "Id", "direction": 0 }],
   "page": { "pageNumber": 1, "pageSize": 3 }
 }
 
@@ -156,10 +198,11 @@ Content-Type: application/json
       { "alias": "Total", "field": "TotalAmount", "aggregator": 2 }
     ]
   },
+  "orders": [{ "sort": 1, "field": "Status", "direction": 0 }],
   "page": { "pageNumber": 1, "pageSize": 5 }
 }
 
-### Dynamic From: Segment Products with Price > 10
+### Dynamic From: Segment Products with Price > 1000
 POST {{DynamicWhere.API_HostAddress}}/api/FromTest/segment
 Content-Type: application/json
 
@@ -170,16 +213,18 @@ Content-Type: application/json
       "sort": 1,
       "conditionGroup": {
         "conditions": [
-          { "field": "Price", "dataType": 2, "operator": 20, "values": [10] }
+          { "field": "Price", "dataType": 2, "operator": 20, "values": [1000] }
         ]
       }
     }
   ],
+  "orders": [{ "sort": 1, "field": "Id", "direction": 0 }],
   "page": { "pageNumber": 1, "pageSize": 2 }
 }
 
 ### Dynamic From (Guarded): Employee with required Department filter and Email masking
-POST {{DynamicWhere.API_HostAddress}}/api/FromTest/policy/filter?tenantId=tenant-a&role=viewer
+# The caller is built by the endpoint, as a host builds it from the signed-in user. Nothing of it is sent.
+POST {{DynamicWhere.API_HostAddress}}/api/FromTest/policy/filter
 Content-Type: application/json
 
 {
@@ -190,5 +235,6 @@ Content-Type: application/json
     ]
   },
   "selects": ["Id", "FirstName", "LastName", "Email"],
+  "orders": [{ "sort": 1, "field": "LastName", "direction": 0 }],
   "page": { "pageNumber": 1, "pageSize": 3 }
 }

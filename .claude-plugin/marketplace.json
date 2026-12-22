@@ -8,7 +8,7 @@
     {
       "name": "dynamicwhere",
       "source": "./plugins/dynamicwhere",
-      "description": "The DynamicWhere.ex API reference as an agent skill: queries, joins, summaries, segments, policies and the cache."
+      "description": "Helps Claude write correct C# and JSON for DynamicWhere.ex, the .NET library for dynamic filtering, sorting, paging, joins and grouping on Entity Framework Core. Holds the complete API reference, split by topic, so Claude reads only what a task needs: queries, field-level policies, errors and the reflection cache."
     }
   ]
 }

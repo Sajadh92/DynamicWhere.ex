@@ -49,14 +49,21 @@ JoinMustHasValidAlias                                                  Alias emp
 JoinAlias[<alias>]CollidesWithRootMember                               Alias matches a root property or [DwAlias]; not raised
                                                                        under DwTier.Strict for a value the caller may use in
                                                                        no clause
-JoinAlias[<alias>]MustBeUnique                                         duplicate JoinBy.Alias (case-insensitive)
+JoinAlias[<alias>]MustBeUnique                                         duplicate JoinBy.Alias (case-insensitive). <alias> is cut
+                                                                       and escaped as <target> below (3.9.0)
 JoinMustHasValidTarget                                                 Target null or whitespace
 JoinTarget[<target>]NotFound                                           Target missing from joinSources (or ambiguous case match).
-                                                                       Under ApplyPolicy <target> is at most the first 256
-                                                                       characters of the name, then … when it was longer (3.8.0)
-JoinSource[<target>]ElementTypeMustBeReferenceType                     joinSources entry element type is a value type. Under
-                                                                       ApplyPolicy, also an entry that is not an IQueryable<T>
-                                                                       of its own element type (3.8.0, section 17)
+                                                                       <target> is at most the first 256 characters of the name,
+                                                                       then … when it was longer, with its control, format and
+                                                                       separator characters and any unpaired surrogate written
+                                                                       as escapes: under ApplyPolicy since 3.8.0, everywhere
+                                                                       since 3.9.0
+JoinSource[<target>]ElementTypeMustBeReferenceType                     joinSources entry element type is a value type, or an
+                                                                       entry that states no element type (3.9.0; a
+                                                                       NullReferenceException until then). Under ApplyPolicy,
+                                                                       also an entry that is not an IQueryable<T> of its own
+                                                                       element type (3.8.0, section 17); DwTier.Strict answers
+                                                                       each of these with JoinTargetDenied instead (3.9.0)
 JoinSource[<target>]QueryProviderMismatch                              mixes EnumerableQuery and EF Core database IQueryable
 JoinMustHasAtLeastOneOnCondition                                       JoinBy.On null or empty
 JoinMustHasAtMost[8]OnConditions                                       more than eight On conditions
@@ -124,7 +131,8 @@ OrderField[<field>]CannotEndOnCollectionOfComplexElements              an order 
 PageNumberMustBeGreaterThanZero                                        PageNumber <= 0
 PageSizeMustBeGreaterThanZero                                          PageSize <= 0
 SummaryOrderField[<field>]MustExistInGroupByFieldsOrAggregateByAliases a Summary order field is neither a group field nor an Alias
-HavingField[<field>]MustExistInAggregateByAliases                      a Having field is not an Alias
+HavingField[<field>]MustExistInAggregateByAliases                      a Having field is not an Alias. In both, <field> is cut
+                                                                       to 256 characters and escaped as a join <target> is (3.9.0)
 ListOfConditionsSetsMustHasUniqueSortValue                             two ConditionSets share Sort
 ConditionsSetOfIndex[1-N]MustHasIntersection                           a ConditionSet after the first (by Sort) has Intersection null
 Unsupported combination of DataType '<DataType>' and Operator '<Operator>'.     a pair outside the section 4 table

@@ -5,6 +5,26 @@
 ### History
 
 ```
+3.9.0   Date conditions on a DateTime member work where the column is a timestamp with time zone.
+        - New. DwDateOptions.UtcDateTime (bool, false), set in DwDates.Configure or bound from configuration as
+          "UtcDateTime". On, a DateTime or DateTime? member is read as a DateTimeOffset member is and compared with
+          a DateTime of Kind Utc, which is what Npgsql's default mapping of DateTime requires: without it every
+          DataType.DateTime or DataType.Date condition on such a member was refused by the provider. Off, nothing
+          changes. Section 6, "Date formats".
+        - Fixed. A join source that states no element type is refused with
+          JoinSource[<target>]ElementTypeMustBeReferenceType, guarded and unguarded, where it threw
+          NullReferenceException or ArgumentNullException.
+        - Fixed. A C# DateTime of Kind Local in Values is validated in the same written form the builder reads, so
+          validation no longer accepts a value the builder then refuses.
+        - Changed, answers only. JoinTarget[<target>]NotFound, JoinAlias[<alias>]MustBeUnique,
+          HavingField[<field>]MustExistInAggregateByAliases and
+          SummaryOrderField[<field>]MustExistInGroupByFieldsOrAggregateByAliases carry at most the first 256
+          characters of the name, then …, with control, format and separator characters and an unpaired surrogate
+          escaped. A name within the bound with none of them is answered as before. Section 8.
+        - Changed, under a policy. DwTier.Strict answers a join target that holds no rows of a class with
+          JoinTargetDenied, as it answers a name that matches nothing, where it answered
+          JoinSource[<target>]ElementTypeMustBeReferenceType; the trace reason for an unknown join target is
+          escaped as the error is. Section 17.
 3.8.0   One endpoint can serve several tables: a request names its root source with From, under the policy of the
         source it names.
         - New. Filter.From, Summary.From and Segment.From (string?), copied by Clone(), and 13 Extension methods on

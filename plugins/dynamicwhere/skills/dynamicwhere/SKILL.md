@@ -1,11 +1,11 @@
 ---
 name: dynamicwhere
-description: API reference for the DynamicWhere.ex .NET library and its Policies packages. JSON-driven dynamic filtering, sorting, paging, joins, grouping and aggregation over IQueryable and EF Core, plus field-level policies, guarded queries and the reflection cache. Use before writing, reviewing or debugging C# or JSON that uses DynamicWhere.ex (Filter, Segment, Summary, Condition, Join or JoinedQuery, From or PolicySources, ApplyPolicy, PolicyQueryable or Dw* attributes), or when a DynamicWhere error string or policy error code appears.
+description: API reference for the DynamicWhere.ex .NET library and its Policies packages. JSON-driven dynamic filtering, sorting, paging, joins, grouping and aggregation over IQueryable and EF Core (Entity Framework Core): a filter, sort and page request from client input becomes one query, plus field-level policies, guarded queries and the reflection cache. Use before writing, reviewing or debugging C# or JSON that uses DynamicWhere.ex (Filter, Segment, Summary, Condition, Join or JoinedQuery, From or PolicySources, ApplyPolicy, PolicyQueryable or Dw* attributes), or when a DynamicWhere error string or policy error code appears.
 ---
 
 # DynamicWhere.ex
 
-Written against DynamicWhere.ex 3.8.0. The four packages always share one version.
+Written against DynamicWhere.ex 3.9.0. The four packages always share one version.
 
 The files under `references/` are the library's complete reference, split by topic. Every public type
 and member of the four packages is in them, with the behaviour behind it, the JSON on the wire, every
@@ -26,7 +26,7 @@ https://doc.dynamicwhere.com/llms.txt and say nothing that file does not.
 ## Install
 
 ```
-dotnet add package DynamicWhere.ex --version 3.8.0
+dotnet add package DynamicWhere.ex --version 3.9.0
 dotnet add package DynamicWhere.ex.Policies.Redis                 # optional, same version as the core
 dotnet add package DynamicWhere.ex.Policies.EntityFrameworkCore   # optional, same version as the core
 dotnet add package DynamicWhere.ex.Policies.AspNetCore            # optional, same version as the core

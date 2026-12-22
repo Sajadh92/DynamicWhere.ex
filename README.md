@@ -64,13 +64,13 @@ Stop concatenating LINQ predicates by hand. Your front-end sends one JSON shape;
 ## Install
 
 ```bash
-dotnet add package DynamicWhere.ex --version 3.8.0
+dotnet add package DynamicWhere.ex --version 3.9.0
 ```
 
 Or via Package Manager:
 
 ```powershell
-Install-Package DynamicWhere.ex -Version 3.8.0
+Install-Package DynamicWhere.ex -Version 3.9.0
 ```
 
 Dependencies (restored automatically):
@@ -496,6 +496,16 @@ The complete reference — every enum, class, extension method, validation rule,
 | [Breaking Changes](https://doc.dynamicwhere.com/docs/breaking-changes) | Known limits and migration notes |
 
 ---
+
+## Version 3.9.0 highlights
+
+**Upgrade note — one new opt-in setting and a few answers that changed. No signature changes. With the setting left off, the only visible differences are four error texts that now cut and escape a hostile name, and one refusal the strict tier now hides.**
+
+- **New: `DwDateOptions.UtcDateTime`.** Npgsql 6 and later map every `DateTime` to `timestamp with time zone` and take only a UTC value for it, so a date condition on a `DateTime` member failed in the provider unless the host set `Npgsql.EnableLegacyTimestampBehavior`. `DwDates.Configure(o => o.UtcDateTime = true)`, or `"UtcDateTime": true` under `DynamicWhere:Dates`, declares that the model's `DateTime` members hold UTC instants: a value with no zone is UTC, a value with `Z` or an offset becomes the same instant in UTC, and `DataType.Date` compares the UTC day. Off by default.
+- **One setting for the whole model.** With it on, Npgsql refuses a `DateTime` member whose column is declared `timestamp without time zone`, and a value written with `Z` or an offset means its instant, not the host's local wall time. A `DateTimeOffset` member never needed the setting.
+- **Fixed: a join source that states no element type** is refused with `JoinSource[...]ElementTypeMustBeReferenceType` where a `NullReferenceException` escaped, and a local `DateTime` placed in `Values` is validated the way the builder reads it.
+- **Changed: four error texts bound the name they echo.** `JoinTarget[...]NotFound`, `JoinAlias[...]MustBeUnique`, `HavingField[...]MustExistInAggregateByAliases` and `SummaryOrderField[...]MustExistInGroupByFieldsOrAggregateByAliases` carry at most 256 characters of the name, with a line break or a control character written as an escape. An ordinary name is answered as before.
+- **Changed under a policy:** the strict tier answers a join target that holds no rows of a class with `JoinTargetDenied`, as it answers a name that matches nothing.
 
 ## Version 3.8.0 highlights
 

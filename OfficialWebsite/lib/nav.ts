@@ -8,7 +8,7 @@ export const SITE = {
     "DynamicWhere.ex is a free .NET library for building dynamic, JSON-driven LINQ queries on Entity Framework Core — filter, join, sort, paginate, project, group, aggregate, and run UNION / INTERSECT / EXCEPT set operations from your front-end. Works with ASP.NET Core on .NET 6, 7, 8, 9, and 10.",
   shortDescription:
     "Dynamic JSON filter, join, sort, paginate, group, aggregate, and set operations for EF Core. .NET 6/7/8/9/10.",
-  version: "3.8.0",
+  version: "3.9.0",
   domain: "doc.dynamicwhere.com",
   repo: "https://github.com/Sajadh92/DynamicWhere.ex",
   nuget: "https://www.nuget.org/packages/DynamicWhere.ex",

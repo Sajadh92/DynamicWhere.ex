@@ -56,7 +56,7 @@ public sealed class DwDateOptions
     /// <see cref="DateTime"/> of <see cref="DateTimeKind.Utc"/>. Turn it on where the columns are
     /// <c>timestamp with time zone</c>, which Npgsql 6 and later map every <see cref="DateTime"/> to unless
     /// <c>Npgsql.EnableLegacyTimestampBehavior</c> is set: that provider takes only a UTC value for such a
-    /// column and refuses the query otherwise. <see cref="DataType.Date"/> then compares the UTC day.
+    /// column and refuses the query otherwise. <see cref="Enums.DataType.Date"/> then compares the UTC day.
     /// </para>
     /// <para>
     /// One setting for the whole model, as the provider's own switch is. A <see cref="DateTimeOffset"/> or
@@ -68,8 +68,8 @@ public sealed class DwDateOptions
     /// <para>
     /// A C# <see cref="DateTime"/> placed in <c>Values</c> follows the same reading. One of
     /// <see cref="DateTimeKind.Utc"/> or <see cref="DateTimeKind.Unspecified"/> is taken as UTC; one of
-    /// <see cref="DateTimeKind.Local"/> keeps its offset under <see cref="DataType.DateTime"/>, so it filters on
-    /// the moment it holds, and under <see cref="DataType.Date"/> it names the calendar day it was written for,
+    /// <see cref="DateTimeKind.Local"/> keeps its offset under <see cref="Enums.DataType.DateTime"/>, so it filters on
+    /// the moment it holds, and under <see cref="Enums.DataType.Date"/> it names the calendar day it was written for,
     /// which is compared with the member's UTC day. A provider with no time zones (SQLite, the in-memory
     /// provider, LINQ to objects) compares the clock reading alone and ignores the kind of the stored value.
     /// </para>

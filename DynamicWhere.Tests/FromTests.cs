@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Diagnostics;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -2158,28 +2159,67 @@ public sealed class FromTests
     /// Covers the runner table: the one table a call by name adds. What it proves of the other caches on the
     /// path is only that this request, on this provider, left the type collectible.
     /// </summary>
+    /// <remarks>
+    /// Judged against a control, a second such type no request named, and not by a count of rounds. A list of
+    /// the loaded assemblies holds every collectible one for as long as it is kept, and the policy layer keeps
+    /// one while it filters the list to index subtypes, which a test on another thread starts: counted, twenty
+    /// rounds could end before that was done, the likely cause of a run that failed with no table at fault.
+    /// Such a list holds the control as well, so the collector runs until the control is gone, and what still
+    /// holds the row type then is something the request left behind.
+    /// </remarks>
     [Fact]
     public void The_runner_table_does_not_keep_a_row_type_of_a_collectible_assembly_alive()
     {
-        WeakReference rowType = CallByNameOnACollectibleType();
+        (WeakReference rowType, WeakReference control) = CallByNameOnACollectibleType();
 
-        // Bounded: a type some cache still holds stays alive however often the collector runs.
-        for (int i = 0; i < 20 && rowType.IsAlive; i++)
+        // Bounded by time alone, read between rounds, so a held control ends the run: its holder is not the library.
+        Stopwatch waited = Stopwatch.StartNew();
+
+        do
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
         }
+        while (control.IsAlive && waited.Elapsed < TimeSpan.FromMinutes(1));
 
-        Assert.False(rowType.IsAlive, "The runner table still holds the row type, so its assembly can never unload.");
+        Assert.False(control.IsAlive, "A collectible type no request named is still alive, so this run can say nothing of the runner table.");
+        Assert.False(rowType.IsAlive, "Something the request used, the runner table first, still holds the row type, so its assembly can never unload.");
     }
 
     /// <summary>
-    /// Builds a row type in an assembly the runtime may unload, runs a request on it by name, and lets go of it.
+    /// Builds two row types, each in an assembly of its own the runtime may unload, runs a request by name on
+    /// the second, and lets go of both.
     /// </summary>
-    /// <remarks>Not inlined, so nothing of it is on the stack of the test that then collects.</remarks>
+    /// <returns>The row type the request ran on, and the control it did not.</returns>
+    /// <remarks>
+    /// Not inlined, so nothing of it is on the stack of the test that then collects. The control is built
+    /// first and held to the end, so no list of assemblies can hold the row type without it.
+    /// </remarks>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference CallByNameOnACollectibleType()
+    private static (WeakReference RowType, WeakReference Control) CallByNameOnACollectibleType()
+    {
+        Type control = CollectibleRowType();
+        Type row = CollectibleRowType();
+
+        IQueryable source = (IQueryable)typeof(Queryable).GetMethods()
+            .First(method => method.Name == nameof(Queryable.AsQueryable) && method.IsGenericMethod)
+            .MakeGenericMethod(row)
+            .Invoke(null, new object[] { Array.CreateInstance(row, 0) })!;
+
+        IReadOnlyDictionary<string, IQueryable> sources = new Dictionary<string, IQueryable> { ["rows"] = source };
+
+        Assert.Equal(row, sources.FilterDynamic(new Filter { From = "rows" }).ElementType);
+
+        (WeakReference, WeakReference) both = (new WeakReference(row), new WeakReference(control));
+
+        GC.KeepAlive(control);
+
+        return both;
+    }
+
+    /// <summary>Builds a row type with one property, <c>Id</c>, in a new assembly the runtime may unload.</summary>
+    private static Type CollectibleRowType()
     {
         AssemblyBuilder assembly = AssemblyBuilder.DefineDynamicAssembly(
             new AssemblyName("FromCollectible" + Guid.NewGuid().ToString("N")), AssemblyBuilderAccess.RunAndCollect);
@@ -2196,17 +2236,6 @@ public sealed class FromTests
         property.SetGetMethod(getter);
         builder.DefineDefaultConstructor(MethodAttributes.Public);
 
-        Type row = builder.CreateType()!;
-
-        IQueryable source = (IQueryable)typeof(Queryable).GetMethods()
-            .First(method => method.Name == nameof(Queryable.AsQueryable) && method.IsGenericMethod)
-            .MakeGenericMethod(row)
-            .Invoke(null, new object[] { Array.CreateInstance(row, 0) })!;
-
-        IReadOnlyDictionary<string, IQueryable> sources = new Dictionary<string, IQueryable> { ["rows"] = source };
-
-        Assert.Equal(row, sources.FilterDynamic(new Filter { From = "rows" }).ElementType);
-
-        return new WeakReference(row);
+        return builder.CreateType()!;
     }
 }

@@ -56,6 +56,8 @@ OfficialWebsite/
 │   ├── page.tsx             Marketing landing page
 │   ├── globals.css          Tailwind v4 + design tokens
 │   ├── not-found.tsx        404 fallback
+│   ├── manifest.ts, robots.ts, sitemap.ts   Generated metadata files
+│   ├── privacy/, terms/     Legal pages
 │   └── docs/                All documentation routes
 │       ├── page.tsx                          /docs            Introduction
 │       ├── installation/page.tsx             /docs/installation
@@ -66,6 +68,8 @@ OfficialWebsite/
 │       ├── validation/...                    /docs/validation/*
 │       ├── examples/...                      /docs/examples/*
 │       ├── cache/...                         /docs/cache/*
+│       ├── policies/...                      /docs/policies/*
+│       ├── ai/page.tsx                       /docs/ai
 │       ├── errors/page.tsx                   /docs/errors
 │       └── breaking-changes/page.tsx         /docs/breaking-changes
 ├── components/
@@ -77,9 +81,11 @@ OfficialWebsite/
 │   ├── PageNav.tsx          Prev/Next nav cards
 │   ├── Code.tsx             Code block with copy button
 │   ├── Callout.tsx          info / note / warn / success / danger
+│   ├── JsonLd.tsx           Structured data for search engines
 │   └── Search.tsx           Algolia DocSearch
 ├── lib/
-│   └── nav.ts               SITE metadata + flat nav tree
+│   ├── nav.ts               SITE metadata + flat nav tree
+│   └── seo.ts               SEO helpers
 ├── public/                  Static assets
 ├── PATTERN.md               Page authoring contract
 ├── next.config.mjs          Static export + trailing slash

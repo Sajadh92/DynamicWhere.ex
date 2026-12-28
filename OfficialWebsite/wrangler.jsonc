@@ -1,0 +1,18 @@
+// doc.dynamicwhere.com: the static export in out/, served by Cloudflare Workers.
+// .github/workflows/deploy-site.yml deploys it on every push to master.
+// By hand: npm ci && npm run build && npx wrangler@4.166.0 deploy
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "dynamicwhere-docs",
+  "compatibility_date": "2026-11-19",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  },
+  "routes": [
+    { "pattern": "doc.dynamicwhere.com", "custom_domain": true }
+  ]
+}

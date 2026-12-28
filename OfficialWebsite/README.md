@@ -27,11 +27,17 @@ The dev server starts on http://localhost:3000.
 npm run build
 ```
 
-Static output lands in `out/`. Deploy that folder to any static host:
+Static output lands in `out/`.
 
-- **Cloudflare Pages / Vercel / Netlify** — point at this folder and set the build command to `npm run build` with output directory `out`.
-- **GitHub Pages** — push the `out/` folder to `gh-pages` branch.
-- **Custom origin** — `aws s3 sync out/ s3://doc.dynamicwhere.com/ --delete`.
+## Deployment
+
+Every push to `master` runs `.github/workflows/deploy-site.yml`, which builds the site and puts it on Cloudflare Workers with the settings in `wrangler.jsonc`. It needs two repository secrets: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. A pull request only builds the site, in `ci.yml`.
+
+By hand, from this folder:
+
+```bash
+npm run build && npx wrangler@4.166.0 deploy
+```
 
 ## Algolia DocSearch setup
 
@@ -89,6 +95,7 @@ OfficialWebsite/
 ├── public/                  Static assets
 ├── PATTERN.md               Page authoring contract
 ├── next.config.mjs          Static export + trailing slash
+├── wrangler.jsonc           Cloudflare Workers deployment
 ├── tailwind.config           (not needed — Tailwind v4 picks up @theme from globals.css)
 ├── postcss.config.mjs
 └── tsconfig.json
@@ -113,7 +120,7 @@ That's it. Sidebar, prev/next nav, and search indexing pick it up automatically.
 
 ## Domain
 
-Production target: **doc.dynamicwhere.com**. CNAME the apex of `dynamicwhere.com` (or `doc` subdomain) to your static host's edge.
+Production: **doc.dynamicwhere.com**, a custom domain of the Worker in `wrangler.jsonc`.
 
 ## License
 

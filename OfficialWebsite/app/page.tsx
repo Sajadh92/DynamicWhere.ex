@@ -1,6 +1,6 @@
 ﻿import type { Metadata } from "next";
 import Link from "next/link";
-import { SITE } from "@/lib/nav";
+import { SISTERS, SITE } from "@/lib/nav";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import { Code } from "@/components/Code";
@@ -380,6 +380,40 @@ export default function HomePage() {
                   {f.a}
                 </p>
               </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* OUR OTHER PLUGINS */}
+      <section className="border-t border-[var(--color-border)] bg-[var(--color-bg-2)]">
+        <div className="mx-auto max-w-[900px] px-6 py-20">
+          <div className="text-center">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-accent)]">
+              Also by us
+            </span>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              Two more free plugins for Claude Code
+            </h2>
+            <p className="mx-auto mt-3 max-w-[560px] text-[15px] text-[var(--color-fg-2)]">
+              Each one works alone. DynamicWhere.ex does not need them.
+            </p>
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {SISTERS.map((s) => (
+              <div
+                key={s.href}
+                className="flex flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5"
+              >
+                <h3 className="text-[15px] font-semibold text-white">
+                  <a className="hover:text-[var(--color-accent)]" href={s.href} target="_blank" rel="noopener">{s.name}</a>
+                </h3>
+                <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--color-fg-2)]">{s.desc}</p>
+                <a className="mt-3 text-[13px] text-[var(--color-accent)] hover:text-white" href={s.market} target="_blank" rel="noopener">
+                  See it on Claude Marketplace
+                </a>
+              </div>
             ))}
           </div>
         </div>

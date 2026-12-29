@@ -683,6 +683,15 @@ See **[Breaking Changes & Known Limitations](https://doc.dynamicwhere.com/docs/b
 
 ---
 
+## More free plugins from us
+
+This is our own promotion: we, [Jamkhana LLC](https://jamkhana.com), make these two as well. Each one works alone, and you do not need them here.
+
+- **[Abo Fles](https://abofles.com)** picks the model and effort for every Claude Code subagent, and ends the task with a receipt in real tokens and dollars. For anyone who runs agents. [On Claude Marketplace](https://claude.com/marketplace/plugins/abo-fles)
+- **[uixmap](https://uixmap.com)** studies your product, then designs every page as a board: one HTML file that lives in your repository. For when the design comes before the code. [On Claude Marketplace](https://claude.com/marketplace/plugins/uixmap-ui-ux-design-boards)
+
+---
+
 ## Links
 
 - **Documentation:** [doc.dynamicwhere.com](https://doc.dynamicwhere.com)

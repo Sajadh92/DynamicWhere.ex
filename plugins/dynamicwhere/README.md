@@ -53,6 +53,13 @@ The skill lists the `dotnet add package` commands that install the library from 
 - **A member Claude used does not exist in your project.** The plugin has the same version number as the library it describes. Compare it with the package version in your `.csproj`, and update the older of the two.
 - **Anything else.** [Open an issue](https://github.com/Sajadh92/DynamicWhere.ex/issues) with your prompt and the package version.
 
+## More free plugins from us
+
+This is our own promotion: we, [Jamkhana LLC](https://jamkhana.com), make these two as well. Each one works alone, and you do not need them here.
+
+- **[Abo Fles](https://abofles.com)** picks the model and effort for every Claude Code subagent, and ends the task with a receipt in real tokens and dollars. For anyone who runs agents. [On Claude Marketplace](https://claude.com/marketplace/plugins/abo-fles)
+- **[uixmap](https://uixmap.com)** studies your product, then designs every page as a board: one HTML file that lives in your repository. For when the design comes before the code. [On Claude Marketplace](https://claude.com/marketplace/plugins/uixmap-ui-ux-design-boards)
+
 ## Links
 
 [Documentation](https://doc.dynamicwhere.com) · [NuGet](https://www.nuget.org/packages/DynamicWhere.ex) · [Source](https://github.com/Sajadh92/DynamicWhere.ex) · [Privacy](https://doc.dynamicwhere.com/privacy/) · [Terms](https://doc.dynamicwhere.com/terms/)

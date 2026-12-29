@@ -12,7 +12,8 @@ export const SITE = {
   domain: "doc.dynamicwhere.com",
   repo: "https://github.com/Sajadh92/DynamicWhere.ex",
   nuget: "https://www.nuget.org/packages/DynamicWhere.ex",
-  author: "Sajjad H. Al-Khafaji",
+  author: "Jamkhana LLC",
+  authorUrl: "https://jamkhana.com",
   twitterHandle: "",
   keywords: [
     "DynamicWhere",

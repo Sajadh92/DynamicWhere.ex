@@ -52,7 +52,7 @@ policy is not the population who may *change* one.
 
 ### 2. Rules may set all four new facts, and `Overridable` is the ceiling
 
-*Settled by Sajjad, stronger than either option offered: rules carry all four, and the existing
+*Settled by the owner, stronger than either option offered: rules carry all four, and the existing
 sealed/overridable flag is the ceiling rather than a new mechanism.*
 
 Rules can set label, description, group, order, allowed values, cost weight and audited features,

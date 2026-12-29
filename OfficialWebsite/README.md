@@ -121,4 +121,4 @@ Production: **doc.dynamicwhere.com**, a custom domain of the Worker in `wrangler
 
 ## License
 
-The library and these docs are released under "Free Forever" © Sajjad H. Al-Khafaji. See the [main repo](https://github.com/Sajadh92/DynamicWhere.ex).
+The library and these docs are released under the MIT license, "Free Forever". See the [main repo](https://github.com/Sajadh92/DynamicWhere.ex).

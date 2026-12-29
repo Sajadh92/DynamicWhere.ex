@@ -44,9 +44,9 @@
       <Description>JSON-driven queries for Entity Framework Core. A powerful, versatile library for dynamically composing complex filter, join, sort, paginate, group, aggregate, and set-operation (Union / Intersect / Except) expressions — all driven by simple JSON objects from any front-end or API consumer. Three composable shapes (Filter / Segment / Summary), forty-six extension methods, nested navigation through references and collections with auto-wrapped .Any() lambdas, heterogeneous Condition.Values with type-safe coercion, and a thread-safe reflection cache with five tuned presets (FIFO / LRU / LFU). Since 3.0 it also carries an opt-in field-level policy layer: attributes and runtime rules decide what each caller may filter, sort, select, group, aggregate and see, with masking, tokenization, forced predicates and a k-anonymity floor. On PostgreSQL the case-insensitive pattern operators can opt in to ILIKE, so a trigram index serves them. Targets .NET 6+. Free Forever. Full reference, JSON cookbook, and tuning guide at https://doc.dynamicwhere.com.</Description>
       <Summary>Dynamic filters, joins, sort, paginate, group, aggregate, and set operations for EF Core — driven by JSON.</Summary>
       <PackageTags>DynamicWhere DynamicWhere.ex EFCore EntityFrameworkCore EF-Core LINQ DynamicLinq Filter DynamicFilter Join DynamicJoin JsonFilter Where OrderBy Paging Pagination GroupBy Aggregation Summary Segment Union Intersect Except SetOperations QueryBuilder Query Expression ExpressionTree Reflection Cache JSON Dynamic FieldLevelSecurity DataMasking Tokenization Anonymization KAnonymity Authorization RBAC ABAC Multitenancy DotNet NET6 NET7 NET8 NET9 NET10 CSharp PostgreSQL Npgsql ILIKE</PackageTags>
-      <Authors>Sajjad H. Al-Khafaji</Authors>
-      <Company>Sajjad H. Al-Khafaji</Company>
-      <Copyright>Free Forever — Copyright © Sajjad H. Al-Khafaji</Copyright>
+      <Authors>Jamkhana LLC</Authors>
+      <Company>Jamkhana LLC</Company>
+      <Copyright>Free Forever — Copyright © Jamkhana LLC</Copyright>
       <PackageLicenseExpression>MIT</PackageLicenseExpression>
       <Version>3.9.0</Version>
       <PackageProjectUrl>https://doc.dynamicwhere.com</PackageProjectUrl>

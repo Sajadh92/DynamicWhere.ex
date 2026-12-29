@@ -89,7 +89,10 @@ export default function Footer() {
 
       <div className="border-t border-[var(--color-border)]">
         <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-between gap-2 px-6 py-5 text-[12px] text-[var(--color-fg-3)] sm:flex-row">
-          <span>© {new Date().getFullYear()} Sajjad H. Al-Khafaji. All rights reserved.</span>
+          <span>
+            Powered by{" "}
+            <a className="text-[var(--color-fg-2)] hover:text-white" href={SITE.authorUrl} target="_blank" rel="noopener">{SITE.author}</a>
+          </span>
           <span>
             Also by us:{" "}
             {SISTERS.map((s, i) => (

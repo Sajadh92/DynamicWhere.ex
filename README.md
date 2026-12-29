@@ -1,5 +1,7 @@
 ﻿# DynamicWhere.ex
 
+Powered by [Jamkhana LLC](https://jamkhana.com)
+
 **JSON-driven queries for Entity Framework Core.**
 
 [![NuGet Version](https://img.shields.io/nuget/v/DynamicWhere.ex?style=flat-square&color=8b5cf6&label=NuGet)](https://www.nuget.org/packages/DynamicWhere.ex)
@@ -703,6 +705,6 @@ This is our own promotion: we, [Jamkhana LLC](https://jamkhana.com), make these 
 
 ## License
 
-[MIT](https://github.com/Sajadh92/DynamicWhere.ex/blob/master/LICENSE) — **Free Forever.** Copyright © 2023-2026 Sajjad H. Al-Khafaji.
+[MIT](https://github.com/Sajadh92/DynamicWhere.ex/blob/master/LICENSE) — **Free Forever.**
 
 Free for commercial and personal use, forever. No license acceptance required, no attribution beyond keeping the copyright notice, no restrictions on redistribution.

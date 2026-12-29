@@ -17,12 +17,12 @@ export default function Page() {
     <>
       <DocLayout>
         <h1>Terms of use</h1>
-        <p>Last updated: 22 December 2026.</p>
+        <p>Last updated: 29 December 2026.</p>
         <p>
-          These terms cover the DynamicWhere.ex NuGet packages and this website, made
-          by {SITE.author}, and the DynamicWhere.ex plugin for Claude, published by{" "}
-          <a href="https://jamkhana.com" target="_blank" rel="noreferrer">
-            Jamkhana LLC
+          These terms cover the DynamicWhere.ex NuGet packages, this website, and the
+          DynamicWhere.ex plugin for Claude. All three are published by{" "}
+          <a href={SITE.authorUrl} target="_blank" rel="noreferrer">
+            {SITE.author}
           </a>
           .
         </p>

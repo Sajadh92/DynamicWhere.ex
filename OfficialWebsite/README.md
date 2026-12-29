@@ -8,7 +8,8 @@ Source for **doc.dynamicwhere.com**. Built with Next.js 15 (App Router), Tailwin
 - **Styling:** Tailwind CSS v4 (zero-config, inline `@theme`)
 - **TypeScript:** 5.7
 - **Search:** built in, from an index made at build time (see [Search](#search))
-- **Fonts:** Inter (sans), JetBrains Mono (mono) — loaded from Google Fonts
+- **Fonts:** Inter (sans), JetBrains Mono (mono) — served from `app/fonts`
+- **Code colours:** Shiki, at build time (`lib/highlight.ts`); the browser runs no highlighter
 - **Theme:** Dark only. LTR. English only.
 
 ## Local development
@@ -73,17 +74,22 @@ OfficialWebsite/
 │       └── changelog/page.tsx                /docs/changelog, from <PackageReleaseNotes>
 ├── components/
 │   ├── DocPage.tsx          Wrapper used by every doc route
-│   ├── DocLayout.tsx        Sidebar + main grid
-│   ├── Sidebar.tsx          Grouped nav (data-driven from lib/nav.ts)
+│   ├── DocLayout.tsx        Sidebar + article + table of contents
+│   ├── Sidebar.tsx          Grouped nav that folds (data-driven from lib/nav.ts)
+│   ├── Toc.tsx              "On this page", from the article's h2 headings
+│   ├── BenchTabs.tsx        The example tabs on the home page
 │   ├── Header.tsx           Sticky header with search + repo link
 │   ├── Footer.tsx           Site footer
 │   ├── PageNav.tsx          Prev/Next nav cards
-│   ├── Code.tsx             Code block with copy button
+│   ├── Code.tsx             Code block, coloured at build time
+│   ├── CopyButton.tsx       Its copy button
 │   ├── Callout.tsx          info / note / warn / success / danger
 │   ├── JsonLd.tsx           Structured data for search engines
 │   └── Search.tsx           Search box
 ├── lib/
 │   ├── nav.ts               SITE metadata + flat nav tree
+│   ├── home-examples.ts     Home page requests, each with the SQL captured from the library
+│   ├── highlight.ts         Code colours
 │   ├── search.ts            Search ranking
 │   └── seo.ts               SEO helpers
 ├── scripts/

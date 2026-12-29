@@ -39,14 +39,14 @@ export default function CopyBlock({ text, lines }: { text: string; lines: number
             type="button"
             onClick={copy}
             aria-live="polite"
-            className="rounded-md border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-3 py-1.5 text-[12px] font-medium text-[var(--color-accent)] transition hover:bg-[var(--color-accent)] hover:text-white"
+            className="rounded-md border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-3 py-1.5 text-[12px] font-medium text-[var(--color-link)] transition hover:bg-[var(--color-accent)] hover:text-white"
           >
             {copied ? "Copied" : "Copy all"}
           </button>
         </div>
       </div>
 
-      <pre className="max-h-[70vh] overflow-auto px-4 py-4 text-[12.5px] leading-relaxed text-[var(--color-fg-2)]">
+      <pre tabIndex={0} className="max-h-[70vh] overflow-auto px-4 py-4 text-[12.5px] leading-relaxed text-[var(--color-fg-2)]">
         {text}
       </pre>
     </div>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { SITE } from "@/lib/nav";
 import Search from "./Search";
 import { useState } from "react";
@@ -21,6 +22,8 @@ export default function Header({
 }) {
   // The docs pages open the sidebar with their button. A page without a sidebar opens this menu.
   const [menuOpen, setMenuOpen] = useState(false);
+  const path = (usePathname() || "/").replace(/(.)\/$/, "$1");
+  const here = (href: string) => (href === "/docs" ? path === href : path === href || path.startsWith(`${href}/`));
 
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[rgba(10,11,13,0.8)] backdrop-blur-md">
@@ -41,7 +44,7 @@ export default function Header({
         </button>
 
         <Link href="/" className="group flex items-center gap-2.5">
-          <span className="relative grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-md bg-[var(--color-panel)] shadow-[0_0_18px_-6px_rgba(139,92,246,0.6)]">
+          <span className="relative grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-md bg-[var(--color-panel)]">
             <Image
               src="/logo-128.png"
               alt="DynamicWhere.ex"
@@ -53,32 +56,21 @@ export default function Header({
           </span>
           <div className="flex flex-col gap-1 leading-none">
             <span className="font-semibold tracking-tight text-white">{SITE.name}</span>
-            <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-panel)] px-1.5 py-[2px] font-mono text-[9.5px] font-medium leading-none text-[var(--color-fg-2)] shadow-[0_0_12px_-6px_rgba(139,92,246,0.6)]">
-              <span className="relative grid h-1.5 w-1.5 place-items-center">
-                <span className="absolute inset-0 rounded-full bg-emerald-400/70 blur-[2px]" />
-                <span className="relative h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              </span>
-              <span className="bg-gradient-to-r from-violet-300 to-fuchsia-300 bg-clip-text text-transparent">
-                v{SITE.version}
-              </span>
-              <span className="text-[var(--color-fg-3)]">·</span>
-              <span className="uppercase tracking-wider text-[var(--color-fg-3)]">docs</span>
-            </span>
+            <span className="font-mono text-[11px] leading-none text-[var(--color-fg-3)]">v{SITE.version}</span>
           </div>
         </Link>
 
         <div className="ml-4 hidden items-center gap-1 text-[13px] text-[var(--color-fg-2)] md:flex">
-          {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} className="rounded-md px-3 py-1.5 hover:bg-[var(--color-bg-3)] hover:text-white">
+          {[...LINKS, { title: "For AI", href: "/docs/ai" }].map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              aria-current={here(l.href) ? "page" : undefined}
+              className="rounded-md px-3 py-1.5 hover:bg-[var(--color-bg-3)] hover:text-white aria-[current]:bg-[var(--color-bg-3)] aria-[current]:text-white"
+            >
               {l.title}
             </Link>
           ))}
-          <Link
-            href="/docs/ai"
-            className="rounded-md border border-[var(--color-accent)]/40 bg-[var(--color-accent-soft)] px-3 py-1.5 text-[var(--color-accent)] hover:bg-[var(--color-accent)] hover:text-white"
-          >
-            For AI
-          </Link>
         </div>
 
         <div className="flex-1" />

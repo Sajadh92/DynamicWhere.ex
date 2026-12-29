@@ -28,9 +28,12 @@ export default function DocPage({
   pathname: string;
   children: ReactNode;
 }) {
+  const group = flatNav().find((l) => l.href === pathname)?.group;
+
   return (
     <>
       <DocLayout>
+        {group && <p className="doc-group">{group}</p>}
         {children}
         <PageNav pathname={pathname} />
       </DocLayout>

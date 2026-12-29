@@ -62,8 +62,9 @@ export function softwareApplicationJsonLd() {
       priceCurrency: "USD",
     },
     author: {
-      "@type": "Person",
+      "@type": "Organization",
       name: SITE.author,
+      url: SITE.authorUrl,
     },
     keywords: SITE.keywords.join(", "),
   };

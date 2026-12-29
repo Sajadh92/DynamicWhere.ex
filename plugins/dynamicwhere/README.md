@@ -1,5 +1,7 @@
 # DynamicWhere.ex for Claude
 
+Powered by [Jamkhana LLC](https://jamkhana.com)
+
 **Claude writes DynamicWhere.ex code from the library's own reference, not from memory.**
 
 [DynamicWhere.ex](https://doc.dynamicwhere.com) is a free .NET library that turns one JSON shape from your front end into a filtered, sorted, paged, joined or grouped Entity Framework Core query. It also has field-level policies that decide, per caller, what may be filtered, sorted, selected and seen.
@@ -64,4 +66,4 @@ This is our own promotion: we, [Jamkhana LLC](https://jamkhana.com), make these 
 
 [Documentation](https://doc.dynamicwhere.com) · [NuGet](https://www.nuget.org/packages/DynamicWhere.ex) · [Source](https://github.com/Sajadh92/DynamicWhere.ex) · [Privacy](https://doc.dynamicwhere.com/privacy/) · [Terms](https://doc.dynamicwhere.com/terms/)
 
-MIT license. Published by [Jamkhana LLC](https://jamkhana.com). DynamicWhere.ex is written by Sajjad H. Al-Khafaji. Not made or endorsed by Anthropic or Microsoft.
+MIT license. Published by [Jamkhana LLC](https://jamkhana.com). Not made or endorsed by Anthropic or Microsoft.

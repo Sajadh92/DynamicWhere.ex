@@ -1119,7 +1119,7 @@ Plan: [2026-09-06-policies-v3-phase-5-store.md](2026-09-06-policies-v3-phase-5-s
    expires only when the next refresh succeeds — under `LastKnownGood` with a dead store, that is
    the whole `MaxSnapshotAge` window past its own expiry.
 
-All five were Sajjad's, taken as offered.
+All five were the owner's, taken as offered.
 
 ### Public API added
 
@@ -1248,7 +1248,7 @@ Plan: [2026-08-28-policies-v3-phase-4-transformation.md](2026-08-28-policies-v3-
 4. **Composable methods return the handle**, so a chain never leaves the guard and the terminal call
    transforms. `AsUnguardedQueryable()` is the named, greppable way out.
 5. **Summaries group on real values and transform on the way out**, with a collision refused. This
-   was Sajjad's design and it is better than the three options offered: grouping in SQL keeps the
+   was the owner's design and it is better than the three options offered: grouping in SQL keeps the
    counts correct, and transforming the keys afterwards keeps a masked field groupable at all.
 6. **`ValidatePolicyModel()` ships here**, since most of design section 4.8 is mask-and-type
    compatibility and nothing was checkable until masks existed.

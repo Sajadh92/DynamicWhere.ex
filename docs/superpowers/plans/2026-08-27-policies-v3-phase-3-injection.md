@@ -15,7 +15,7 @@
 ## Four decisions taken during review
 
 The roadmap named Phase 3 but left it unplanned. This plan was written against the code on
-2026-08-27, and four forks were put to Sajjad before a line was written. All four answers are
+2026-08-27, and four forks were put to the owner before a line was written. All four answers are
 binding and the tasks below are written to match.
 
 ### 1. `[DwRequireWhere]` is satisfied only by a conjunctively binding condition

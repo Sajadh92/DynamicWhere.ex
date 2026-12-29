@@ -2,7 +2,8 @@
   "name": "dynamicwhere-ex",
   "description": "Claude Code plugins for the DynamicWhere.ex .NET library.",
   "owner": {
-    "name": "Sajjad H. Al-Khafaji"
+    "name": "Jamkhana LLC",
+    "url": "https://jamkhana.com"
   },
   "plugins": [
     {

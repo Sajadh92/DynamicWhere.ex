@@ -1,9 +1,13 @@
 // The four requests on the home page, each with the SQL it becomes.
 //
-// The SQL is not written by hand. Each JSON body was bound to its shape and run through the library
-// (CAPTURED_WITH, EF Core 8, SQL Server provider), and this is the command EF Core sent for the rows, with
-// long lines broken. A request with a page also sends a COUNT(*), which is not shown.
-// Change a JSON body and its SQL has to be captured again.
+// Nothing here is written from memory. Each JSON body was bound to its shape and passed to the C# beside
+// it, with the NuGet package (CAPTURED_WITH) on EF Core 8 and a real SQL Server 2022, over a context with
+// Products, Categories, Orders and Customers. The SQL is the command sent for the rows, with long lines
+// broken. A request with a page also sends a COUNT(*), which is not shown.
+//
+// A request with `selects` uses the dynamic call: the typed one returns a whole Product, with every field
+// that was not selected at its default, so each product would read `isActive: false`.
+// Change a JSON body or a call and run it again.
 
 /** The library version the SQL below came from. It moves only when the SQL is captured again. */
 export const CAPTURED_WITH = "3.9.0";
@@ -32,11 +36,11 @@ export const HOME_EXAMPLES: HomeExample[] = [
   ],
   "page": { "pageNumber": 1, "pageSize": 10 }
 }`,
-    csharp: `FilterResult<Product> result =
-    await db.Products.ToListAsync(filter);`,
+    csharp: `FilterResult<dynamic> result =
+    await db.Products.ToListAsyncDynamic(filter);`,
     sql: `SELECT [p].[Id], [p].[Name], [p].[Price]
 FROM [Products] AS [p]
-INNER JOIN [Category] AS [c] ON [p].[CategoryId] = [c].[Id]
+INNER JOIN [Categories] AS [c] ON [p].[CategoryId] = [c].[Id]
 WHERE [p].[Price] > 50.0 AND [c].[Name] = N'Electronics'
 ORDER BY [p].[Price] DESC
 OFFSET @__p_0 ROWS FETCH NEXT @__p_1 ROWS ONLY`,
@@ -109,7 +113,7 @@ ORDER BY [o].[Total] DESC`,
     sql: `SELECT [c].[Name] AS [CategoryName], COUNT(*) AS [Products],
     AVG([p].[Price]) AS [AvgPrice]
 FROM [Products] AS [p]
-INNER JOIN [Category] AS [c] ON [p].[CategoryId] = [c].[Id]
+INNER JOIN [Categories] AS [c] ON [p].[CategoryId] = [c].[Id]
 GROUP BY [c].[Name]
 HAVING COUNT(*) > 5
 ORDER BY AVG([p].[Price]) DESC`,
@@ -130,7 +134,6 @@ ORDER BY AVG([p].[Price]) DESC`,
         { "sort": 1, "field": "IsActive", "dataType": "Boolean",
           "operator": "Equal", "values": [false] } ] } }
   ],
-  "selects": ["Id", "Name", "Price"],
   "orders": [
     { "sort": 1, "field": "Name", "direction": "Ascending" }
   ],
@@ -138,9 +141,10 @@ ORDER BY AVG([p].[Price]) DESC`,
 }`,
     csharp: `SegmentResult<Product> result =
     await db.Products.ToListAsync(segment);`,
-    sql: `SELECT [p].[Id], [p].[Name], [p].[Price]
+    sql: `SELECT [p].[Id], [p].[CategoryId], [p].[IsActive], [p].[Name],
+    [p].[Price]
 FROM [Products] AS [p]
-INNER JOIN [Category] AS [c] ON [p].[CategoryId] = [c].[Id]
+INNER JOIN [Categories] AS [c] ON [p].[CategoryId] = [c].[Id]
 WHERE [c].[Name] = N'Electronics' AND NOT EXISTS (
     SELECT 1
     FROM [Products] AS [p0]

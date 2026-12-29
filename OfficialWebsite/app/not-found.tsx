@@ -6,7 +6,7 @@ export default function NotFound() {
   return (
     <div className="flex min-h-screen flex-col bg-[var(--color-bg-1)] text-[var(--color-fg-1)]">
       <Header />
-      <main className="flex flex-1 items-center justify-center px-6 py-24">
+      <main id="main" tabIndex={-1} className="flex flex-1 items-center justify-center px-6 py-24">
         <div className="mx-auto max-w-lg text-center">
           <p className="text-sm font-mono uppercase tracking-widest text-[var(--color-fg-3)]">
             Error 404

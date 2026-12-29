@@ -69,6 +69,7 @@ export default function Footer() {
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/extensions">Extension Methods</Link></li>
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/errors">Error Codes</Link></li>
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/breaking-changes">Breaking Changes</Link></li>
+            <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/changelog">Changelog</Link></li>
           </ul>
         </div>
 

@@ -6,7 +6,7 @@ export default function PageNav({ pathname }: { pathname: string }) {
   if (!prev && !next) return null;
 
   return (
-    <div className="mt-16 grid grid-cols-1 gap-3 border-t border-[var(--color-border)] pt-8 sm:grid-cols-2">
+    <nav aria-label="Previous and next page" data-page-nav className="mt-16 grid grid-cols-1 gap-3 border-t border-[var(--color-border)] pt-8 sm:grid-cols-2">
       {prev ? (
         <Link
           href={prev.link.href}
@@ -44,6 +44,6 @@ export default function PageNav({ pathname }: { pathname: string }) {
       ) : (
         <div />
       )}
-    </div>
+    </nav>
   );
 }

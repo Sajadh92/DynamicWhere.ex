@@ -47,6 +47,7 @@ export const metadata: Metadata = {
   formatDetection: { email: false, address: false, telephone: false },
   alternates: {
     canonical: BASE + "/",
+    types: { "text/plain": [{ url: "/llms.txt", title: "Complete reference for AI agents" }] },
   },
   openGraph: {
     title: homeTitle,
@@ -58,8 +59,8 @@ export const metadata: Metadata = {
     images: [
       {
         url: "/og-image.png",
-        width: 1200,
-        height: 1200,
+        width: 1280,
+        height: 640,
         alt: `${SITE.name} — ${SITE.tagline}`,
         type: "image/png",
       },
@@ -113,6 +114,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" dir="ltr" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body className={inter.className}>
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
         {children}
         <JsonLd data={softwareApplicationJsonLd()} />
         <JsonLd data={organizationJsonLd()} />

@@ -1,13 +1,13 @@
 # DynamicWhere.ex — Official Documentation Site
 
-Source for **doc.dynamicwhere.com**. Built with Next.js 15 (App Router), Tailwind v4, TypeScript, and Algolia DocSearch. Exports as a fully static site — no server required.
+Source for **doc.dynamicwhere.com**. Built with Next.js 15 (App Router), Tailwind v4 and TypeScript. Exports as a fully static site — no server required.
 
 ## Stack
 
 - **Framework:** Next.js 15.1 (App Router, static export via `output: 'export'`)
 - **Styling:** Tailwind CSS v4 (zero-config, inline `@theme`)
 - **TypeScript:** 5.7
-- **Search:** Algolia DocSearch (`@docsearch/react`)
+- **Search:** built in, from an index made at build time (see [Search](#search))
 - **Fonts:** Inter (sans), JetBrains Mono (mono) — loaded from Google Fonts
 - **Theme:** Dark only. LTR. English only.
 
@@ -39,19 +39,11 @@ By hand, from this folder:
 npm run build && npx wrangler@4.166.0 deploy
 ```
 
-## Algolia DocSearch setup
+## Search
 
-1. Apply at [https://docsearch.algolia.com/apply](https://docsearch.algolia.com/apply) — free for open-source docs.
-2. After approval you'll receive `appId`, `apiKey` (search-only), and `indexName`.
-3. Add them as environment variables (or `.env.local`):
+The search box needs no service and no key. After `next build`, `scripts/search-index.mjs` reads the exported pages and writes `out/search.json`: every page under `/docs`, cut at its headings. The browser fetches it when the box is first opened (`/`, Ctrl K or ⌘ K) and searches it on the page. The ranking is in `lib/search.ts`.
 
-```
-NEXT_PUBLIC_DOCSEARCH_APP_ID=YOUR_APP_ID
-NEXT_PUBLIC_DOCSEARCH_API_KEY=YOUR_SEARCH_API_KEY
-NEXT_PUBLIC_DOCSEARCH_INDEX_NAME=dynamicwhere
-```
-
-Until then the search button is rendered but clicks fail silently. Replace the defaults in `components/Search.tsx` if you prefer hardcoded values.
+`next dev` has no index, so there the box finds page titles only.
 
 ## Folder map
 
@@ -77,7 +69,8 @@ OfficialWebsite/
 │       ├── policies/...                      /docs/policies/*
 │       ├── ai/page.tsx                       /docs/ai
 │       ├── errors/page.tsx                   /docs/errors
-│       └── breaking-changes/page.tsx         /docs/breaking-changes
+│       ├── breaking-changes/page.tsx         /docs/breaking-changes
+│       └── changelog/page.tsx                /docs/changelog, from <PackageReleaseNotes>
 ├── components/
 │   ├── DocPage.tsx          Wrapper used by every doc route
 │   ├── DocLayout.tsx        Sidebar + main grid
@@ -88,10 +81,14 @@ OfficialWebsite/
 │   ├── Code.tsx             Code block with copy button
 │   ├── Callout.tsx          info / note / warn / success / danger
 │   ├── JsonLd.tsx           Structured data for search engines
-│   └── Search.tsx           Algolia DocSearch
+│   └── Search.tsx           Search box
 ├── lib/
 │   ├── nav.ts               SITE metadata + flat nav tree
+│   ├── search.ts            Search ranking
 │   └── seo.ts               SEO helpers
+├── scripts/
+│   ├── skill-assets.mjs     Publishes the agent skill (before the build)
+│   └── search-index.mjs     Writes out/search.json (after the build)
 ├── public/                  Static assets
 ├── PATTERN.md               Page authoring contract
 ├── next.config.mjs          Static export + trailing slash

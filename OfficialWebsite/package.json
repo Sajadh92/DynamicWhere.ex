@@ -7,13 +7,12 @@
     "dev": "next dev",
     "prebuild": "node scripts/skill-assets.mjs",
     "build": "next build",
+    "postbuild": "node scripts/search-index.mjs",
     "start": "next start",
-    "preexport": "node scripts/skill-assets.mjs",
-    "export": "next build",
+    "export": "npm run build",
     "lint": "next lint"
   },
   "dependencies": {
-    "@docsearch/react": "^3.8.2",
     "next": "15.1.6",
     "react": "19.0.0",
     "react-dom": "19.0.0",

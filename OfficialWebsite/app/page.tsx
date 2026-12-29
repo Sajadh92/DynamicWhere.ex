@@ -88,9 +88,11 @@ const ENDPOINT_SNIPPET = `using DynamicWhere.ex.Source;
 using DynamicWhere.ex.Classes.Complex;
 
 app.MapPost("/products/search", async (Filter filter, AppDbContext db) =>
-    Results.Ok(await db.Products.ToListAsync(filter)));`;
+    Results.Ok(await db.Products.ToListAsyncDynamic(filter)));`;
 
-const ENUM_SNIPPET = `builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(o =>
+const ENUM_SNIPPET = `using System.Text.Json.Serialization;
+
+builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));`;
 
 const DOCS_MAP: Array<{ title: string; links: Array<{ title: string; href: string }> }> = [
@@ -178,8 +180,8 @@ export default function HomePage() {
               tabs={HOME_EXAMPLES.map((x) => ({ id: x.id, title: x.tab, panel: <Bench example={x} /> }))}
             />
             <p className="mt-3 text-[13.5px] leading-relaxed text-[var(--color-fg-3)]">
-              This SQL is what version {CAPTURED_WITH} sends to SQL Server through EF Core 8. A request
-              with a page also sends a count.
+              This SQL is what version {CAPTURED_WITH} sends to SQL Server through EF Core 8. Every
+              request also sends a count, and the <code>@__p</code> parameters carry the page.
             </p>
           </div>
         </section>

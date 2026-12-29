@@ -26,7 +26,7 @@ export default function Callout({
       style={{ borderColor: c.bd, background: c.bg }}
     >
       <div
-        className="mb-1 text-[11px] font-semibold uppercase tracking-wider"
+        className="mb-1 text-[13.5px] font-semibold"
         style={{ color: c.fg }}
       >
         {title ?? c.label}

@@ -23,7 +23,7 @@ const jetbrainsMono = localFont({
   weight: "100 800",
   variable: "--font-jetbrains",
   display: "swap",
-  preload: false,
+  preload: true,
 });
 
 const BASE = `https://${SITE.domain}`;

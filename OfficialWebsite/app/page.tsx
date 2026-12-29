@@ -1,9 +1,11 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SISTERS, SITE } from "@/lib/nav";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import { Code } from "@/components/Code";
+import BenchTabs from "@/components/BenchTabs";
+import { CAPTURED_WITH, HOME_EXAMPLES, type HomeExample } from "@/lib/home-examples";
 import JsonLd from "@/components/JsonLd";
 import { HOME_FAQ, breadcrumbJsonLd, faqJsonLd } from "@/lib/seo";
 
@@ -29,375 +31,301 @@ export const metadata: Metadata = {
   },
 };
 
-type Feature = {
-  title: string;
-  desc: string;
-  icon: string;
-  /** Set on the one card worth clicking straight through to. */
-  href?: string;
-  badge?: string;
-};
+type Feature = { title: string; desc: string; icon: string; href: string };
 
 const FEATURES: Feature[] = [
   {
-    title: "Field-level policies",
-    desc: "Decide per caller what may be filtered, sorted, selected, grouped and seen. Masking, tokenization and a k-anonymity floor.",
-    icon: "shield",
-    href: "/docs/policies",
-    badge: "New in 3.0",
-  },
-  {
-    title: "Joins without navigations",
-    desc: "Inner and Left joins from JSON, across only the sources your endpoint allows, each held to its own policy.",
-    icon: "join",
-    href: "/docs/examples/joins",
-    badge: "New in 3.6",
-  },
-  {
-    title: "JSON-driven filters",
-    desc: "Pass a Condition / ConditionGroup straight from your front-end. No expression trees, no string LINQ.",
+    title: "Filters from JSON",
+    desc: "Nested And / Or groups and 28 operators, straight from your front-end. No expression trees, no string LINQ.",
     icon: "filter",
+    href: "/docs/classes/condition-group",
   },
   {
-    title: "Sort, page & project",
-    desc: "Filter is a single object that wraps where, order, page, and select projection.",
+    title: "Sort, page and project",
+    desc: "One Filter object holds the conditions, the order, the page and the fields to return.",
     icon: "layers",
+    href: "/docs/classes/filter",
   },
   {
-    title: "GroupBy + aggregations",
-    desc: "Sum, Average, Count, Min, Max, FirstOrDefault, LastOrDefault — with optional Having.",
+    title: "Group and aggregate",
+    desc: "Sum, Average, Count, Min, Max, FirstOrDefault and LastOrDefault, with an optional Having.",
     icon: "chart",
+    href: "/docs/classes/summary",
   },
   {
     title: "Set operations",
-    desc: "Union, Intersect, Except across multiple ConditionSets in one Segment query.",
+    desc: "Union, Intersect and Except across several condition sets, sent as one query.",
     icon: "merge",
+    href: "/docs/classes/segment",
   },
   {
-    title: "Nested navigation",
-    desc: "Dotted paths through references and collections — auto-wrapped with .Any() where needed.",
+    title: "Nested paths",
+    desc: "Dotted paths through references and collections, wrapped with .Any() where one is needed.",
     icon: "tree",
+    href: "/docs/examples/nested-collection",
+  },
+  {
+    title: "Joins without navigations",
+    desc: "Inner and Left joins from JSON, across only the sources your endpoint allows.",
+    icon: "join",
+    href: "/docs/examples/joins",
+  },
+  {
+    title: "Field-level policies",
+    desc: "Decide per caller what may be filtered, sorted, grouped and seen, with masking and tokenization.",
+    icon: "shield",
+    href: "/docs/policies",
   },
   {
     title: "Reflection cache",
-    desc: "Built-in thread-safe cache with FIFO / LRU / LFU eviction and five tuned presets.",
+    desc: "Thread-safe, with FIFO, LRU or LFU eviction and five tuned presets.",
     icon: "cpu",
+    href: "/docs/cache",
   },
 ];
 
-const INSTALL_SNIPPET = `dotnet add package DynamicWhere.ex --version ${SITE.version}`;
-
-const QUICK_SNIPPET = `using DynamicWhere.ex.Source;
+const ENDPOINT_SNIPPET = `using DynamicWhere.ex.Source;
 using DynamicWhere.ex.Classes.Complex;
-using DynamicWhere.ex.Classes.Core;
-using DynamicWhere.ex.Enums;
 
-var filter = new Filter
-{
-    ConditionGroup = new ConditionGroup
-    {
-        Connector = Connector.And,
-        Conditions = new List<Condition>
-        {
-            new Condition
-            {
-                Sort = 1,
-                Field = "Name",
-                DataType = DataType.Text,
-                Operator = Operator.IContains,
-                Values = new List<object> { "john" }
-            }
-        }
-    },
-    Orders = new List<OrderBy>
-    {
-        new OrderBy { Sort = 1, Field = "CreatedAt", Direction = Direction.Descending }
-    },
-    Page = new PageBy { PageNumber = 1, PageSize = 10 }
-};
+app.MapPost("/products/search", async (Filter filter, AppDbContext db) =>
+    Results.Ok(await db.Products.ToListAsync(filter)));`;
 
-FilterResult<Customer> result = await dbContext.Customers.ToListAsync(filter);`;
+const ENUM_SNIPPET = `builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(o =>
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));`;
 
-const JSON_SNIPPET = `{
-  "conditionGroup": {
-    "connector": "And",
-    "conditions": [
-      { "sort": 1, "field": "Price", "dataType": "Number",
-        "operator": "GreaterThan", "values": ["50"] },
-      { "sort": 2, "field": "Category.Name", "dataType": "Text",
-        "operator": "IEqual", "values": ["electronics"] }
+const DOCS_MAP: Array<{ title: string; links: Array<{ title: string; href: string }> }> = [
+  {
+    title: "Start",
+    links: [
+      { title: "Installation", href: "/docs/installation" },
+      { title: "Quick Start", href: "/docs/quick-start" },
+      { title: "JSON Cookbook", href: "/docs/examples" },
+      { title: "For AI Agents", href: "/docs/ai" },
     ],
-    "subConditionGroups": []
   },
-  "selects": ["Id", "Name", "Price", "Category.Name"],
-  "orders": [{ "sort": 1, "field": "Price", "direction": "Descending" }],
-  "page": { "pageNumber": 1, "pageSize": 10 }
-}`;
+  {
+    title: "Shapes and methods",
+    links: [
+      { title: "Classes", href: "/docs/classes" },
+      { title: "Enums", href: "/docs/enums" },
+      { title: "Extension Methods", href: "/docs/extensions" },
+      { title: "Validation Rules", href: "/docs/validation" },
+    ],
+  },
+  {
+    title: "Policies",
+    links: [
+      { title: "Overview", href: "/docs/policies" },
+      { title: "Attributes", href: "/docs/policies/attributes" },
+      { title: "Masking & Tokenization", href: "/docs/policies/transforms" },
+      { title: "Security & k-anonymity", href: "/docs/policies/security" },
+    ],
+  },
+  {
+    title: "Run and fix",
+    links: [
+      { title: "Cache Presets", href: "/docs/cache/presets" },
+      { title: "Error Codes", href: "/docs/errors" },
+      { title: "Breaking Changes", href: "/docs/breaking-changes" },
+      { title: "Changelog", href: "/docs/changelog" },
+    ],
+  },
+];
+
+const WRAP = "mx-auto max-w-[1160px] px-5 sm:px-6";
+const H2 = "text-balance text-[1.75rem] font-bold leading-tight tracking-tight text-white sm:text-[2.1rem]";
+const LEAD = "mt-3 max-w-[60ch] text-[16px] leading-relaxed text-[var(--color-fg-2)]";
 
 export default function HomePage() {
   return (
     <>
       <Header />
       <main id="main" tabIndex={-1}>
+        {/* HERO: what it is, then the thing itself */}
+        <section className={`${WRAP} pb-16 pt-12 lg:pb-24 lg:pt-16`}>
+          <div className="grid gap-x-12 gap-y-6 lg:grid-cols-[1.15fr_1fr] lg:items-end">
+            <h1 className="text-balance text-[2.5rem] font-bold leading-[1.06] tracking-[-0.03em] text-white sm:text-[3.5rem] lg:text-[4rem]">
+              Dynamic LINQ from JSON.{" "}
+              <span className="text-[var(--color-link)]">For Entity Framework Core.</span>
+            </h1>
 
-      {/* HERO */}
-      <section className="relative overflow-hidden">
-        <div className="hero-grid" />
-        <div
-          className="hero-orb"
-          style={{ top: "-160px", left: "50%", transform: "translateX(-50%)" }}
-        />
-
-        <div className="relative mx-auto max-w-[1100px] px-6 pb-20 pt-20 text-center lg:pt-28">
-          <Link
-            href="/docs/changelog"
-            className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-panel)] px-3 py-1 text-[12px] text-[var(--color-fg-2)] transition hover:border-[var(--color-accent)] hover:text-white"
-          >
-            <span className="grid h-4 w-4 place-items-center rounded-full bg-[var(--color-accent)] text-[9px] font-bold text-white">
-              v
-            </span>
-            <span>
-              {SITE.version} released · see what changed
-            </span>
-            <span className="text-[var(--color-fg-3)]">→</span>
-          </Link>
-
-          <h1 className="mt-6 text-balance bg-gradient-to-b from-white via-white to-[#9ca3af] bg-clip-text text-5xl font-bold tracking-tight text-transparent sm:text-6xl lg:text-7xl">
-            Dynamic LINQ from JSON.{" "}
-            <span className="bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">
-              For Entity Framework Core.
-            </span>
-          </h1>
-
-          <p className="mx-auto mt-6 max-w-[680px] text-pretty text-[16px] leading-relaxed text-[var(--color-fg-2)] sm:text-[17px]">
-            <strong className="text-white">DynamicWhere.ex</strong> is a free,
-            open-source .NET library that turns JSON filter objects into safe,
-            validated, EF Core-native LINQ queries — filter, join, sort, paginate,
-            project, group, aggregate, and run UNION / INTERSECT / EXCEPT
-            without writing a single expression tree. Works with ASP.NET Core
-            on .NET 6, 7, 8, 9, and 10.
-          </p>
-
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link
-              href="/docs/quick-start"
-              className="inline-flex items-center gap-2 rounded-md bg-gradient-to-r from-violet-500 to-purple-600 px-5 py-2.5 text-[14px] font-medium text-white shadow-[0_0_30px_-6px_rgba(139,92,246,0.7)] transition hover:from-violet-400 hover:to-purple-500"
-            >
-              Get Started
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M5 12h14M13 5l7 7-7 7" />
-              </svg>
-            </Link>
-            <Link
-              href="/docs/examples"
-              className="inline-flex items-center gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-panel)] px-5 py-2.5 text-[14px] font-medium text-[var(--color-fg)] transition hover:border-[var(--color-border-2)] hover:bg-[var(--color-bg-3)]"
-            >
-              JSON Cookbook
-            </Link>
-          </div>
-
-          <div className="mx-auto mt-10 w-full min-w-0 max-w-[560px] text-left">
-            <Code lang="bash">{INSTALL_SNIPPET}</Code>
-          </div>
-        </div>
-      </section>
-
-      {/* FEATURES */}
-      <section className="border-t border-[var(--color-border)] bg-[var(--color-bg-2)]">
-        <div className="mx-auto max-w-[1100px] px-6 py-20">
-          <div className="text-center">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-accent)]">
-              What's inside
-            </span>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
-              Everything you need to query dynamically
-            </h2>
-            <p className="mx-auto mt-3 max-w-[560px] text-[15px] text-[var(--color-fg-2)]">
-              Four packages. Sixty-one extension methods. Three composable shapes (Filter, Segment, Summary), and a policy layer deciding who sees what.
-            </p>
-          </div>
-
-          <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f) => {
-              const card = (
-                <>
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <div className="grid h-9 w-9 place-items-center rounded-md bg-gradient-to-br from-violet-500/20 to-purple-600/20 text-[var(--color-accent)]">
-                      <FeatureIcon kind={f.icon} />
-                    </div>
-                    {f.badge && (
-                      <span className="rounded-full border border-[var(--color-accent)]/40 bg-[var(--color-accent)]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--color-accent)]">
-                        {f.badge}
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="text-[15px] font-semibold text-white">{f.title}</h3>
-                  <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--color-fg-2)]">
-                    {f.desc}
-                  </p>
-                </>
-              );
-
-              const shell =
-                "group relative block overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5 transition hover:border-[var(--color-border-2)]";
-
-              return f.href ? (
-                <Link key={f.title} href={f.href} className={shell}>
-                  {card}
+            <div>
+              <p className="max-w-[60ch] text-pretty text-[16.5px] leading-relaxed text-[var(--color-fg-2)]">
+                <strong className="font-semibold text-white">DynamicWhere.ex</strong> is a free,
+                open-source .NET library. Your front-end sends a JSON request, the library checks it
+                and builds the EF Core query. Works with ASP.NET Core on .NET 6, 7, 8, 9 and 10.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link
+                  href="/docs/quick-start"
+                  className="inline-flex min-h-11 items-center rounded-lg bg-[var(--color-accent-2)] px-5 text-[15px] font-semibold text-white transition hover:bg-[#7c3aed]"
+                >
+                  Get started
                 </Link>
-              ) : (
-                <div key={f.title} className={shell}>
-                  {card}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* CODE COMPARISON */}
-      <section className="border-t border-[var(--color-border)]">
-        <div className="mx-auto max-w-[1100px] px-6 py-20">
-          <div className="text-center">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-accent)]">
-              In practice
-            </span>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
-              From front-end JSON to materialized result
-            </h2>
-          </div>
-
-          <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <span className="text-[13px] font-medium text-white">Front-end / API body</span>
-                <span className="rounded-md bg-[var(--color-bg-3)] px-2 py-0.5 text-[11px] text-[var(--color-fg-2)]">JSON</span>
+                <Link
+                  href="/docs/examples"
+                  className="inline-flex min-h-11 items-center rounded-lg border border-[var(--color-border-2)] px-5 text-[15px] font-semibold text-white transition hover:bg-[var(--color-bg-3)]"
+                >
+                  JSON Cookbook
+                </Link>
               </div>
-              <Code lang="json">{JSON_SNIPPET}</Code>
-            </div>
-
-            <div className="min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <span className="text-[13px] font-medium text-white">Back-end / C# usage</span>
-                <span className="rounded-md bg-[var(--color-bg-3)] px-2 py-0.5 text-[11px] text-[var(--color-fg-2)]">C#</span>
-              </div>
-              <Code lang="csharp">{QUICK_SNIPPET}</Code>
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* QUICK NAV */}
-      <section className="border-t border-[var(--color-border)] bg-[var(--color-bg-2)]">
-        <div className="mx-auto max-w-[1100px] px-6 py-20">
-          <div className="text-center">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-accent)]">
-              Pick your path
-            </span>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
-              Jump straight to what you need
-            </h2>
-          </div>
-
-          <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            {[
-              { title: "Installation", desc: "Add to your project in seconds.", href: "/docs/installation" },
-              { title: "Quick Start", desc: "A working filter in 30 lines.", href: "/docs/quick-start" },
-              { title: "Enums Reference", desc: "Every DataType & Operator.", href: "/docs/enums" },
-              { title: "Classes Reference", desc: "Condition → Filter → Result.", href: "/docs/classes" },
-              { title: "Extension Methods", desc: "All 61 methods, one place.", href: "/docs/extensions" },
-              { title: "JSON Cookbook", desc: "13 copy-pasteable examples.", href: "/docs/examples" },
-              { title: "Field-Level Policies", desc: "Who may query what, and see what.", href: "/docs/policies" },
-              { title: "Masking & Tokenization", desc: "Nine ways to hide a value.", href: "/docs/policies/transforms" },
-              { title: "Cache Tuning", desc: "Five tuned presets.", href: "/docs/cache/presets" },
-              { title: "Error Codes", desc: "Every LogicException explained.", href: "/docs/errors" },
-            ].map((c) => (
-              <Link
-                key={c.href}
-                href={c.href}
-                className="group flex flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5 transition hover:border-[var(--color-accent)]"
-              >
-                <span className="text-[14.5px] font-semibold text-white group-hover:text-[var(--color-accent)]">
-                  {c.title}
-                </span>
-                <span className="mt-1 text-[13px] text-[var(--color-fg-2)]">{c.desc}</span>
-                <span className="mt-3 text-[12px] text-[var(--color-fg-3)]">Read →</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ */}
-      <section
-        id="faq"
-        className="border-t border-[var(--color-border)]"
-        aria-labelledby="faq-heading"
-      >
-        <div className="mx-auto max-w-[900px] px-6 py-20">
-          <div className="text-center">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-accent)]">
-              Frequently asked
-            </span>
-            <h2
-              id="faq-heading"
-              className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl"
-            >
-              DynamicWhere.ex FAQ
-            </h2>
-            <p className="mx-auto mt-3 max-w-[640px] text-[15px] text-[var(--color-fg-2)]">
-              Quick answers about dynamic LINQ filters, EF Core support, and
-              JSON query building in .NET.
+          <div className="mt-10 lg:mt-14">
+            <BenchTabs
+              label="Example requests"
+              tabs={HOME_EXAMPLES.map((x) => ({ id: x.id, title: x.tab, panel: <Bench example={x} /> }))}
+            />
+            <p className="mt-3 text-[13.5px] leading-relaxed text-[var(--color-fg-3)]">
+              This SQL is what version {CAPTURED_WITH} sends to SQL Server through EF Core 8. A request
+              with a page also sends a count.
             </p>
           </div>
+        </section>
 
-          <div className="mt-10 divide-y divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)]">
-            {HOME_FAQ.map((f, i) => (
-              <details
-                key={i}
-                className="group px-5 py-4 open:bg-[var(--color-bg-3)]"
-              >
-                <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-left text-[15px] font-semibold text-white">
-                  <span>{f.q}</span>
-                  <span className="mt-1 text-[var(--color-fg-3)] transition group-open:rotate-45">
-                    +
+        {/* FEATURES */}
+        <section className="border-t border-[var(--color-border)] bg-[var(--color-bg-2)]">
+          <div className={`${WRAP} py-16 lg:py-20`}>
+            <h2 className={H2}>Everything you need to query dynamically</h2>
+            <p className={LEAD}>
+              Three shapes (Filter, Summary and Segment), 61 extension methods, and a policy layer
+              that decides who sees what.
+            </p>
+
+            <div className="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {FEATURES.map((f) => (
+                <Link
+                  key={f.title}
+                  href={f.href}
+                  className="block rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5 transition hover:border-[var(--color-accent)]"
+                >
+                  <span className="text-[var(--color-link)]">
+                    <FeatureIcon kind={f.icon} />
                   </span>
-                </summary>
-                <p className="mt-3 text-[14px] leading-relaxed text-[var(--color-fg-2)]">
-                  {f.a}
-                </p>
-              </details>
-            ))}
+                  <h3 className="mt-4 text-[16px] font-semibold text-white">{f.title}</h3>
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--color-fg-2)]">{f.desc}</p>
+                </Link>
+              ))}
+            </div>
           </div>
-        </div>
-      </section></main>
+        </section>
+
+        {/* START */}
+        <section className="border-t border-[var(--color-border)]">
+          <div className={`${WRAP} py-16 lg:py-20`}>
+            <h2 className={H2}>From install to a working endpoint</h2>
+            <ol className="mt-8">
+              {[
+                {
+                  title: "Add the package",
+                  text: "From NuGet, into any project that already uses EF Core.",
+                  code: <Code lang="bash">dotnet add package DynamicWhere.ex</Code>,
+                },
+                {
+                  title: "Read enums by name",
+                  text: "Requests write “GreaterThan”, not a number, so tell ASP.NET Core to read names.",
+                  code: <Code lang="csharp">{ENUM_SNIPPET}</Code>,
+                },
+                {
+                  title: "Accept a Filter",
+                  text: "Bind the request body and call one method. You get the rows with page and total counts.",
+                  code: <Code lang="csharp">{ENDPOINT_SNIPPET}</Code>,
+                },
+              ].map((s, i) => (
+                <li
+                  key={s.title}
+                  className="grid gap-x-12 gap-y-1 border-t border-[var(--color-border)] py-6 lg:grid-cols-[1fr_1.6fr] lg:items-center"
+                >
+                  <div>
+                    <h3 className="text-[17px] font-semibold text-white">
+                      <span className="mr-3 font-mono text-[var(--color-link)]">{i + 1}</span>
+                      {s.title}
+                    </h3>
+                    <p className="mt-1.5 max-w-[46ch] text-[15px] leading-relaxed text-[var(--color-fg-2)]">{s.text}</p>
+                  </div>
+                  {s.code}
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {/* DOCS MAP */}
+        <section className="border-t border-[var(--color-border)] bg-[var(--color-bg-2)]">
+          <div className={`${WRAP} py-16 lg:py-20`}>
+            <h2 className={H2}>Find it in the docs</h2>
+            <p className={LEAD}>
+              Or press <kbd className="kbd">/</kbd> on any page to search all of it.
+            </p>
+            <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4">
+              {DOCS_MAP.map((g) => (
+                <div key={g.title}>
+                  <h3 className="text-[15px] font-semibold text-white">{g.title}</h3>
+                  <ul className="mt-2">
+                    {g.links.map((l) => (
+                      <li key={l.href}>
+                        <Link
+                          href={l.href}
+                          className="inline-block py-1.5 text-[15px] text-[var(--color-link)] hover:text-white hover:underline"
+                        >
+                          {l.title}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section id="faq" className="border-t border-[var(--color-border)]" aria-labelledby="faq-heading">
+          <div className={`${WRAP} grid gap-x-12 gap-y-8 py-16 lg:grid-cols-[1fr_1.9fr] lg:py-20`}>
+            <div>
+              <h2 id="faq-heading" className={H2}>
+                Questions people ask first
+              </h2>
+              <p className={LEAD}>About EF Core support, safety and the licence.</p>
+            </div>
+
+            <div className="border-b border-[var(--color-border)]">
+              {HOME_FAQ.map((f) => (
+                <details key={f.q} className="group border-t border-[var(--color-border)]">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[16px] font-semibold text-white">
+                    <span>{f.q}</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="shrink-0 text-[var(--color-link)] transition group-open:rotate-45 motion-reduce:transition-none">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                  </summary>
+                  <p className="max-w-[68ch] pb-5 text-[15px] leading-relaxed text-[var(--color-fg-2)]">{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+      </main>
 
       {/* OUR OTHER PLUGINS */}
       <section className="border-t border-[var(--color-border)] bg-[var(--color-bg-2)]">
-        <div className="mx-auto max-w-[900px] px-6 py-20">
-          <div className="text-center">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-accent)]">
-              Also by us
-            </span>
-            <h2 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+        <div className={`${WRAP} grid gap-x-12 gap-y-8 py-14 lg:grid-cols-[1fr_1.9fr]`}>
+          <div>
+            <h2 className="text-balance text-[1.35rem] font-bold leading-tight text-white">
               Two more free plugins for Claude Code
             </h2>
-            <p className="mx-auto mt-3 max-w-[560px] text-[15px] text-[var(--color-fg-2)]">
-              Each one works alone. DynamicWhere.ex does not need them.
+            <p className="mt-2 text-[15px] leading-relaxed text-[var(--color-fg-2)]">
+              Also by us. Each one works alone; DynamicWhere.ex does not need them.
             </p>
           </div>
-
-          <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid gap-8 sm:grid-cols-2">
             {SISTERS.map((s) => (
-              <div
-                key={s.href}
-                className="flex flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-panel)] p-5"
-              >
-                <h3 className="text-[15px] font-semibold text-white">
-                  <a className="hover:text-[var(--color-accent)]" href={s.href} target="_blank" rel="noopener">{s.name}</a>
+              <div key={s.href}>
+                <h3 className="text-[16px] font-semibold text-white">
+                  <a className="hover:text-[var(--color-link)]" href={s.href} target="_blank" rel="noopener">{s.name}</a>
                 </h3>
-                <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--color-fg-2)]">{s.desc}</p>
-                <a className="mt-3 text-[13px] text-[var(--color-accent)] hover:text-white" href={s.market} target="_blank" rel="noopener">
+                <p className="mt-1.5 text-[14.5px] leading-relaxed text-[var(--color-fg-2)]">{s.desc}</p>
+                <a className="mt-2 inline-block py-1 text-[14px] text-[var(--color-link)] hover:text-white" href={s.market} target="_blank" rel="noopener">
                   See it on Claude Marketplace
                 </a>
               </div>
@@ -419,14 +347,44 @@ export default function HomePage() {
   );
 }
 
+/** One request beside the call that runs it and the SQL it becomes. */
+function Bench({ example }: { example: HomeExample }) {
+  const label = "px-[1.1rem] pt-4 text-[13px] font-semibold text-[var(--color-fg-2)]";
+
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-[var(--color-border)] px-[1.1rem] py-3 text-[15px]">
+        <p className="text-white">{example.asks}</p>
+        <Link href={example.href} className="text-[14px] text-[var(--color-link)] hover:text-white">
+          How it works
+        </Link>
+      </div>
+      <div className="grid lg:grid-cols-2">
+        <div className="min-w-0 border-b border-[var(--color-border)] lg:border-b-0 lg:border-r">
+          <p className={label}>The request</p>
+          <Code lang="json">{example.json}</Code>
+        </div>
+        <div className="min-w-0">
+          <div className="border-b border-[var(--color-border)]">
+            <p className={label}>Your C#</p>
+            <Code lang="csharp">{example.csharp}</Code>
+          </div>
+          <p className={label}>The SQL that runs</p>
+          <Code lang="sql">{example.sql}</Code>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function FeatureIcon({ kind }: { kind: string }) {
   const props = {
-    width: 18,
-    height: 18,
+    width: 22,
+    height: 22,
     viewBox: "0 0 24 24",
     fill: "none",
     stroke: "currentColor",
-    strokeWidth: 2,
+    strokeWidth: 1.75,
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
   };

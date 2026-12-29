@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NAV } from "@/lib/nav";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 function normalizePath(p: string): string {
   if (!p) return "/";
@@ -39,7 +39,9 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const rawPathname = usePathname();
   const pathname = normalizePath(rawPathname || "/");
   const [query, setQuery] = useState("");
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
   const activeRef = useRef<HTMLAnchorElement | null>(null);
+  const listId = useId();
   const initialPathRef = useRef(pathname);
 
   useEffect(() => {
@@ -80,51 +82,62 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   })).filter((g) => g.links.length > 0);
 
   return (
-    <nav className="flex flex-col gap-1 px-3 pb-12 pt-4 text-sm">
+    <nav aria-label="Docs" className="flex flex-col gap-1 px-3 pb-12 pt-4 text-sm">
       <div className="px-2 pb-3">
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filter nav…"
+          placeholder="Filter pages…"
+          aria-label="Filter pages by title"
           className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-bg-2)] px-3 py-1.5 text-[13px] text-[var(--color-fg-2)] outline-none placeholder:text-[var(--color-fg-3)] focus:border-[var(--color-accent)] focus:ring-1 focus:ring-[var(--color-accent)]"
         />
       </div>
 
-      {filtered.map((group) => (
-        <div key={group.title}>
-          <div className="side-section">{group.title}</div>
-          {group.links.map((link) => {
-            const active = pathname === link.href;
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                ref={active ? activeRef : undefined}
-                aria-current={active ? "page" : undefined}
-                className={`side-link ${active ? "active" : ""}`}
-              >
-                {active && <span className="side-link-dot" aria-hidden="true" />}
-                <span className="truncate">{link.title}</span>
-                {active && (
-                  <svg
-                    className="ml-auto shrink-0 text-[var(--color-accent)]"
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+      {filtered.map((group) => {
+        const current = group.links.some((l) => l.href === pathname);
+        // Closed by default, or a hundred links stand in one column. A filter opens every match.
+        const open = query !== "" || (opened[group.title] ?? (current || group === filtered[0]));
+        const id = `${listId}-${group.title.replace(/\W+/g, "-")}`;
+
+        return (
+          <div key={group.title}>
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={id}
+              onClick={() => setOpened((o) => ({ ...o, [group.title]: !open }))}
+              className="side-section"
+            >
+              {group.title}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+            </button>
+            {/* Hidden, not left out: a crawler still finds every page from every page. */}
+            <div id={id} hidden={!open} className="side-links">
+              {group.links.map((link) => {
+                const active = pathname === link.href;
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    ref={active ? activeRef : undefined}
+                    aria-current={active ? "page" : undefined}
+                    onClick={active ? onNavigate : undefined}
+                    className={`side-link ${active ? "active" : ""}`}
                   >
-                    <path d="M5 12h14M13 5l7 7-7 7" />
-                  </svg>
-                )}
-              </Link>
-            );
-          })}
-        </div>
-      ))}
+                    <span className="truncate">{link.title}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+
+      {filtered.length === 0 && (
+        <p className="px-3 py-2 text-[13px] text-[var(--color-fg-2)]">No page has that in its title.</p>
+      )}
     </nav>
   );
 }

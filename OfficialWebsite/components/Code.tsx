@@ -1,32 +1,19 @@
-"use client";
+import CopyButton from "./CopyButton";
+import { highlight } from "@/lib/highlight";
 
-import { useState } from "react";
-
-export function Code({
+export async function Code({
   children,
   lang = "text",
 }: {
   children: string;
   lang?: string;
 }) {
-  const [copied, setCopied] = useState(false);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(children);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1200);
-    } catch {}
-  };
-
   return (
     <div className="code-wrap code-block min-w-0">
       <pre>
-        <code className={`language-${lang}`}>{children}</code>
+        <code className={`language-${lang}`} dangerouslySetInnerHTML={{ __html: await highlight(children, lang) }} />
       </pre>
-      <button onClick={copy} className="code-copy" type="button">
-        {copied ? "Copied" : "Copy"}
-      </button>
+      <CopyButton />
     </div>
   );
 }

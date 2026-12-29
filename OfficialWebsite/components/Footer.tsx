@@ -4,7 +4,7 @@ import { SISTERS, SITE } from "@/lib/nav";
 
 export default function Footer() {
   return (
-    <footer className="mt-24 border-t border-[var(--color-border)] bg-[var(--color-bg-2)]">
+    <footer className="border-t border-[var(--color-border)] bg-[var(--color-bg-2)]">
       <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-8 px-6 py-12 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <div className="flex items-center gap-2.5">
@@ -25,31 +25,18 @@ export default function Footer() {
         </div>
 
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-fg-3)]">
-            Docs
-          </div>
+          <h2 className="foot-title">Docs</h2>
           <ul className="mt-3 space-y-2 text-[13px]">
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/installation">Installation</Link></li>
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/quick-start">Quick Start</Link></li>
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/examples">JSON Cookbook</Link></li>
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/cache">Cache &amp; Optimization</Link></li>
-            <li>
-              <Link className="text-[var(--color-accent)] hover:text-white" href="/docs/ai">
-                For AI Agents
-              </Link>
-            </li>
+            <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/ai">For AI Agents</Link></li>
           </ul>
         </div>
 
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-fg-3)]">
-              Field-Level Policies
-            </span>
-            <span className="rounded-full border border-[var(--color-accent)]/40 bg-[var(--color-accent-soft)] px-1.5 py-[1px] text-[9.5px] font-semibold uppercase tracking-wider text-[var(--color-accent)]">
-              v3
-            </span>
-          </div>
+          <h2 className="foot-title">Field-Level Policies</h2>
           <ul className="mt-3 space-y-2 text-[13px]">
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/policies">Overview</Link></li>
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/policies/transforms">Masking &amp; Tokenization</Link></li>
@@ -60,9 +47,7 @@ export default function Footer() {
         </div>
 
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-fg-3)]">
-            Reference
-          </div>
+          <h2 className="foot-title">Reference</h2>
           <ul className="mt-3 space-y-2 text-[13px]">
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/enums">Enums</Link></li>
             <li><Link className="text-[var(--color-fg-2)] hover:text-white" href="/docs/classes">Classes</Link></li>
@@ -74,9 +59,7 @@ export default function Footer() {
         </div>
 
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-fg-3)]">
-            Project
-          </div>
+          <h2 className="foot-title">Project</h2>
           <ul className="mt-3 space-y-2 text-[13px]">
             <li><a className="text-[var(--color-fg-2)] hover:text-white" href={SITE.repo} target="_blank" rel="noreferrer">GitHub Repository</a></li>
             <li><a className="text-[var(--color-fg-2)] hover:text-white" href={SITE.nuget} target="_blank" rel="noreferrer">NuGet Package</a></li>
@@ -102,7 +85,7 @@ export default function Footer() {
               </span>
             ))}
           </span>
-          <span>v{SITE.version} · Built for {SITE.domain}</span>
+          <span>v{SITE.version}</span>
         </div>
       </div>
     </footer>

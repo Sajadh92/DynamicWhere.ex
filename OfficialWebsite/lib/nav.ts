@@ -47,6 +47,22 @@ export const SITE = {
   ],
 };
 
+/** The two other free plugins from the same maker: the home page and the footer link to them. */
+export const SISTERS = [
+  {
+    name: "Abo Fles",
+    href: "https://abofles.com",
+    market: "https://claude.com/marketplace/plugins/abo-fles",
+    desc: "Picks the model and effort for every Claude Code subagent, and ends the task with a receipt in real tokens and dollars.",
+  },
+  {
+    name: "uixmap",
+    href: "https://uixmap.com",
+    market: "https://claude.com/marketplace/plugins/uixmap-ui-ux-design-boards",
+    desc: "Studies your product, then designs every page as a board: one HTML file that lives in your repository.",
+  },
+];
+
 export const NAV: NavGroup[] = [
   {
     title: "Getting Started",

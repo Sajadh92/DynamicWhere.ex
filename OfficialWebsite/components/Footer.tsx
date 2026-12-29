@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { SITE } from "@/lib/nav";
+import { SISTERS, SITE } from "@/lib/nav";
 
 export default function Footer() {
   return (
@@ -89,6 +89,15 @@ export default function Footer() {
       <div className="border-t border-[var(--color-border)]">
         <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-between gap-2 px-6 py-5 text-[12px] text-[var(--color-fg-3)] sm:flex-row">
           <span>© {new Date().getFullYear()} Sajjad H. Al-Khafaji. All rights reserved.</span>
+          <span>
+            Also by us:{" "}
+            {SISTERS.map((s, i) => (
+              <span key={s.href}>
+                {i > 0 && " · "}
+                <a className="text-[var(--color-fg-2)] hover:text-white" href={s.href} target="_blank" rel="noopener">{s.name}</a>
+              </span>
+            ))}
+          </span>
           <span>v{SITE.version} · Built for {SITE.domain}</span>
         </div>
       </div>

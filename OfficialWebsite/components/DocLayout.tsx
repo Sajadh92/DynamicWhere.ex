@@ -29,6 +29,7 @@ export default function DocLayout({ children }: { children: React.ReactNode }) {
                 <span className="text-sm font-semibold text-white">Navigation</span>
                 <button
                   onClick={() => setMobileOpen(false)}
+                  aria-label="Close navigation"
                   className="grid h-8 w-8 place-items-center rounded-md border border-[var(--color-border)] text-[var(--color-fg-2)]"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -42,7 +43,7 @@ export default function DocLayout({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        <main className="min-w-0 flex-1 px-4 py-8 lg:px-12 lg:py-12">
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-8 lg:px-12 lg:py-12">
           <article className="prose-doc fade-in mx-auto max-w-[820px]">{children}</article>
         </main>
       </div>

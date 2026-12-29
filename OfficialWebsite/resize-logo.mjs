@@ -13,8 +13,6 @@ const TARGETS = [
   { out: "D:/Project/DynamicWhere.ex/OfficialWebsite/public/logo.png", size: 512 },
   { out: "D:/Project/DynamicWhere.ex/OfficialWebsite/public/logo-32.png", size: 32 },
   { out: "D:/Project/DynamicWhere.ex/OfficialWebsite/public/logo-128.png", size: 128 },
-  // OG image (square crop fits 1200x630 minimums)
-  { out: "D:/Project/DynamicWhere.ex/OfficialWebsite/public/og-image.png", size: 1200 },
   // NuGet package icon
   { out: "D:/Project/DynamicWhere.ex/DynamicWhere.ex/icon.png", size: 512 },
 ];

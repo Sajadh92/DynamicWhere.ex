@@ -9,7 +9,7 @@ import { HOME_FAQ, breadcrumbJsonLd, faqJsonLd } from "@/lib/seo";
 
 const HOME_TITLE = `${SITE.name} — JSON Dynamic LINQ Filter for Entity Framework Core (.NET 6/7/8/9/10)`;
 const HOME_DESC =
-  "Free open-source .NET library for dynamic, JSON-driven LINQ queries on EF Core. Filter, join, sort, paginate, project, group, aggregate, and run UNION / INTERSECT / EXCEPT — all from a JSON body. Works with ASP.NET Core on .NET 6, 7, 8, 9.";
+  "Free open-source .NET library for dynamic, JSON-driven LINQ queries on EF Core. Filter, join, sort, paginate, project, group, aggregate, and run UNION / INTERSECT / EXCEPT — all from a JSON body. Works with ASP.NET Core on .NET 6, 7, 8, 9, and 10.";
 
 export const metadata: Metadata = {
   title: HOME_TITLE,
@@ -138,6 +138,7 @@ export default function HomePage() {
   return (
     <>
       <Header />
+      <main id="main" tabIndex={-1}>
 
       {/* HERO */}
       <section className="relative overflow-hidden">
@@ -148,20 +149,18 @@ export default function HomePage() {
         />
 
         <div className="relative mx-auto max-w-[1100px] px-6 pb-20 pt-20 text-center lg:pt-28">
-          <a
-            href={SITE.repo}
-            target="_blank"
-            rel="noreferrer"
+          <Link
+            href="/docs/changelog"
             className="inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-panel)] px-3 py-1 text-[12px] text-[var(--color-fg-2)] transition hover:border-[var(--color-accent)] hover:text-white"
           >
             <span className="grid h-4 w-4 place-items-center rounded-full bg-[var(--color-accent)] text-[9px] font-bold text-white">
               v
             </span>
             <span>
-              {SITE.version} released · joins from JSON, under field-level policies
+              {SITE.version} released · see what changed
             </span>
             <span className="text-[var(--color-fg-3)]">→</span>
-          </a>
+          </Link>
 
           <h1 className="mt-6 text-balance bg-gradient-to-b from-white via-white to-[#9ca3af] bg-clip-text text-5xl font-bold tracking-tight text-transparent sm:text-6xl lg:text-7xl">
             Dynamic LINQ from JSON.{" "}
@@ -197,20 +196,8 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="mx-auto mt-10 w-full min-w-0 max-w-[560px]">
-            <div className="relative min-w-0 overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-panel)]">
-              <div className="flex items-center justify-between border-b border-[var(--color-border)] px-3 py-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#3b3f47]" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#3b3f47]" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#3b3f47]" />
-                </div>
-                <span className="text-[11px] text-[var(--color-fg-3)]">terminal</span>
-              </div>
-              <pre className="overflow-x-auto whitespace-pre px-4 py-3 text-left text-[13px] text-[var(--color-fg-2)] font-mono">
-                <span className="text-[var(--color-fg-3)]">$</span> {INSTALL_SNIPPET}
-              </pre>
-            </div>
+          <div className="mx-auto mt-10 w-full min-w-0 max-w-[560px] text-left">
+            <Code lang="bash">{INSTALL_SNIPPET}</Code>
           </div>
         </div>
       </section>
@@ -383,7 +370,7 @@ export default function HomePage() {
             ))}
           </div>
         </div>
-      </section>
+      </section></main>
 
       {/* OUR OTHER PLUGINS */}
       <section className="border-t border-[var(--color-border)] bg-[var(--color-bg-2)]">

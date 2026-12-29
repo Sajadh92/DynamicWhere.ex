@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { SITE } from "@/lib/nav";
 import JsonLd from "@/components/JsonLd";
@@ -9,17 +9,18 @@ import {
   websiteJsonLd,
 } from "@/lib/seo";
 
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+// The font files live in app/fonts, so a build never waits for Google. Both are variable, Latin only.
+const inter = localFont({
+  src: "./fonts/inter-latin.woff2",
+  weight: "100 900",
   variable: "--font-inter",
   display: "swap",
   preload: true,
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const jetbrainsMono = localFont({
+  src: "./fonts/jetbrains-mono-latin.woff2",
+  weight: "100 800",
   variable: "--font-jetbrains",
   display: "swap",
   preload: false,
@@ -47,6 +48,7 @@ export const metadata: Metadata = {
   formatDetection: { email: false, address: false, telephone: false },
   alternates: {
     canonical: BASE + "/",
+    types: { "text/plain": [{ url: "/llms.txt", title: "Complete reference for AI agents" }] },
   },
   openGraph: {
     title: homeTitle,
@@ -58,8 +60,8 @@ export const metadata: Metadata = {
     images: [
       {
         url: "/og-image.png",
-        width: 1200,
-        height: 1200,
+        width: 1280,
+        height: 640,
         alt: `${SITE.name} — ${SITE.tagline}`,
         type: "image/png",
       },
@@ -113,6 +115,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" dir="ltr" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body className={inter.className}>
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
         {children}
         <JsonLd data={softwareApplicationJsonLd()} />
         <JsonLd data={organizationJsonLd()} />

@@ -210,6 +210,7 @@ export const NAV: NavGroup[] = [
     links: [
       { title: "Error Codes", href: "/docs/errors" },
       { title: "Breaking Changes & Limits", href: "/docs/breaking-changes" },
+      { title: "Changelog", href: "/docs/changelog" },
     ],
   },
 ];

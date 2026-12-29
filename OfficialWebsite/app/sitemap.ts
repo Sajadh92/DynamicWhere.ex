@@ -40,7 +40,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   for (const group of NAV) {
     for (const link of group.links) {
       routes.push({
-        url: `${base}${link.href}`,
+        url: `${base}${link.href}/`,
         lastModified: now,
         changeFrequency: "weekly",
         priority: priorityFor(link.href),
@@ -49,7 +49,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }
 
   for (const href of ["/privacy", "/terms"]) {
-    routes.push({ url: `${base}${href}`, lastModified: now, changeFrequency: "yearly", priority: 0.3 });
+    routes.push({ url: `${base}${href}/`, lastModified: now, changeFrequency: "yearly", priority: 0.3 });
   }
 
   return routes;

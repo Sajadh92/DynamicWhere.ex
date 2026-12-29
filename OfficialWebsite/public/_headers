@@ -6,10 +6,14 @@
   Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
-# The build names these files by their content, so a copy never goes stale.
-/_next/static/*
+# No year-long cache for /_next/static, although the build names those files by their content. For a
+# minute after a deploy Cloudflare answers from the old version and the new one, so a script can be a
+# 404, and a rule here covers that 404 too: kept for a year, it breaks the site for that visitor.
+# Without a rule the browser asks each time whether its copy is still good, and gets a short 304.
+# A missing font only falls back to another face, so fonts keep a day.
+/_next/static/media/*
   ! Cache-Control
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=86400
 # Workers names no charset of its own, and a page of plain text cannot declare one.
 /*.txt
   Content-Type: text/plain; charset=utf-8
